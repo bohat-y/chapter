@@ -37,6 +37,10 @@
   let rename = $state(false);
   let editing = $state(null);
   let passage = $state(null); // { key, version }
+  let history = $state(null); // { note, versions }
+  let selectedMember = $state(null);
+  let toast = $state('');
+  let toastTimer;
   let bibleVersion = $state(preferredVersion());
   let drawTool = $state(null);
   let drawColor = $state('#293d35');
@@ -64,8 +68,8 @@
   });
 
   const visible = $derived((topic?.notes || []).filter((x) => !x.deleted));
-  const questions = $derived(visible.filter((x) => x.kind === 'question'));
-  const notes = $derived(orderedNotes(topic?.notes || []));
+  const questions = $derived(visible.filter((x) => x.kind === 'question' && (!selectedMember || x.authorId === selectedMember)));
+  const notes = $derived(orderedNotes(topic?.notes || []).filter((x) => !selectedMember || x.authorId === selectedMember));
   const answers = $derived.by(() => {
     const m = new Map();
     for (const x of visible) if (x.questionId) m.set(x.questionId, (m.get(x.questionId) || 0) + 1);
@@ -149,6 +153,16 @@
     } catch (ex) { err = ex.message; }
   }
   async function del(note) { await run({ type: 'delete-note', topicId: topic.id, noteId: note.id }); detailId = null; }
+  function toastMsg(m) { toast = m; clearTimeout(toastTimer); toastTimer = setTimeout(() => (toast = ''), 2400); }
+  async function saveIdea(note) {
+    try { await actions.command({ type: 'save-theme', topicId: topic.id, noteId: note.id, title: (textOf(note) || 'A sketch to revisit').slice(0, 160) }); toastMsg('Saved to topic ideas in Plan'); }
+    catch (e) { err = e.message; }
+  }
+  async function copyNote(note) { try { await navigator.clipboard.writeText(textOf(note) || ''); toastMsg('Copied'); } catch {} }
+  async function openHistory(note) {
+    try { const { versions } = await actions.memberRequest('history', { topicId: topic.id, noteId: note.id }); history = { note, versions }; }
+    catch (e) { err = e.message; }
+  }
   function openProfile() { err = ''; profilePersona = member(identity.id)?.persona || identity.persona || 'lewis'; menu = false; profile = true; }
   async function saveProfile(form) {
     const name = String(new FormData(form).get('name') || '').trim();
@@ -240,7 +254,7 @@
         <div class="council">
           <div class="figs">
             {#each members.slice(0, 10) as m, i (m.id)}
-              <div class="fig" class:rowed={members.length > 7} style="--i:{i}">{@html figureSvg(m.persona)}</div>
+              <button class="fig" class:rowed={members.length > 7} class:selected={selectedMember === m.id} style="--i:{i}" title="{nameOf(m.id)}’s notes" aria-label="{nameOf(m.id)}’s notes" onclick={() => (selectedMember = selectedMember === m.id ? null : m.id)}>{@html figureSvg(m.persona)}</button>
             {/each}
           </div>
           <div class="ledge"></div>
@@ -256,6 +270,9 @@
           <h1>{topic.title}</h1>
         </div>
 
+        {#if selectedMember}
+          <div class="filter-banner"><span>Showing {nameOf(selectedMember)}’s notes</span><button class="chip" onclick={() => (selectedMember = null)}>{@html icon('close')}Everyone</button></div>
+        {/if}
         <div class="segment" role="tablist">
           <button role="tab" aria-pressed={mode === 'now'} onclick={() => (mode = 'now')}>{@html icon('clock')}Now</button>
           <button role="tab" aria-pressed={mode === 'notes'} onclick={() => (mode = 'notes')}>{@html icon('note')}Notes{#if notes.length} · {notes.length}{/if}</button>
@@ -330,7 +347,10 @@
       {#if likers.length}<p class="likers">Liked by {likers.join(', ')}</p>{/if}
       <div class="detail-tools">
         {#if detail.kind === 'question'}<button class="text-btn" onclick={() => { const qid = detail.id; detailId = null; openComposer('thought', qid); }}>{@html icon('note')}Answer this</button>{/if}
+        <button class="text-btn" onclick={() => saveIdea(detail)}>{@html icon('idea')}Save as topic idea</button>
+        <button class="text-btn" onclick={() => copyNote(detail)}>{@html icon('copy')}Copy text</button>
         {#if own}<button class="text-btn" onclick={() => { editing = detail; detailId = null; }}>{@html icon('edit')}Edit</button>
+        <button class="text-btn" onclick={() => openHistory(detail)}>{@html icon('clock')}Edit history</button>
         <button class="text-btn danger" onclick={() => del(detail)}>{@html icon('trash')}Delete</button>{/if}
       </div>
 
@@ -522,3 +542,17 @@
 {#if n && !joined}
   <Join flow={joinFlow} circleName={n.name} {members} {identity} onJoin={actions.join} />
 {/if}
+
+<!-- Edit history -->
+{#if history}
+  <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) history = null; }}>
+    <div class="sheet tall" role="dialog" aria-label="Edit history">
+      <h2>Edit history</h2>
+      {#each history.versions as v, i}
+        <article class="hist"><h3>Revision {v.revision}{#if i === 0} · current{/if}</h3><small>{new Date(v.at).toLocaleString()}</small><p class="note-body">{v.body || 'Empty caption'}</p></article>
+      {/each}
+    </div>
+  </div>
+{/if}
+
+{#if toast}<div class="toast" role="status">{toast}</div>{/if}
