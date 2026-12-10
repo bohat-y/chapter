@@ -10,8 +10,12 @@
   import { room, storage } from '../session.js';
   import { parseKey, label, VERSIONS, preferredVersion, setPreferredVersion } from '../bible.js';
   import Plan from './Plan.svelte';
+  import Join from './Join.svelte';
 
   let { stateStore, connectionStore, joinedStore, identity, actions } = $props();
+
+  // JOIN_FLOW flag (stand-in until the env/per-circle flag lands): A = chair, B = arch.
+  const joinFlow = new URLSearchParams(location.search).get('join') === 'arch' ? 'arch' : 'chair';
 
   const n = $derived($stateStore);
   const online = $derived($connectionStore === 'online');
@@ -33,7 +37,6 @@
   let editing = $state(null);
   let passage = $state(null); // { key, version }
   let bibleVersion = $state(preferredVersion());
-  let welcomePersona = $state(identity.persona && PERSONAS.includes(identity.persona) ? identity.persona : 'lewis');
   let drawTool = $state(null);
   let drawColor = $state('#293d35');
   let drawThick = $state(false);
@@ -145,11 +148,6 @@
     } catch (ex) { err = ex.message; }
   }
   async function del(note) { await run({ type: 'delete-note', topicId: topic.id, noteId: note.id }); detailId = null; }
-  async function join(form) {
-    const name = String(new FormData(form).get('name') || '').trim();
-    if (!name) return;
-    try { await actions.join(name, welcomePersona); } catch (e) { err = e.message; }
-  }
   function openProfile() { err = ''; profilePersona = member(identity.id)?.persona || identity.persona || 'lewis'; menu = false; profile = true; }
   async function saveProfile(form) {
     const name = String(new FormData(form).get('name') || '').trim();
@@ -516,20 +514,7 @@
   </div>
 {/if}
 
-<!-- Welcome -->
+<!-- Welcome: A (chair) or B (arch), chosen by the JOIN_FLOW flag -->
 {#if n && !joined}
-  <div class="scrim">
-    <div class="sheet" role="dialog" aria-label="Welcome">
-      <h2>Welcome</h2>
-      <p class="intro">You're joining <b>{n.name}</b>, a shared notebook for your group. Choose a name and a figure.</p>
-      <form onsubmit={(e) => { e.preventDefault(); join(e.currentTarget); }}>
-        <div class="field-label">Your name</div>
-        <input name="name" required maxlength="30" placeholder="e.g. Anna" value={identity.name && identity.name !== 'You' ? identity.name : ''} autocomplete="given-name" />
-        <div class="field-label">Your figure</div>
-        {@render figurePicker(welcomePersona, (p) => (welcomePersona = p))}
-        <p class="err">{err}</p>
-        <div class="sheet-actions"><button type="submit" class="btn primary">Join</button></div>
-      </form>
-    </div>
-  </div>
+  <Join flow={joinFlow} circleName={n.name} {members} {identity} onJoin={actions.join} />
 {/if}
