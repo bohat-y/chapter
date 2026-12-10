@@ -6,7 +6,8 @@
   import { richText, versesHtml, hydrateVerses, trunc, textOf } from '../content.js';
   import { drawingSvg } from '../drawing.js';
   import { relativeDay, dayOf, time, localDay } from '../calendar.js';
-  import { room } from '../session.js';
+  import { room, storage } from '../session.js';
+  import { parseKey, label, VERSIONS, preferredVersion, setPreferredVersion } from '../bible.js';
   import Plan from './Plan.svelte';
 
   let { stateStore, connectionStore, joinedStore, identity, actions } = $props();
@@ -19,9 +20,18 @@
   let mode = $state('now');
   let qIndex = $state(0);
   let selectedTopicId = $state(null);
-  let composer = $state(null); // null | { kind, questionId }
+  let composer = $state(null);
   let detailId = $state(null);
   let invite = $state(false);
+  let menu = $state(false);
+  let profile = $state(false);
+  let profilePersona = $state('lewis');
+  let people = $state(false);
+  let versionSheet = $state(false);
+  let rename = $state(false);
+  let editing = $state(null);
+  let passage = $state(null); // { key, version }
+  let bibleVersion = $state(preferredVersion());
   let welcomePersona = $state(identity.persona && PERSONAS.includes(identity.persona) ? identity.persona : 'lewis');
   let err = $state('');
 
@@ -66,55 +76,94 @@
   const detailAnswers = $derived(detail?.kind === 'question' ? visible.filter((x) => x.questionId === detail.id) : []);
   const shareLink = $derived(`${location.origin}${location.pathname}?room=${room}`);
 
-  // Passages load after cards render (feed, and any open sheet).
   let scrollEl;
   $effect(() => {
     void mode; void qIndex; void notes.length; void topic?.id;
     if (scrollEl) hydrateVerses(scrollEl);
   });
+  $effect(() => { void detailId; if (detailId) hydrateVerses(document); });
+  $effect(() => { if (passage) hydrateVerses(document, passage.version || undefined); });
+
+  // Tapping a verse reference (rendered via {@html}) opens the passage.
   $effect(() => {
-    void detailId;
-    if (detailId) hydrateVerses(document);
+    const h = (e) => {
+      const b = e.target.closest?.('[data-action="open-verse"], [data-action="passage-version"]');
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      passage = b.dataset.action === 'passage-version' ? { key: b.dataset.ref, version: b.dataset.version } : { key: b.dataset.ref, version: null };
+    };
+    document.addEventListener('click', h, true);
+    return () => document.removeEventListener('click', h, true);
   });
 
   async function run(cmd) {
-    try {
-      await actions.command(cmd);
-    } catch (e) {
-      err = e.message;
-    }
+    try { await actions.command(cmd); } catch (e) { err = e.message; }
   }
   const react = (note, r) => run({ type: 'reaction', topicId: topic.id, noteId: note.id, reaction: r });
   const openDetail = (id) => { err = ''; detailId = id; };
   async function reply(form) {
     const body = String(new FormData(form).get('body') || '').trim();
     if (!body) return;
-    try {
-      await actions.command({ type: 'reply', topicId: topic.id, noteId: detailId, body });
-      form.reset();
-    } catch (e) {
-      err = e.message;
-    }
+    try { await actions.command({ type: 'reply', topicId: topic.id, noteId: detailId, body }); form.reset(); } catch (e) { err = e.message; }
   }
   async function post(body, kind, questionId) {
     await actions.command({ type: 'add-note', topicId: topic.id, kind, body, ...(questionId ? { questionId } : {}) });
   }
-  async function del(note) {
-    await run({ type: 'delete-note', topicId: topic.id, noteId: note.id });
-    detailId = null;
-  }
+  async function del(note) { await run({ type: 'delete-note', topicId: topic.id, noteId: note.id }); detailId = null; }
   async function join(form) {
     const name = String(new FormData(form).get('name') || '').trim();
     if (!name) return;
+    try { await actions.join(name, welcomePersona); } catch (e) { err = e.message; }
+  }
+  function openProfile() { err = ''; profilePersona = member(identity.id)?.persona || identity.persona || 'lewis'; menu = false; profile = true; }
+  async function saveProfile(form) {
+    const name = String(new FormData(form).get('name') || '').trim();
+    if (!name) return;
     try {
-      await actions.join(name, welcomePersona);
-    } catch (e) {
-      err = e.message;
+      await actions.command({ type: 'profile', name, persona: profilePersona });
+      Object.assign(identity, { name, persona: profilePersona });
+      storage.set('chapter.identity', identity);
+      profile = false;
+    } catch (e) { err = e.message; }
+  }
+  async function saveRename(form) {
+    const name = String(new FormData(form).get('name') || '').trim();
+    if (!name) return;
+    try { await actions.command({ type: 'rename-circle', name }); rename = false; } catch (e) { err = e.message; }
+  }
+  async function saveEdit(form) {
+    try { await actions.command({ type: 'edit-note', topicId: topic.id, noteId: editing.id, revision: editing.revision, body: new FormData(form).get('body') }); editing = null; }
+    catch (e) { err = e.message; }
+  }
+  function applyVersion(v) {
+    setPreferredVersion(v);
+    storage.set('chapter.bible', v);
+    bibleVersion = v;
+    versionSheet = false;
+    for (const el of document.querySelectorAll('.verse[data-loaded]')) {
+      el.removeAttribute('data-loaded');
+      const t = el.querySelector('.verse-text');
+      if (t) t.textContent = '…';
     }
+    hydrateVerses(document);
+  }
+  function exportNotebook() {
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ ...n, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `chapter-${room}-${localDay()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    menu = false;
   }
   const qr = (text) => renderSVG(text, { blackColor: '#293d35', whiteColor: '#fffdf7', border: 2 });
-  async function copyLink() {
-    try { await navigator.clipboard.writeText(shareLink); } catch {}
+  async function copyLink() { try { await navigator.clipboard.writeText(shareLink); } catch {} }
+  function passageHtml(key, v) {
+    const chips = Object.entries(VERSIONS)
+      .map(([id, x]) => `<button class="chip" data-action="passage-version" data-ref="${key}" data-version="${id}" aria-pressed="${id === v}">${x.short}</button>`)
+      .join('');
+    return `<div class="version-chips">${chips}</div><figure class="verse" data-ref="${key}"><blockquote class="verse-text">…</blockquote><figcaption>${VERSIONS[v].name} · public domain</figcaption></figure>`;
   }
 </script>
 
@@ -126,6 +175,16 @@
   </button>
 {/snippet}
 
+{#snippet figurePicker(selected, pick)}
+  <div class="figure-picker" role="radiogroup" aria-label="Figure">
+    {#each PERSONAS as p}
+      <button type="button" class="figure-option" role="radio" aria-pressed={p === selected} aria-checked={p === selected} onclick={() => pick(p)}>
+        {@html figureSvg(p)}<span>{PERSONA_NAMES[p].split(' ').at(-1)}</span>
+      </button>
+    {/each}
+  </div>
+{/snippet}
+
 {#if !n}
   <div class="loading">Opening the notebook<span>One moment…</span></div>
 {:else if view === 'plan'}
@@ -133,7 +192,7 @@
 {:else}
   <div class="app">
     <header class="topbar">
-      <button class="circle-btn">{@html icon('arch')}<span>{n.name}</span>{@html icon('down')}</button>
+      <button class="circle-btn" onclick={() => (menu = true)}>{@html icon('arch')}<span>{n.name}</span>{@html icon('down')}</button>
       <div class="top-actions">
         <span class="dot" class:off={!online} title={online ? 'Shared live' : 'Offline'}></span>
         <button class="top-btn" onclick={() => (view = 'plan')}>{@html icon('calendar')}<span>Plan</span></button>
@@ -164,9 +223,7 @@
 
         <div class="segment" role="tablist">
           <button role="tab" aria-pressed={mode === 'now'} onclick={() => (mode = 'now')}>{@html icon('clock')}Now</button>
-          <button role="tab" aria-pressed={mode === 'notes'} onclick={() => (mode = 'notes')}
-            >{@html icon('note')}Notes{#if notes.length} · {notes.length}{/if}</button
-          >
+          <button role="tab" aria-pressed={mode === 'notes'} onclick={() => (mode = 'notes')}>{@html icon('note')}Notes{#if notes.length} · {notes.length}{/if}</button>
         </div>
 
         <div class="scroll" bind:this={scrollEl}>
@@ -216,113 +273,212 @@
       </div>
     </main>
   </div>
+{/if}
 
-  <!-- Note / question detail -->
-  {#if detail}
-    {@const own = detail.authorId === identity.id}
-    {@const likers = detail.reactions.heart.map(nameOf)}
-    <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) detailId = null; }}>
-      <div class="sheet tall" role="dialog" aria-label={detail.kind === 'question' ? 'Question' : 'Note'}>
-        <div class="detail-head">
-          {@html avatarSvg(member(detail.authorId)?.persona || 'lewis', 34)}
-          <div><b>{nameOf(detail.authorId)}</b><span class="sub">{relativeDay(dayOf(topic))} · {time(detail.createdAt)}{#if detail.editedAt} · edited{/if}</span></div>
-          <button class="icon-btn" aria-label="Close" onclick={() => (detailId = null)}>{@html icon('close')}</button>
-        </div>
-        {#if detail.drawing}<div class="note-sketch">{@html drawingSvg(detail.drawing, detail.sketchLabels)}</div>{/if}
-        {#if detail.image}<img class="note-img" src={detail.image} alt={detail.body || 'Photo'} />{/if}
-        {#if textOf(detail)}<p class="detail-text" class:q={detail.kind === 'question'}>{@html richText(textOf(detail))}</p>{/if}
-        {@html versesHtml(textOf(detail), { max: 6, compact: false })}
-        {#if safeUrl(detail.url)}<a class="detail-link" href={safeUrl(detail.url)} target="_blank" rel="noopener noreferrer">{@html icon('link')}Open link</a>{/if}
-        <div class="detail-reactions">{@render reaction(detail, 'heart', true)}{@render reaction(detail, 'question', true)}{@render reaction(detail, 'light', true)}</div>
-        {#if likers.length}<p class="likers">Liked by {likers.join(', ')}</p>{/if}
-        <div class="detail-tools">
-          {#if detail.kind === 'question'}<button class="text-btn" onclick={() => { composer = { kind: 'thought', questionId: detail.id }; detailId = null; }}>{@html icon('note')}Answer this</button>{/if}
-          {#if own}<button class="text-btn danger" onclick={() => del(detail)}>{@html icon('trash')}Delete</button>{/if}
-        </div>
+<!-- Note / question detail -->
+{#if detail}
+  {@const own = detail.authorId === identity.id}
+  {@const likers = detail.reactions.heart.map(nameOf)}
+  <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) detailId = null; }}>
+    <div class="sheet tall" role="dialog" aria-label={detail.kind === 'question' ? 'Question' : 'Note'}>
+      <div class="detail-head">
+        {@html avatarSvg(member(detail.authorId)?.persona || 'lewis', 34)}
+        <div><b>{nameOf(detail.authorId)}</b><span class="sub">{relativeDay(dayOf(topic))} · {time(detail.createdAt)}{#if detail.editedAt} · edited{/if}</span></div>
+        <button class="icon-btn" aria-label="Close" onclick={() => (detailId = null)}>{@html icon('close')}</button>
+      </div>
+      {#if detail.drawing}<div class="note-sketch">{@html drawingSvg(detail.drawing, detail.sketchLabels)}</div>{/if}
+      {#if detail.image}<img class="note-img" src={detail.image} alt={detail.body || 'Photo'} />{/if}
+      {#if textOf(detail)}<p class="detail-text" class:q={detail.kind === 'question'}>{@html richText(textOf(detail))}</p>{/if}
+      {@html versesHtml(textOf(detail), { max: 6, compact: false })}
+      {#if safeUrl(detail.url)}<a class="detail-link" href={safeUrl(detail.url)} target="_blank" rel="noopener noreferrer">{@html icon('link')}Open link</a>{/if}
+      <div class="detail-reactions">{@render reaction(detail, 'heart', true)}{@render reaction(detail, 'question', true)}{@render reaction(detail, 'light', true)}</div>
+      {#if likers.length}<p class="likers">Liked by {likers.join(', ')}</p>{/if}
+      <div class="detail-tools">
+        {#if detail.kind === 'question'}<button class="text-btn" onclick={() => { composer = { kind: 'thought', questionId: detail.id }; detailId = null; }}>{@html icon('note')}Answer this</button>{/if}
+        {#if own}<button class="text-btn" onclick={() => { editing = detail; detailId = null; }}>{@html icon('edit')}Edit</button>
+        <button class="text-btn danger" onclick={() => del(detail)}>{@html icon('trash')}Delete</button>{/if}
+      </div>
 
-        {#if detail.kind === 'question' && detailAnswers.length}
-          <section class="thread"><h3>Answers · {detailAnswers.length}</h3>
-            {#each detailAnswers as a (a.id)}
-              <button class="answer-row" onclick={() => openDetail(a.id)}>{@html avatarSvg(member(a.authorId)?.persona || 'lewis', 24)}<span><b>{nameOf(a.authorId)}</b> {trunc(textOf(a) || 'Sketch', 80)}</span></button>
-            {/each}
-          </section>
-        {/if}
-
-        <section class="thread"><h3>Replies{#if detail.replies?.length} · {detail.replies.length}{/if}</h3>
-          {#each detail.replies || [] as r (r.id)}
-            <div class="reply">{@html avatarSvg(member(r.authorId)?.persona || 'lewis', 24)}<div><div class="reply-author">{nameOf(r.authorId)} <time>{time(r.createdAt)}</time></div><p>{@html richText(r.body)}</p>{@html versesHtml(r.body, { max: 2 })}</div></div>
-          {:else}
-            <p class="muted">No replies yet.</p>
+      {#if detail.kind === 'question' && detailAnswers.length}
+        <section class="thread"><h3>Answers · {detailAnswers.length}</h3>
+          {#each detailAnswers as a (a.id)}
+            <button class="answer-row" onclick={() => openDetail(a.id)}>{@html avatarSvg(member(a.authorId)?.persona || 'lewis', 24)}<span><b>{nameOf(a.authorId)}</b> {trunc(textOf(a) || 'Sketch', 80)}</span></button>
           {/each}
-          <form class="reply-form" onsubmit={(e) => { e.preventDefault(); reply(e.currentTarget); }}>
-            <textarea name="body" required maxlength="2000" placeholder="Reply…" rows="1"></textarea>
-            <button class="send" type="submit" aria-label="Send reply">{@html icon('send')}</button>
-          </form>
-          <p class="err">{err}</p>
         </section>
-      </div>
-    </div>
-  {/if}
+      {/if}
 
-  <!-- Compose -->
-  {#if composer}
-    <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) composer = null; }}>
-      <div class="sheet" role="dialog" aria-label="New note">
-        <h2>{composer.kind === 'question' ? 'New question' : 'New note'}</h2>
-        <div class="kind-toggle">
-          <button aria-pressed={composer.kind === 'thought'} onclick={() => (composer = { ...composer, kind: 'thought' })}>Note</button>
-          <button aria-pressed={composer.kind === 'question'} onclick={() => (composer = { ...composer, kind: 'question', questionId: null })}>Question</button>
-        </div>
-        {#if composer.questionId}{@const q = visible.find((x) => x.id === composer.questionId)}{#if q}<div class="answering static">{@html icon('question')}<span>Answering: {trunc(q.body, 60)}</span></div>{/if}{/if}
-        <form onsubmit={async (e) => { e.preventDefault(); const body = new FormData(e.currentTarget).get('body'); const toNotes = composer.kind !== 'question'; try { await post(body, composer.kind, composer.questionId); composer = null; if (toNotes) mode = 'notes'; } catch (ex) { err = ex.message; } }}>
-          <textarea name="body" required maxlength="4000" placeholder={composer.kind === 'question' ? 'A question for the circle…' : 'Share a thought… mention a verse like Romans 12:18'} autofocus></textarea>
-          <p class="err">{err}</p>
-          <div class="sheet-actions">
-            <button type="button" class="btn ghost" onclick={() => (composer = null)}>Cancel</button>
-            <button type="submit" class="btn primary">{composer.kind === 'question' ? 'Ask' : 'Post'}</button>
-          </div>
+      <section class="thread"><h3>Replies{#if detail.replies?.length} · {detail.replies.length}{/if}</h3>
+        {#each detail.replies || [] as r (r.id)}
+          <div class="reply">{@html avatarSvg(member(r.authorId)?.persona || 'lewis', 24)}<div><div class="reply-author">{nameOf(r.authorId)} <time>{time(r.createdAt)}</time></div><p>{@html richText(r.body)}</p>{@html versesHtml(r.body, { max: 2 })}</div></div>
+        {:else}
+          <p class="muted">No replies yet.</p>
+        {/each}
+        <form class="reply-form" onsubmit={(e) => { e.preventDefault(); reply(e.currentTarget); }}>
+          <textarea name="body" required maxlength="2000" placeholder="Reply…" rows="1"></textarea>
+          <button class="send" type="submit" aria-label="Send reply">{@html icon('send')}</button>
         </form>
-      </div>
+        <p class="err">{err}</p>
+      </section>
     </div>
-  {/if}
+  </div>
+{/if}
 
-  <!-- Invite -->
-  {#if invite}
-    <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) invite = false; }}>
-      <div class="sheet" role="dialog" aria-label="Invite people">
-        <h2>Invite people</h2>
-        <p class="intro">Anyone with the link can read and join your circle.</p>
-        <div class="qr">{@html qr(shareLink)}</div>
-        <p class="qr-cap">Scan with a phone camera to join.</p>
+<!-- Compose -->
+{#if composer}
+  <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) composer = null; }}>
+    <div class="sheet" role="dialog" aria-label="New note">
+      <h2>{composer.kind === 'question' ? 'New question' : 'New note'}</h2>
+      <div class="kind-toggle">
+        <button aria-pressed={composer.kind === 'thought'} onclick={() => (composer = { ...composer, kind: 'thought' })}>Note</button>
+        <button aria-pressed={composer.kind === 'question'} onclick={() => (composer = { ...composer, kind: 'question', questionId: null })}>Question</button>
+      </div>
+      {#if composer.questionId}{@const q = visible.find((x) => x.id === composer.questionId)}{#if q}<div class="answering static">{@html icon('question')}<span>Answering: {trunc(q.body, 60)}</span></div>{/if}{/if}
+      <form onsubmit={async (e) => { e.preventDefault(); const body = new FormData(e.currentTarget).get('body'); const toNotes = composer.kind !== 'question'; try { await post(body, composer.kind, composer.questionId); composer = null; if (toNotes) mode = 'notes'; } catch (ex) { err = ex.message; } }}>
+        <textarea name="body" required maxlength="4000" placeholder={composer.kind === 'question' ? 'A question for the circle…' : 'Share a thought… mention a verse like Romans 12:18'} autofocus></textarea>
+        <p class="err">{err}</p>
         <div class="sheet-actions">
-          {#if navigator.share}<button class="btn primary" onclick={() => navigator.share({ title: n.name, text: `Join ${n.name} on Chapter`, url: shareLink }).catch(() => {})}>{@html icon('invite')}Share link</button>{/if}
-          <button class="btn ghost" onclick={copyLink}>{@html icon('copy')}Copy link</button>
+          <button type="button" class="btn ghost" onclick={() => (composer = null)}>Cancel</button>
+          <button type="submit" class="btn primary">{composer.kind === 'question' ? 'Ask' : 'Post'}</button>
         </div>
-      </div>
+      </form>
     </div>
-  {/if}
+  </div>
+{/if}
 
-  <!-- Welcome -->
-  {#if !joined}
-    <div class="scrim">
-      <div class="sheet" role="dialog" aria-label="Welcome">
-        <h2>Welcome</h2>
-        <p class="intro">You're joining <b>{n.name}</b>, a shared notebook for your group. Choose a name and a figure.</p>
-        <form onsubmit={(e) => { e.preventDefault(); join(e.currentTarget); }}>
-          <div class="field-label">Your name</div>
-          <input name="name" required maxlength="30" placeholder="e.g. Anna" value={identity.name && identity.name !== 'You' ? identity.name : ''} autocomplete="given-name" />
-          <div class="field-label">Your figure</div>
-          <div class="figure-picker" role="radiogroup" aria-label="Your figure">
-            {#each PERSONAS as p}
-              <button type="button" class="figure-option" role="radio" aria-pressed={p === welcomePersona} aria-checked={p === welcomePersona} onclick={() => (welcomePersona = p)}>
-                {@html figureSvg(p)}<span>{PERSONA_NAMES[p].split(' ').at(-1)}</span>
-              </button>
-            {/each}
-          </div>
-          <p class="err">{err}</p>
-          <div class="sheet-actions"><button type="submit" class="btn primary">Join</button></div>
-        </form>
+<!-- Edit -->
+{#if editing}
+  <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) editing = null; }}>
+    <div class="sheet" role="dialog" aria-label="Edit">
+      <h2>Edit</h2>
+      <form onsubmit={(e) => { e.preventDefault(); saveEdit(e.currentTarget); }}>
+        <textarea name="body" maxlength="4000" required={['thought', 'question'].includes(editing.kind)}>{editing.body}</textarea>
+        <p class="err">{err}</p>
+        <div class="sheet-actions"><button type="button" class="btn ghost" onclick={() => (editing = null)}>Cancel</button><button type="submit" class="btn primary">Save</button></div>
+      </form>
+    </div>
+  </div>
+{/if}
+
+<!-- Passage -->
+{#if passage}
+  {@const v = passage.version || parseKey(passage.key).version || bibleVersion}
+  <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) passage = null; }}>
+    <div class="sheet" role="dialog" aria-label="Passage">
+      <h2>{label(parseKey(passage.key))}</h2>
+      {@html passageHtml(passage.key, v)}
+    </div>
+  </div>
+{/if}
+
+<!-- Circle menu -->
+{#if menu}
+  <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) menu = false; }}>
+    <div class="sheet" role="dialog" aria-label={n.name}>
+      <h2>{n.name}</h2>
+      <div class="menu-list">
+        <button onclick={openProfile}>{@html avatarSvg(member(identity.id)?.persona || 'lewis', 24)}Your name &amp; figure</button>
+        <button onclick={() => { menu = false; people = true; }}>{@html icon('people')}People · {members.length}</button>
+        <button onclick={() => { menu = false; versionSheet = true; }}>{@html icon('book')}Bible version · {VERSIONS[bibleVersion].short}</button>
+        <button onclick={() => { menu = false; rename = true; }}>{@html icon('edit')}Rename circle</button>
+        <button onclick={exportNotebook}>{@html icon('export')}Export notebook</button>
       </div>
     </div>
-  {/if}
+  </div>
+{/if}
+
+<!-- Profile -->
+{#if profile}
+  <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) profile = false; }}>
+    <div class="sheet" role="dialog" aria-label="You">
+      <h2>You</h2>
+      <form onsubmit={(e) => { e.preventDefault(); saveProfile(e.currentTarget); }}>
+        <div class="field-label">Name</div>
+        <input name="name" required maxlength="30" value={member(identity.id)?.name && member(identity.id)?.name !== 'You' ? member(identity.id).name : ''} autocomplete="given-name" />
+        <div class="field-label">Figure</div>
+        {@render figurePicker(profilePersona, (p) => (profilePersona = p))}
+        <p class="err">{err}</p>
+        <div class="sheet-actions"><button type="button" class="btn ghost" onclick={() => (profile = false)}>Cancel</button><button type="submit" class="btn primary">Save</button></div>
+      </form>
+    </div>
+  </div>
+{/if}
+
+<!-- People -->
+{#if people}
+  <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) people = false; }}>
+    <div class="sheet tall" role="dialog" aria-label="People">
+      <h2>People · {members.length}</h2>
+      <div class="people">
+        {#each members as m (m.id)}
+          <div class="person">{@html avatarSvg(m.persona, 38)}<div><b>{nameOf(m.id)}</b><span class="psub">{PERSONA_NAMES[m.persona]}{#if m.sample} · sample{/if}</span></div></div>
+        {/each}
+      </div>
+      <div class="sheet-actions"><button class="btn ghost" onclick={() => { people = false; invite = true; }}>{@html icon('invite')}Invite</button></div>
+    </div>
+  </div>
+{/if}
+
+<!-- Bible version -->
+{#if versionSheet}
+  <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) versionSheet = false; }}>
+    <div class="sheet tall" role="dialog" aria-label="Bible version">
+      <h2>Bible version</h2>
+      <p class="intro">Verses show in this version, unless the writer named one (like “John 3:16 KJV”).</p>
+      <div class="options">
+        {#each Object.entries(VERSIONS) as [id, x]}
+          <button class="option" aria-pressed={id === bibleVersion} onclick={() => applyVersion(id)}><b>{x.name}</b><span>{x.short} · {x.note}</span>{#if id === bibleVersion}{@html icon('check')}{/if}</button>
+        {/each}
+      </div>
+      <p class="muted" style="margin-top:12px">All versions here are public domain.</p>
+    </div>
+  </div>
+{/if}
+
+<!-- Rename -->
+{#if rename}
+  <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) rename = false; }}>
+    <div class="sheet" role="dialog" aria-label="Rename circle">
+      <h2>Rename circle</h2>
+      <form onsubmit={(e) => { e.preventDefault(); saveRename(e.currentTarget); }}>
+        <div class="field-label">Circle name</div>
+        <input name="name" required maxlength="60" value={n.name} />
+        <p class="err">{err}</p>
+        <div class="sheet-actions"><button type="button" class="btn ghost" onclick={() => (rename = false)}>Cancel</button><button type="submit" class="btn primary">Save</button></div>
+      </form>
+    </div>
+  </div>
+{/if}
+
+<!-- Invite -->
+{#if invite}
+  <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) invite = false; }}>
+    <div class="sheet" role="dialog" aria-label="Invite people">
+      <h2>Invite people</h2>
+      <p class="intro">Anyone with the link can read and join your circle.</p>
+      <div class="qr">{@html qr(shareLink)}</div>
+      <p class="qr-cap">Scan with a phone camera to join.</p>
+      <div class="sheet-actions">
+        {#if navigator.share}<button class="btn primary" onclick={() => navigator.share({ title: n.name, text: `Join ${n.name} on Chapter`, url: shareLink }).catch(() => {})}>{@html icon('invite')}Share link</button>{/if}
+        <button class="btn ghost" onclick={copyLink}>{@html icon('copy')}Copy link</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+<!-- Welcome -->
+{#if n && !joined}
+  <div class="scrim">
+    <div class="sheet" role="dialog" aria-label="Welcome">
+      <h2>Welcome</h2>
+      <p class="intro">You're joining <b>{n.name}</b>, a shared notebook for your group. Choose a name and a figure.</p>
+      <form onsubmit={(e) => { e.preventDefault(); join(e.currentTarget); }}>
+        <div class="field-label">Your name</div>
+        <input name="name" required maxlength="30" placeholder="e.g. Anna" value={identity.name && identity.name !== 'You' ? identity.name : ''} autocomplete="given-name" />
+        <div class="field-label">Your figure</div>
+        {@render figurePicker(welcomePersona, (p) => (welcomePersona = p))}
+        <p class="err">{err}</p>
+        <div class="sheet-actions"><button type="submit" class="btn primary">Join</button></div>
+      </form>
+    </div>
+  </div>
 {/if}
