@@ -298,6 +298,7 @@
               <div class="now-empty">No questions yet. Add one to focus the conversation.</div>
             {/if}
           {:else if notes.length}
+            <div class="note-feed">
             {#each notes as note (note.id)}
               {@const q = note.questionId && visible.find((x) => x.id === note.questionId)}
               <article class="note" onclick={() => openDetail(note.id)}>
@@ -316,6 +317,7 @@
                 </div>
               </article>
             {/each}
+            </div>
           {:else}
             <div class="empty">No notes yet. Mention a verse like <b>John 3:16</b> and its text appears with your note.</div>
           {/if}
