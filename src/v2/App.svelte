@@ -320,17 +320,26 @@
     <main class="room">
       <div class="paper">
         <div class="council">
+          <svg class="heart-float" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="#c27a7e" stroke="#2f2a26" stroke-width="1.6"></path></svg>
           <div class="figs">
             {#each members.slice(0, 10) as m, i (m.id)}
               <button class="fig" data-member={m.id} class:rowed={members.length > 7} class:selected={selectedMember === m.id} style="--i:{i}" title="{nameOf(m.id)}’s notes" aria-label="{nameOf(m.id)}’s notes" onclick={() => (selectedMember = selectedMember === m.id ? null : m.id)}>{@html figureSvg(m.persona)}</button>
             {/each}
           </div>
-          <div class="ledge"></div>
-          {#if members.length <= 6}
-            <div class="names">{#each members as m (m.id)}<span class:me={m.id === identity.id}>{nameOf(m.id)}</span>{/each}</div>
-          {:else}
-            <div class="crowd-note">{extraNames.slice(0, 2).join(', ')} and {members.length - 2} others</div>
-          {/if}
+          <div class="table-bar">
+            <div class="bar-items" aria-hidden="true">
+              <svg class="t-item t-cup" width="18" height="22" viewBox="0 0 18 22"><path d="M2 6h11v11a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z" fill="#8a4145" stroke="#2f2a26" stroke-width="1.2"></path><path d="M13 9h1.5a2.5 2.5 0 0 1 0 5H13" fill="none" stroke="#2f2a26" stroke-width="1.2"></path><ellipse cx="7.5" cy="6" rx="5.5" ry="1.6" fill="#5a3a26" stroke="#2f2a26" stroke-width="1"></ellipse><path class="steam" d="M6 3q-2-2 0-4M9 3q2-2 0-4" fill="none" stroke="#fffdf7" stroke-width="1.4" stroke-linecap="round"></path></svg>
+              <svg class="t-item t-candle" width="16" height="30" viewBox="0 0 16 30"><circle class="glow" cx="8" cy="6" r="9" fill="#ffd98a" opacity=".3"></circle><ellipse cx="8" cy="28" rx="7" ry="2.2" fill="#c9a24a" stroke="#2f2a26" stroke-width="1"></ellipse><path d="M5 12h6v16H5z" fill="#f8f0dd" stroke="#2f2a26" stroke-width="1"></path><path class="flame" d="M8 4q4 4 0 8q-4-4 0-8z" fill="#ffc94a" stroke="#d2862a" stroke-width=".8"></path></svg>
+              <svg class="t-item t-book" width="30" height="12" viewBox="0 0 30 12"><path d="M15 3Q8 0 1 2v9q7-2 14 1zM15 3q7-3 14-1v9q-7-2-14 1z" fill="#fffdf7" stroke="#2f2a26" stroke-width="1.1"></path><path d="M15 3v9" fill="none" stroke="#2f2a26" stroke-width="1"></path></svg>
+            </div>
+            <div class="bar-names">
+              {#if members.length <= 7}
+                {#each members.slice(0, 7) as m (m.id)}<span class:me={m.id === identity.id}>{nameOf(m.id)}</span>{/each}
+              {:else}
+                <span class="crowd">{extraNames.slice(0, 2).join(', ')} and {members.length - 2} others</span>
+              {/if}
+            </div>
+          </div>
         </div>
 
 
@@ -347,7 +356,10 @@
             {#if current}
               {#key current.id}
               <section class="now-card" in:fly={{ y: 12, duration: reduceMotion ? 0 : 240 }} onclick={() => openDetail(current.id)}>
-                <span class="now-kicker">{@html icon('question')}Question {qIndex + 1} of {questions.length}</span>
+                <div class="now-head">
+                  <span class="now-kicker">{@html icon('question')}Question {qIndex + 1} of {questions.length}</span>
+                  {#if questions.length > 1}<span class="now-dots" aria-hidden="true">{#each questions as _, i}<i class:on={i === qIndex}></i>{/each}</span>{/if}
+                </div>
                 <h2 class="now-q">{current.body}</h2>
                 <p class="now-asked">Asked by {nameOf(current.authorId)}{#if answers.get(current.id)} · {answers.get(current.id)} {answers.get(current.id) === 1 ? 'note answers' : 'notes answer'} this{/if}</p>
                 <div class="now-foot">
@@ -359,7 +371,6 @@
                 </div>
               </section>
               {/key}
-              {#if questions.length > 1}<div class="dots">{#each questions as _, i}<i class:on={i === qIndex}></i>{/each}</div>{/if}
             {:else}
               <div class="now-empty">No questions yet. Add one to focus the conversation.</div>
             {/if}
