@@ -1,19 +1,13 @@
 //! chapter-core — Chapter's pure domain (no I/O).
 //!
-//! Phase 1 ports `shared/state.js` here: the `State`/`Command` types, the
-//! `apply_command` reducer, validation, Bible-reference parsing, ordering and
-//! limits. serde + ts_rs join at the port; dependency-free until then.
+//! A faithful port of `shared/state.js`: the `State`/`Note`/… types, the
+//! `apply_command` reducer, validation, ordering and limits. No network or
+//! storage. ts-rs type generation for the web client is added in Phase 3.
 
-/// Crate version — a placeholder so the scaffold has something to assert on
-/// before the Phase 1 port lands.
-pub fn version() -> &'static str {
-    env!("CARGO_PKG_VERSION")
-}
+pub mod types;
+pub mod reducer;
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn scaffold_builds() {
-        assert!(!super::version().is_empty());
-    }
-}
+pub use reducer::{
+    apply_command, create_state, normalize_drawing, ordered_notes, public_state, safe_url,
+};
+pub use types::*;

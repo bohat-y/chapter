@@ -4,5 +4,8 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
-# Pure domain. serde + ts_rs join with the Phase 1 port of shared/state.js.
+# Pure domain port of shared/state.js. ts-rs type generation is wired in Phase 3.
 [dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
