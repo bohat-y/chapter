@@ -11,6 +11,7 @@
   import { parseKey, label, VERSIONS, preferredVersion, setPreferredVersion } from '../bible.js';
   import Plan from './Plan.svelte';
   import Join from './Join.svelte';
+  import World from './World.svelte';
 
   let { stateStore, connectionStore, joinedStore, identity, actions } = $props();
 
@@ -221,6 +222,8 @@
   <div class="loading">Opening the notebook<span>One moment…</span></div>
 {:else if view === 'plan'}
   <Plan {stateStore} {actions} onBack={() => (view = 'room')} onOpen={(id) => { selectedTopicId = id; mode = 'now'; view = 'room'; }} />
+{:else if view === 'world'}
+  <World circleName={n.name} onBack={() => (view = 'room')} />
 {:else}
   <div class="app">
     <header class="topbar">
@@ -427,6 +430,7 @@
       <div class="menu-list">
         <button onclick={openProfile}>{@html avatarSvg(member(identity.id)?.persona || 'lewis', 24)}Your name &amp; figure</button>
         <button onclick={() => { menu = false; people = true; }}>{@html icon('people')}People · {members.length}</button>
+        <button onclick={() => { menu = false; view = 'world'; }}>{@html icon('pin')}Circles around the world</button>
         <button onclick={() => { menu = false; versionSheet = true; }}>{@html icon('book')}Bible version · {VERSIONS[bibleVersion].short}</button>
         <button onclick={() => { menu = false; rename = true; }}>{@html icon('edit')}Rename circle</button>
         <button onclick={exportNotebook}>{@html icon('export')}Export notebook</button>
