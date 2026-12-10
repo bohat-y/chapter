@@ -112,6 +112,26 @@
     return () => document.removeEventListener('click', h, true);
   });
 
+  // Escape closes the top-most overlay (not the blocking join/welcome).
+  $effect(() => {
+    const h = (e) => {
+      if (e.key !== 'Escape') return;
+      if (passage) passage = null;
+      else if (history) history = null;
+      else if (editing) editing = null;
+      else if (composer) composer = null;
+      else if (detailId) detailId = null;
+      else if (invite) invite = false;
+      else if (versionSheet) versionSheet = false;
+      else if (people) people = false;
+      else if (profile) profile = false;
+      else if (rename) rename = false;
+      else if (menu) menu = false;
+    };
+    document.addEventListener('keydown', h);
+    return () => document.removeEventListener('keydown', h);
+  });
+
   async function run(cmd) {
     try { await actions.command(cmd); } catch (e) { err = e.message; }
   }
@@ -203,6 +223,15 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     menu = false;
+  }
+  async function newCircle() {
+    menu = false;
+    try {
+      const id = (crypto.randomUUID?.() || String(Date.now())).replaceAll('-', '');
+      const res = await fetch('/api/rooms/' + id, { method: 'PUT' });
+      if (!res.ok) throw new Error((await res.json()).error || 'Could not create circle.');
+      location.href = location.pathname + '?room=' + id;
+    } catch (e) { toastMsg(e.message); }
   }
   const qr = (text) => renderSVG(text, { blackColor: '#293d35', whiteColor: '#fffdf7', border: 2 });
   async function copyLink() { try { await navigator.clipboard.writeText(shareLink); } catch {} }
@@ -456,6 +485,7 @@
         <button onclick={() => { menu = false; versionSheet = true; }}>{@html icon('book')}Bible version · {VERSIONS[bibleVersion].short}</button>
         <button onclick={() => { menu = false; rename = true; }}>{@html icon('edit')}Rename circle</button>
         <button onclick={exportNotebook}>{@html icon('export')}Export notebook</button>
+        <button onclick={newCircle}>{@html icon('plus')}Start a new circle</button>
       </div>
     </div>
   </div>
