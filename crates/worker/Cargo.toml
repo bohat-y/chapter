@@ -1,0 +1,10 @@
+[package]
+name = "chapter-worker"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Phase 2 turns this into the workers-rs Worker + CircleRoom DO (cdylib,
+# worker crate, hibernatable WebSockets). For now it only wires to the core.
+[dependencies]
+chapter-core = { path = "../core" }

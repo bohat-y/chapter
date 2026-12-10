@@ -1,0 +1,8 @@
+[package]
+name = "chapter-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Pure domain. serde + ts_rs join with the Phase 1 port of shared/state.js.
+[dependencies]

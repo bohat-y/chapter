@@ -1,0 +1,6 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/worker"]
+
+# Chapter v2 Rust workspace. Grows alongside the v1 JS app (src/, worker/),
+# which keeps running until cutover. See docs/architecture.md.
