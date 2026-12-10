@@ -7,6 +7,7 @@
   import { drawingSvg } from '../drawing.js';
   import { relativeDay, dayOf, time, localDay } from '../calendar.js';
   import { room } from '../session.js';
+  import Plan from './Plan.svelte';
 
   let { stateStore, connectionStore, joinedStore, identity, actions } = $props();
 
@@ -14,6 +15,7 @@
   const online = $derived($connectionStore === 'online');
   const joined = $derived($joinedStore);
 
+  let view = $state('room');
   let mode = $state('now');
   let qIndex = $state(0);
   let selectedTopicId = $state(null);
@@ -126,13 +128,15 @@
 
 {#if !n}
   <div class="loading">Opening the notebook<span>One moment…</span></div>
+{:else if view === 'plan'}
+  <Plan {stateStore} {actions} onBack={() => (view = 'room')} onOpen={(id) => { selectedTopicId = id; mode = 'now'; view = 'room'; }} />
 {:else}
   <div class="app">
     <header class="topbar">
       <button class="circle-btn">{@html icon('arch')}<span>{n.name}</span>{@html icon('down')}</button>
       <div class="top-actions">
         <span class="dot" class:off={!online} title={online ? 'Shared live' : 'Offline'}></span>
-        <button class="top-btn">{@html icon('calendar')}<span>Plan</span></button>
+        <button class="top-btn" onclick={() => (view = 'plan')}>{@html icon('calendar')}<span>Plan</span></button>
         <button class="top-btn" onclick={() => (invite = true)}>{@html icon('invite')}<span>Invite</span></button>
       </div>
     </header>
