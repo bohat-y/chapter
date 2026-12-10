@@ -4,7 +4,8 @@
   import { icon } from '../icons.js';
   import { figureSvg, avatarSvg, PERSONA_NAMES } from '../figures.js';
   import { richText, versesHtml, hydrateVerses, trunc, textOf } from '../content.js';
-  import { drawingSvg } from '../drawing.js';
+  import { drawingSvg, createDrawing } from '../drawing.js';
+  import { resizeImage } from '../image.js';
   import { relativeDay, dayOf, time, localDay } from '../calendar.js';
   import { room, storage } from '../session.js';
   import { parseKey, label, VERSIONS, preferredVersion, setPreferredVersion } from '../bible.js';
@@ -33,6 +34,12 @@
   let passage = $state(null); // { key, version }
   let bibleVersion = $state(preferredVersion());
   let welcomePersona = $state(identity.persona && PERSONAS.includes(identity.persona) ? identity.persona : 'lewis');
+  let drawTool = $state(null);
+  let drawColor = $state('#293d35');
+  let drawThick = $state(false);
+  let imageData = $state('');
+  let imageErr = $state('');
+  const sketchColors = [['#293d35', 'Green'], ['#8e4145', 'Red'], ['#8b9365', 'Olive'], ['#a58255', 'Brown']];
   let err = $state('');
 
   const reactionNames = { heart: 'Like', question: 'Bring up', light: 'Insight' };
@@ -107,8 +114,35 @@
     if (!body) return;
     try { await actions.command({ type: 'reply', topicId: topic.id, noteId: detailId, body }); form.reset(); } catch (e) { err = e.message; }
   }
-  async function post(body, kind, questionId) {
-    await actions.command({ type: 'add-note', topicId: topic.id, kind, body, ...(questionId ? { questionId } : {}) });
+  function openComposer(kind, questionId) {
+    err = ''; imageData = ''; imageErr = ''; drawThick = false; drawColor = '#293d35';
+    composer = { kind, questionId: questionId || null };
+  }
+  function setKind(k) { imageErr = ''; composer = { ...composer, kind: k, ...(k === 'question' ? { questionId: null } : {}) }; }
+  function canvasAction(node) {
+    const tool = createDrawing(node);
+    tool.setColor(drawColor);
+    tool.setWidth(drawThick ? 5 : 2.5);
+    drawTool = tool;
+    return { destroy() { tool.destroy(); if (drawTool === tool) drawTool = null; } };
+  }
+  async function pickImage(e) {
+    imageErr = '';
+    try { imageData = await resizeImage(e.target.files[0]); } catch (ex) { imageData = ''; imageErr = ex.message; }
+  }
+  async function postComposer(e) {
+    e.preventDefault();
+    const kind = composer.kind;
+    const body = new FormData(e.currentTarget).get('body');
+    if (kind === 'image' && !imageData) { imageErr = 'Choose a photo first.'; return; }
+    try {
+      const fields = { type: 'add-note', topicId: topic.id, kind, body, ...(composer.questionId && kind !== 'question' ? { questionId: composer.questionId } : {}) };
+      if (kind === 'sketch') fields.drawing = drawTool?.strokes || [];
+      if (kind === 'image') fields.image = imageData;
+      await actions.command(fields);
+      composer = null;
+      if (kind !== 'question') mode = 'notes';
+    } catch (ex) { err = ex.message; }
   }
   async function del(note) { await run({ type: 'delete-note', topicId: topic.id, noteId: note.id }); detailId = null; }
   async function join(form) {
@@ -269,7 +303,7 @@
           {/if}
         </div>
 
-        <button class="jot" onclick={() => (composer = { kind: 'thought', questionId: mode === 'now' && current ? current.id : null })}>{@html icon('plus')}Jot a note</button>
+        <button class="jot" onclick={() => openComposer('thought', mode === 'now' && current ? current.id : null)}>{@html icon('plus')}Jot a note</button>
       </div>
     </main>
   </div>
@@ -294,7 +328,7 @@
       <div class="detail-reactions">{@render reaction(detail, 'heart', true)}{@render reaction(detail, 'question', true)}{@render reaction(detail, 'light', true)}</div>
       {#if likers.length}<p class="likers">Liked by {likers.join(', ')}</p>{/if}
       <div class="detail-tools">
-        {#if detail.kind === 'question'}<button class="text-btn" onclick={() => { composer = { kind: 'thought', questionId: detail.id }; detailId = null; }}>{@html icon('note')}Answer this</button>{/if}
+        {#if detail.kind === 'question'}<button class="text-btn" onclick={() => { const qid = detail.id; detailId = null; openComposer('thought', qid); }}>{@html icon('note')}Answer this</button>{/if}
         {#if own}<button class="text-btn" onclick={() => { editing = detail; detailId = null; }}>{@html icon('edit')}Edit</button>
         <button class="text-btn danger" onclick={() => del(detail)}>{@html icon('trash')}Delete</button>{/if}
       </div>
@@ -326,15 +360,32 @@
 <!-- Compose -->
 {#if composer}
   <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) composer = null; }}>
-    <div class="sheet" role="dialog" aria-label="New note">
-      <h2>{composer.kind === 'question' ? 'New question' : 'New note'}</h2>
-      <div class="kind-toggle">
-        <button aria-pressed={composer.kind === 'thought'} onclick={() => (composer = { ...composer, kind: 'thought' })}>Note</button>
-        <button aria-pressed={composer.kind === 'question'} onclick={() => (composer = { ...composer, kind: 'question', questionId: null })}>Question</button>
+    <div class="sheet tall" role="dialog" aria-label="New note">
+      <h2>{composer.kind === 'question' ? 'New question' : composer.kind === 'sketch' ? 'New sketch' : composer.kind === 'image' ? 'New photo' : 'New note'}</h2>
+      <div class="kind-toggle wide">
+        <button aria-pressed={composer.kind === 'thought'} onclick={() => setKind('thought')}>Note</button>
+        <button aria-pressed={composer.kind === 'question'} onclick={() => setKind('question')}>Question</button>
+        <button aria-pressed={composer.kind === 'sketch'} onclick={() => setKind('sketch')}>Sketch</button>
+        <button aria-pressed={composer.kind === 'image'} onclick={() => setKind('image')}>Photo</button>
       </div>
-      {#if composer.questionId}{@const q = visible.find((x) => x.id === composer.questionId)}{#if q}<div class="answering static">{@html icon('question')}<span>Answering: {trunc(q.body, 60)}</span></div>{/if}{/if}
-      <form onsubmit={async (e) => { e.preventDefault(); const body = new FormData(e.currentTarget).get('body'); const toNotes = composer.kind !== 'question'; try { await post(body, composer.kind, composer.questionId); composer = null; if (toNotes) mode = 'notes'; } catch (ex) { err = ex.message; } }}>
-        <textarea name="body" required maxlength="4000" placeholder={composer.kind === 'question' ? 'A question for the circle…' : 'Share a thought… mention a verse like Romans 12:18'} autofocus></textarea>
+      {#if composer.questionId && composer.kind !== 'question'}{@const q = visible.find((x) => x.id === composer.questionId)}{#if q}<div class="answering static">{@html icon('question')}<span>Answering: {trunc(q.body, 60)}</span></div>{/if}{/if}
+      <form onsubmit={postComposer}>
+        {#if composer.kind === 'sketch'}
+          <div class="canvas-wrap"><canvas class="draw-canvas" aria-label="Drawing area" use:canvasAction></canvas><span class="draw-hint">Draw here</span></div>
+          <div class="draw-tools">
+            {#each sketchColors as [c, labl]}<button type="button" class="color-choice" style:--color={c} aria-label={labl} aria-pressed={drawColor === c} onclick={() => { drawColor = c; drawTool?.setColor(c); }}></button>{/each}
+            <button type="button" class="chip" aria-pressed={drawThick} onclick={() => { drawThick = !drawThick; drawTool?.setWidth(drawThick ? 5 : 2.5); }}>Thick</button>
+            <span class="spacer"></span>
+            <button type="button" class="icon-btn sm" aria-label="Undo" onclick={() => drawTool?.undo()}>{@html icon('undo')}</button>
+            <button type="button" class="icon-btn sm" aria-label="Clear" onclick={() => drawTool?.clear()}>{@html icon('trash')}</button>
+          </div>
+        {/if}
+        {#if composer.kind === 'image'}
+          <label class="image-upload">{@html icon('image')}<span>{imageData ? 'Change photo' : 'Choose a photo'}</span><input type="file" accept="image/png,image/jpeg,image/webp" onchange={pickImage} /></label>
+          {#if imageData}<img class="upload-preview" alt="" src={imageData} />{/if}
+          {#if imageErr}<p class="err">{imageErr}</p>{/if}
+        {/if}
+        <textarea name="body" maxlength="4000" required={composer.kind === 'thought' || composer.kind === 'question'} placeholder={composer.kind === 'question' ? 'A question for the circle…' : composer.kind === 'thought' ? 'Share a thought… mention a verse like Romans 12:18' : 'Add a caption (optional)'}></textarea>
         <p class="err">{err}</p>
         <div class="sheet-actions">
           <button type="button" class="btn ghost" onclick={() => (composer = null)}>Cancel</button>
