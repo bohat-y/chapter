@@ -1,0 +1,97 @@
+--- a/src/app.js
++++ b/src/app.js
+@@ -88,10 +88,9 @@
+  clearTimeout(reconnectTimer);socket=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/api/rooms/${room}/socket`);
+  socket.onopen=()=>{reconnectAttempt=0;setConnection('online');clearInterval(pingTimer);pingTimer=setInterval(()=>{if(socket.readyState===WebSocket.OPEN)socket.send('ping')},25000)};
+  socket.onmessage=e=>{if(e.data==='pong')return;let data;try{data=JSON.parse(e.data)}catch{return}if(data.type!=='state'||data.state.revision<=state.revision)return;
+-  const old=visibleNotes().length,nextTopic=data.state.topics.find(t=>t.id===topicId),hasNew=(nextTopic?.notes.filter(n=>!n.deleted).length||0)>old;
+-  // New notes from others wait behind a button so the page doesn't jump while you read; so does
+-  // any update that arrives while a card is being held.
+-  if(data.actor&&data.actor!==identity.id&&(hasNew||pendingState||noteInteraction)){pendingState=data.state;renderNewNotice();}else adopt(data.state);
++  // Render incoming changes immediately. adopt() only defers during an active
++  // pointer gesture, then applies the latest state automatically on release.
++  adopt(data.state);
+   if(data.actor&&data.action!=='join')gesture(data.actor,data.action==='reaction'?'nod':'write');
+  };
+  socket.onclose=()=>{clearInterval(pingTimer);setConnection('offline');reconnectTimer=setTimeout(connect,Math.min(20000,1000*2**reconnectAttempt++));};
+@@ -151,9 +150,23 @@
+   ${text?`<p class="note-body">${richText(text)}</p>${text.length>300?'<span class="read-more">Read more</span>':''}`:''}${versesHtml(text,{max:2})}
+   ${last?`<p class="reply-preview"><b>${esc(nameOf(last.authorId))}</b> ${esc(trunc(last.body,90))}${n.replies.length>1?` <span>· ${n.replies.length} replies</span>`:''}</p>`:''}
+   <footer class="note-actions" data-no-swipe>${reactionButton(n,'heart')}${others.map(r=>reactionButton(n,r)).join('')}<button class="reply-button" data-action="open-reply" data-note="${n.id}" aria-label="Reply${n.replies.length?`, ${n.replies.length} replies`:''}">${icon('reply')}${n.replies.length?`<span>${n.replies.length}</span>`:''}</button><button class="more-button" data-action="note-menu" data-note="${n.id}" aria-label="More actions">${icon('more')}</button></footer></div></article>`;}
++let renderVersion=0;
++function readingPosition(scroll){
++ if(scroll.scrollTop<8)return null;
++ const bounds=scroll.getBoundingClientRect(),top=bounds.top+48;
++ const candidates=$$('article[data-note]',scroll).map(el=>({id:el.dataset.note,rect:el.getBoundingClientRect()}))
++  .filter(({rect})=>rect.bottom>top&&rect.top<bounds.bottom).sort((a,b)=>Math.abs(a.rect.top-top)-Math.abs(b.rect.top-top));
++ return candidates.length?{id:candidates[0].id,offset:candidates[0].rect.top-bounds.top}:null;
++}
++function restoreReading(scroll,anchor,fallback){
++ const card=anchor&&$(`article[data-note="${CSS.escape(anchor.id)}"]`,scroll);
++ const top=card?scroll.scrollTop+card.getBoundingClientRect().top-scroll.getBoundingClientRect().top-anchor.offset:fallback;
++ scroll.scrollTo({top,behavior:'instant'});
++}
+ function render(){
+  if(noteInteraction)return;closeTray();
+- const scroll=$('#notebook-scroll'),scrollTop=scroll.scrollTop,t=topic(),sorted=byDate(),at=sorted.indexOf(t);topicId=t.id;
++ const version=++renderVersion;
++ const scroll=$('#notebook-scroll'),scrollTop=scroll.scrollTop,anchor=readingPosition(scroll),t=topic(),sorted=byDate(),at=sorted.indexOf(t);topicId=t.id;
+  $('#circle-name').textContent=state.name;$('#topic-title').textContent=t.title;$('#mini-head').innerHTML=`<span>${esc(relativeDay(dayOf(t)))}</span>${esc(t.title)}`;
+  $('#gathering-when').innerHTML=`${icon('calendar')}${esc(whenLabel(dayOf(t)))}${room==='demo'?'<span class="sample">Sample</span>':''}`;
+  $$('.hop').forEach(b=>{const to=sorted[at+ +b.dataset.step];b.disabled=!to;b.title=to?`${relativeDay(dayOf(to))}: ${to.title}`:'';});
+@@ -166,8 +179,16 @@
+   :(!selectedMember&&!storage.get('chapter.tip.pickup')&&notes.length?`<p class="gesture-tip" id="gesture-tip"><span>${touch?'Hold a note to move it. Swipe for actions.':'Drag a note into any column. Alt + arrow keys work too.'}</span><button class="icon-button" data-action="dismiss-tip" aria-label="Dismiss tip">${icon('close')}</button></p>`:'');
+  const box=$('#notes');
+  box.innerHTML=notes.map((n,i)=>noteCard(n,i)).join('')||(selectedMember?'':`<div class="empty-state">${icon('note')}<p>No notes yet.</p><button class="secondary" data-action="compose">${icon('plus')}Add the first note</button><p class="small-text">Mention a verse like <b>John 3:16</b> and its text appears with your note.</p></div>`);
+- visibleNotes().forEach(n=>seenNotes.add(n.id));scroll.scrollTop=scrollTop;
+- masonry();hydrateVerses($('#table')).then(()=>masonry());renderNewNotice();
++ visibleNotes().forEach(n=>seenNotes.add(n.id));
++ masonry();restoreReading(scroll,anchor,scrollTop);
++ // Verse hydration changes card heights. Keep the same reading position only if
++ // the reader has not scrolled elsewhere and a newer render has not superseded us.
++ const restoredTop=scroll.scrollTop;
++ hydrateVerses($('#table')).then(()=>{
++  if(version!==renderVersion||noteInteraction)return;
++  const keepPosition=Math.abs(scroll.scrollTop-restoredTop)<1;
++  masonry();if(keepPosition)restoreReading(scroll,anchor,scrollTop);
++ });
+ }
+ // Preserve a chosen column independently of the sequence within it. Before the
+ // first spatial move, unplaced notes use the existing balanced layout.
+@@ -197,7 +218,6 @@
+  el.innerHTML=head+body+(qs.length&&open&&!selectedMember?`<button class="ask-row subtle" data-action="compose-question">${icon('plus')}Ask a question</button>`:'');
+  const track=$('#question-track');if(track){const sync=()=>{const i=Math.round(track.scrollLeft/track.clientWidth);$('#question-count').textContent=`${i+1} of ${qs.length}`;};track.addEventListener('scroll',sync,{passive:true});}
+ }
+-function renderNewNotice(){let el=$('.new-notes');if(!pendingState){el?.remove();return}const n=(pendingState.topics.find(t=>t.id===topicId)?.notes.filter(n=>!n.deleted).length||0)-visibleNotes().length;if(!el){el=document.createElement('button');el.className='new-notes';el.dataset.action='new-notes';$('#table').append(el)}el.textContent=n>0?`${n} new note${n>1?'s':''} ↓`:'Updates ↓';}
+ function tipSeen(){if(!storage.get('chapter.tip.pickup')){storage.set('chapter.tip.pickup',true);$('#gesture-tip')?.remove();}}
+ 
+ // Sheets: a bottom sheet on phones (drag down to close), a dialog on wider screens.
+@@ -436,7 +456,6 @@
+   case 'native-share':try{await navigator.share({title:state.name,text:`Join ${state.name} on Chapter`,url:d.link});}catch{}break;
+   case 'new-circle':location.href=`${location.pathname}?room=${uuid().replaceAll('-','').slice(0,16)}`;break;
+   case 'focus-member':if(sheet.open)closeSheet();focusMember(d.member);break;case 'clear-member':selectedMember=null;renderCouncil.key='';render();break;
+-  case 'new-notes':{const next=pendingState;pendingState=null;adopt(next);$('#notebook-scroll').scrollTo({top:0,behavior:'smooth'});break;}
+  }}catch(error){if(sheet.open&&$('#sheet-error'))$('#sheet-error').textContent=error.message;else toast(error.message)}
+ });
+ document.addEventListener('keydown',e=>{if(joined&&e.altKey&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)&&e.target.matches('#notes .note')){e.preventDefault();(e.key==='ArrowLeft'||e.key==='ArrowRight'?moveAcross(e.target.dataset.note,e.key==='ArrowLeft'?-1:1):moveBy(e.target.dataset.note,e.key==='ArrowUp'?-1:1)).catch(err=>toast(err.message));return;}if((e.key==='Enter'||e.key===' ')&&e.target.matches('article[data-note]')){e.preventDefault();openNote(e.target.dataset.note)}if(sheetKind==='note'&&!e.target.matches('textarea,input')&&(e.key==='ArrowRight'||e.key==='ArrowLeft'))step(e.key==='ArrowRight'?1:-1);});
+--- a/src/style.css
++++ b/src/style.css
+@@ -128,7 +128,6 @@
+ .empty-line{font-size:14px;color:var(--muted);padding:8px 4px}
+ .add-note{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 20px;margin-left:auto;border-radius:24px;background:var(--ink);color:var(--paper);font-size:15px;font-weight:600;box-shadow:0 6px 16px -6px #293d3580}
+ .add-note:hover{background:#344b41}
+-.new-notes{position:absolute;z-index:4;left:50%;bottom:84px;transform:translateX(-50%);min-height:40px;padding:0 16px;border-radius:20px;background:var(--wine);color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 16px -6px #8a414580}
+ .small-text{font-size:13px;line-height:1.5;color:var(--muted)}
+ #toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));z-index:30;transform:translate(-50%,24px);opacity:0;visibility:hidden;transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .2s,visibility 0s .25s;display:flex;align-items:center;gap:16px;max-width:calc(100vw - 32px);padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--paper);font-size:14px;box-shadow:0 8px 24px -8px #293d3570}
+ #toast.visible{transform:translate(-50%,0);opacity:1;visibility:visible;transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .2s}#toast button{color:#f2d6a7;font-weight:600}
+--- a/README.md
++++ b/README.md
+@@ -25,7 +25,7 @@
+ - **Gestures** on touch screens: hold a note to pick it up; swipe right to like it, or left to reveal Reply · Save · Delete (your own notes). Delete needs a tap and can be undone. Ordinary vertical swipes scroll. Tap a note to read it; its ⋯ menu holds other actions. Swipe through questions, notes in detail and calendar months; drag a sheet down to close it. Screen-edge touches remain available to the system’s back gesture.
+ - **Companions.** Each person picks a figure — C. S. Lewis, G. K. Chesterton, Augustine or Peter — drawn as flat ink-and-colour illustrations along the top of the paper and as avatars on notes. They breathe, blink, nod at likes and hop when someone posts. Tap one to see that person’s notes. The figures never speak for their namesakes.
+ - **Invite** with a QR code, the link, and the system share sheet.
+-- **Live sharing.** New notes from others wait behind a small button so the page doesn’t jump while you read; reactions update immediately; reconnection is automatic. A first visit asks for a name and figure before joining.
++- **Live sharing.** Notes and reactions appear automatically across connected devices. The notebook preserves the visible note while you read further down. Updates received during a card gesture apply automatically on release; reconnection is automatic. A first visit asks for a name and figure before joining.
+ - Export to JSON, invitation links, responsive layout, keyboard support and reduced-motion support.
+ 
+ ## Test on a phone

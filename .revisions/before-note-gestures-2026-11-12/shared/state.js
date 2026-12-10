@@ -1,0 +1,158 @@
+export const PERSONAS = ['lewis', 'chesterton', 'augustine', 'peter'];
+export const PERSONA_NAMES = { lewis: 'C. S. Lewis', chesterton: 'G. K. Chesterton', augustine: 'Augustine', peter: 'Peter' };
+export const REACTIONS = ['heart', 'question', 'light'];
+export const LIMITS = { notes: 200, members: 24, topics: 200, roomBytes: 1_800_000 };
+const fail = message => { throw new Error(message); };
+const text = (value, max, required = true) => {
+  if (typeof value !== 'string') return required ? fail('Please enter some text.') : '';
+  const s = value.trim();
+  if ((required && !s) || s.length > max) fail(`Please use ${required ? '1–' : 'at most '}${max} characters.`);
+  return s;
+};
+// Gatherings are planned by calendar day, written as YYYY-MM-DD.
+export const isoDay = time => new Date(time).toISOString().slice(0, 10);
+const day = value => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))) ? value : fail('Please choose a date.');
+const clock = value => !value ? '' : (typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)) ? value : fail('Please choose a time.');
+const addDays = (value, n) => new Date(Date.parse(`${value}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+// Optional details of a gathering: when, where, and what to read beforehand.
+const details = command => ({ time: clock(command.time), place: text(command.place ?? '', 80, false), reading: text(command.reading ?? '', 120, false) });
+export function safeUrl(value) {
+  if (!value) return '';
+  try { const u = new URL(value); if (!['https:', 'http:'].includes(u.protocol)) return ''; return u.href; } catch { return ''; }
+}
+export function normalizeDrawing(value) {
+  if (!Array.isArray(value) || value.length > 100) fail('This sketch has too many strokes.');
+  let total = 0;
+  const strokes = value.map(s => {
+    if (!Array.isArray(s.points) || s.points.length < 1 || s.points.length > 2000) fail('Invalid sketch stroke.');
+    total += s.points.length;
+    if (total > 8000) fail('This sketch is too large. Try a simpler drawing.');
+    return { color: ['#293d35', '#8e4145', '#8b9365', '#a58255'].includes(s.color) ? s.color : '#293d35', width: s.width === 5 ? 5 : 2.5, points: s.points.map(p => {
+      if (!Array.isArray(p) || p.length !== 2 || !p.every(n => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1)) fail('Invalid drawing coordinates.');
+      return p.map(n => Math.round(n * 10000) / 10000);
+    }) };
+  });
+  if (!total) fail('Draw something before saving.');
+  return strokes;
+}
+function circles() {
+  return [.39, .61].map(cx => ({ color: '#293d35', width: 2.5, points: Array.from({ length: 80 }, (_, i) => { const t = i / 79 * Math.PI * 2; return [cx + Math.cos(t) * .2, .5 + Math.sin(t) * .37]; }) }));
+}
+export function createState(sample = false, now = Date.now()) {
+  const state = { version: 1, revision: 0, name: sample ? 'Thursday circle' : 'Our circle', createdAt: now, members: [], topics: [], themes: [] };
+  const topic = { id: 'first-gathering', title: sample ? 'Faith & belonging' : 'First gathering', date: isoDay(now), createdAt: now, notes: [] };
+  state.topics.push(topic);
+  if (!sample) return state;
+  const week = 7 * 86400000;
+  state.members = [
+    { id: 'sample-mara', name: 'Mara', persona: 'chesterton', sample: true },
+    { id: 'sample-leah', name: 'Leah', persona: 'augustine', sample: true },
+    { id: 'sample-jonah', name: 'Jonah', persona: 'peter', sample: true },
+  ];
+  const note = (id, authorId, kind, body, extra = {}) => ({ id, authorId, kind, body, createdAt: now - 600000, revision: 1, reactions: { heart: [], question: [], light: [] }, replies: [], ...extra });
+  topic.notes = [
+    note('sample-question-1', 'sample-mara', 'question', 'Can we disagree and still belong?'),
+    note('sample-question-2', 'sample-leah', 'question', 'What is the difference between welcome and agreement?'),
+    note('sample-question-3', 'sample-jonah', 'question', 'Which questions are worth leaving open?'),
+    note('sample-note-1', 'sample-mara', 'thought', 'Understanding is not the same as agreeing. There is room to listen before we decide.', { reactions: { heart: ['sample-leah', 'sample-jonah'], question: [], light: [] } }),
+    note('sample-note-2', 'sample-leah', 'thought', 'Paul puts it plainly in Romans 12:18 — as far as it depends on us.', { replies: [{ id: 'sample-reply', authorId: 'sample-mara', body: 'And Ephesians 4:2-3 says how: humility, patience, bearing with one another.', createdAt: now - 500000 }] }),
+    note('sample-sketch', 'sample-jonah', 'sketch', 'Some things overlap. Some things remain distinct.', { drawing: circles(), sketchLabels: true }),
+  ];
+  state.topics.unshift({ id: 'sample-past', title: 'Hope in hard seasons', date: isoDay(now - 2 * week), createdAt: now - 2 * week, notes: [
+    note('sample-past-1', 'sample-jonah', 'thought', 'Psalm 42 keeps arguing with itself, and that felt honest.', { createdAt: now - 2 * week }),
+    note('sample-past-2', 'sample-leah', 'question', 'Is hope a feeling or a decision?', { createdAt: now - 2 * week }),
+  ] });
+  state.topics.push({ id: 'sample-next', title: 'Doubt & certainty', date: isoDay(now + week), createdAt: now, notes: [
+    note('sample-next-1', 'sample-mara', 'question', 'What would Thomas say to us? (John 20:24-29)'),
+  ] });
+  state.themes = [
+    { id: 'sample-theme', title: 'Doubt & certainty', status: 'planned', createdAt: now, authorId: 'sample-mara', topicId: 'sample-next', noteId: null },
+    { id: 'sample-idea-1', title: 'Forgiveness that costs something', status: 'suggested', createdAt: now, authorId: 'sample-leah', topicId: null, noteId: null },
+    { id: 'sample-idea-2', title: 'The Psalms of lament', status: 'suggested', createdAt: now, authorId: 'sample-jonah', topicId: null, noteId: null },
+  ];
+  return state;
+}
+export function publicState(state) {
+  return { ...state, members: state.members.map(({ secretHash, ...m }) => m) };
+}
+export function applyCommand(original, command, identity, now = Date.now(), uuid = () => crypto.randomUUID()) {
+  if (!command || typeof command.type !== 'string') fail('Invalid action.');
+  if (!identity || typeof identity.id !== 'string' || !/^[a-zA-Z0-9-]{12,80}$/.test(identity.id) || !identity.secretHash) fail('Please rejoin the gathering.');
+  const state = structuredClone(original);
+  let member = state.members.find(m => m.id === identity.id);
+  if (command.type === 'join') {
+    if (member && member.secretHash !== identity.secretHash) fail('This identity belongs to another participant.');
+    if (!member) {
+      if (state.members.length >= LIMITS.members) fail('This circle has reached its 24-member limit.');
+      member = { id: identity.id, name: text(command.name, 30), persona: PERSONAS.includes(command.persona) ? command.persona : 'lewis', secretHash: identity.secretHash, joinedAt: now };
+      state.members.push(member);
+    }
+  } else {
+    if (!member || member.secretHash !== identity.secretHash) fail('Please rejoin the gathering.');
+    const topic = () => state.topics.find(t => t.id === command.topicId) || fail('This gathering could not be found.');
+    const findNote = () => topic().notes.find(n => n.id === command.noteId && !n.deleted) || fail('This contribution could not be found.');
+    const ownNote = () => { const n = findNote(); if (n.authorId !== identity.id) fail('You can only edit your own contributions.'); return n; };
+    switch (command.type) {
+      case 'profile': member.name = text(command.name, 30); member.persona = PERSONAS.includes(command.persona) ? command.persona : member.persona; break;
+      case 'rename-circle': state.name = text(command.name, 60); break;
+      case 'create-topic': {
+        // "Every week" plans a short run of gatherings at once (up to 12).
+        const weeks = Math.min(12, Math.max(1, Number.isInteger(command.weeks) ? command.weeks : 1)), first = command.date === undefined ? isoDay(now) : day(command.date), title = text(command.title, 100), extra = details(command);
+        if (state.topics.length + weeks > LIMITS.topics) fail('This circle has reached its gathering limit.');
+        const ids = Array.from({ length: weeks }, () => uuid());
+        ids.forEach((id, i) => state.topics.push({ id, title, date: addDays(first, 7 * i), ...extra, ...(weeks > 1 ? { series: { id: ids[0], n: i + 1, of: weeks } } : {}), createdAt: now, notes: [] }));
+        break;
+      }
+      case 'rename-topic': topic().title = text(command.title, 100); break;
+      case 'reschedule-topic': topic().date = day(command.date); break;
+      case 'update-topic': { const t = topic(); Object.assign(t, { title: text(command.title, 100), date: day(command.date), ...details(command) }); break; }
+      // Cancelling hides a gathering (and its notes) but can be undone.
+      case 'delete-topic': { const t = topic(); if (state.topics.filter(x => !x.deleted).length <= 1) fail('A circle needs at least one gathering.'); t.deleted = true; break; }
+      case 'restore-topic': topic().deleted = false; break;
+      case 'add-note': {
+        const t = topic(); if (t.notes.filter(n => !n.deleted).length >= LIMITS.notes) fail('Start another gathering to keep the notebook comfortable.');
+        const kind = ['thought', 'question', 'sketch', 'reference', 'image'].includes(command.kind) ? command.kind : 'thought';
+        const n = { id: uuid(), authorId: identity.id, kind, body: text(command.body, 4000, !['sketch', 'reference', 'image'].includes(kind)), createdAt: now, revision: 1, reactions: { heart: [], question: [], light: [] }, replies: [] };
+        // A note can answer one of this gathering's questions.
+        if (command.questionId) { if (kind === 'question' || !t.notes.some(q => q.id === command.questionId && q.kind === 'question' && !q.deleted)) fail('That question could not be found.'); n.questionId = command.questionId; }
+        // Once the group has arranged its notes, new ones join at the end of that order.
+        if (t.notes.some(x => Number.isInteger(x.order))) n.order = Math.max(...t.notes.map(x => Number.isInteger(x.order) ? x.order : -1)) + 1;
+        if (kind === 'sketch') n.drawing = normalizeDrawing(command.drawing);
+        if (kind === 'reference') { n.reference = text(command.reference, 180); n.url = safeUrl(command.url); }
+        if (kind === 'image') { if (typeof command.image !== 'string' || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(command.image) || command.image.length > 250000) fail('Please choose a smaller image.'); n.image = command.image; }
+        t.notes.push(n); break;
+      }
+      case 'edit-note': { const n = ownNote(); if (command.revision !== n.revision) fail('This note changed in another window. Reopen it before editing.'); n.body = text(command.body, 4000, !['sketch', 'reference', 'image'].includes(n.kind)); n.revision++; n.editedAt = now; break; }
+      case 'delete-note': { const n = ownNote(); n.deleted = true; n.revision++; break; }
+      case 'restore-note': { const n = topic().notes.find(n => n.id === command.noteId && n.authorId === identity.id); if (!n) fail('Contribution not found.'); n.deleted = false; n.revision++; break; }
+      case 'reaction': { const n = findNote(); if (!REACTIONS.includes(command.reaction)) fail('Unknown reaction.'); const people = n.reactions[command.reaction]; const i = people.indexOf(identity.id); if (i < 0) people.push(identity.id); else people.splice(i, 1); break; }
+      // The group's shared order of notes ("Our order"): move one note to a position among the others.
+      case 'move-note': {
+        const t = topic(), n = findNote(); if (n.kind === 'question') fail('Questions keep their own order.');
+        const list = t.notes.filter(x => !x.deleted && x.kind !== 'question').sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.createdAt - b.createdAt).filter(x => x !== n);
+        const to = Number.isInteger(command.index) ? Math.min(Math.max(command.index, 0), list.length) : fail('Choose where to move the note.');
+        list.splice(to, 0, n); list.forEach((x, i) => { x.order = i; }); state.arrangedBy = identity.id; break;
+      }
+      case 'reply': { const n = findNote(); if (n.replies.length >= 100) fail('This thread is full. Start a new thought.'); n.replies.push({ id: uuid(), authorId: identity.id, body: text(command.body, 2000), createdAt: now }); break; }
+      case 'save-theme': {
+        if (state.themes.length >= 100) fail('There are already 100 future themes.');
+        const n = command.noteId ? findNote() : null;
+        if (n && state.themes.some(t => t.noteId === n.id)) fail('This contribution is already saved for later.');
+        state.themes.push({ id: uuid(), title: text(command.title || n?.body?.slice(0, 120), 160), status: 'suggested', createdAt: now, authorId: identity.id, topicId: command.topicId || null, noteId: n?.id || null }); break;
+      }
+      case 'theme-status': { const theme = state.themes.find(t => t.id === command.themeId); if (!theme) fail('Theme not found.'); if (!['suggested', 'planned', 'discussed'].includes(command.status)) fail('Unknown theme status.'); theme.status = command.status; break; }
+      // An idea becomes a dated gathering.
+      case 'schedule-theme': {
+        const theme = state.themes.find(t => t.id === command.themeId) || fail('This idea could not be found.');
+        if (state.topics.length >= LIMITS.topics) fail('This circle has reached its gathering limit.');
+        const id = uuid(); state.topics.push({ id, title: theme.title.slice(0, 100), date: day(command.date), createdAt: now, notes: [] });
+        theme.status = 'planned'; theme.topicId = id; break;
+      }
+      case 'delete-theme': { const i = state.themes.findIndex(t => t.id === command.themeId); if (i < 0) fail('This idea could not be found.'); state.themes.splice(i, 1); break; }
+      default: fail('Unknown action.');
+    }
+  }
+  state.revision++;
+  if (new TextEncoder().encode(JSON.stringify(state)).byteLength > LIMITS.roomBytes) fail('This circle is full. Export the notebook and start a new circle.');
+  return state;
+}

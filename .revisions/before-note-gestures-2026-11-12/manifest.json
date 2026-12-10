@@ -1,0 +1,8 @@
+{
+  "src/app.js": "559999f5b577b3a8de44339cf8eafe3f09d3e2d5ded8b96eb7fb48a9878adf4f",
+  "src/gestures.js": "29fe776ed8f8ab29e3882ae756e6cabcf0cea3e899b34679323ab2ea6b62e33c",
+  "src/style.css": "26339261469591aad3bb23399de6e49f6a1feb352c6148b5ce9df120097f7685",
+  "shared/state.js": "3dc36079adcab944f490fd41d45f7f9032ac1a670629c0c3993c13eeacd84073",
+  "tests/state.test.js": "f17ed976d8f4d78cdfcb163799346e9c49dc61bd86a989184cd4612a859bf4ac",
+  "README.md": "53cb761386c0a10d6dac401f1478594476325b850e71b41bec8c7d2ba725a384"
+}

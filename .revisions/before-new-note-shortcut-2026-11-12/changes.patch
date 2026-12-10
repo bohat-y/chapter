@@ -1,0 +1,98 @@
+--- a/src/app.js
++++ b/src/app.js
+@@ -43,7 +43,8 @@
+ let state, topicId = storage.get(`chapter.topic.${room}`), socket, reconnectTimer, pingTimer, reconnectAttempt=0, joined=false;
+ let selectedMember=null, questionMode=storage.get('chapter.questions','one'), noteInteraction=false, pendingState=null, connection='offline';
+ let sheetCleanup=null, sheetKind='', detailId=null, drawing=null, toastTimer, view='notebook', planTab='upcoming', planMonth=null, planDay=null, pastQuery='';
+-const seenNotes=new Set();
++const seenNotes=new Set(),newNoteIds=new Set();
++let noticeTopicId=topicId;
+ const app=$('#app'), sheet=$('#sheet');
+ 
+ // Calendar days are local: a gathering on Thursday is Thursday wherever you are.
+@@ -83,7 +84,12 @@
+  const latest=pendingState&&pendingState.revision>data.state.revision?pendingState:data.state;
+  pendingState=null;adopt(latest);return data.state;
+ }
+-function adopt(next){if(state&&next.revision<state.revision)return;if(noteInteraction){if(!pendingState||next.revision>=pendingState.revision)pendingState=next;return;}state=next;if(!topics().some(t=>t.id===topicId))topicId=defaultTopic().id;if(!$('#table'))return;render();if(view==='plan')renderPlan();}
++function adopt(next){if(state&&next.revision<state.revision)return;if(noteInteraction){if(!pendingState||next.revision>=pendingState.revision)pendingState=next;return;}
++ if(state&&$('#notebook-scroll')?.scrollTop>8){
++  const previous=new Set(state.topics.find(t=>t.id===topicId)?.notes.map(n=>n.id)||[]);
++  for(const n of next.topics.find(t=>t.id===topicId)?.notes||[])if(!previous.has(n.id)&&!n.deleted&&n.kind!=='question'&&n.authorId!==identity.id)newNoteIds.add(n.id);
++ }
++ state=next;if(!topics().some(t=>t.id===topicId))topicId=defaultTopic().id;if(!$('#table'))return;render();if(view==='plan')renderPlan();}
+ function connect(){
+  clearTimeout(reconnectTimer);socket=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/api/rooms/${room}/socket`);
+  socket.onopen=()=>{reconnectAttempt=0;setConnection('online');clearInterval(pingTimer);pingTimer=setInterval(()=>{if(socket.readyState===WebSocket.OPEN)socket.send('ping')},25000)};
+@@ -103,6 +109,7 @@
+  <section class="plan-view" id="plan-view" hidden aria-label="Plan"></section>`;
+  // The slim title bar shows once the paper's own header has scrolled out of view.
+  new IntersectionObserver(([e])=>$('#mini-head').classList.toggle('show',!e.isIntersecting),{root:$('#notebook-scroll')}).observe($('#topic-title'));
++ $('#notebook-scroll').addEventListener('scroll',renderNewNotice,{passive:true});
+  // One controller survives re-renders; full cards stay in their normal layout.
+  noteGestures($('#notes'),{
+   scroller:$('#notebook-scroll'),canMove:()=>joined&&!selectedMember,canInteract:()=>joined,
+@@ -180,14 +187,14 @@
+  const box=$('#notes');
+  box.innerHTML=notes.map((n,i)=>noteCard(n,i)).join('')||(selectedMember?'':`<div class="empty-state">${icon('note')}<p>No notes yet.</p><button class="secondary" data-action="compose">${icon('plus')}Add the first note</button><p class="small-text">Mention a verse like <b>John 3:16</b> and its text appears with your note.</p></div>`);
+  visibleNotes().forEach(n=>seenNotes.add(n.id));
+- masonry();restoreReading(scroll,anchor,scrollTop);
++ masonry();restoreReading(scroll,anchor,scrollTop);renderNewNotice();
+  // Verse hydration changes card heights. Keep the same reading position only if
+  // the reader has not scrolled elsewhere and a newer render has not superseded us.
+  const restoredTop=scroll.scrollTop;
+  hydrateVerses($('#table')).then(()=>{
+   if(version!==renderVersion||noteInteraction)return;
+   const keepPosition=Math.abs(scroll.scrollTop-restoredTop)<1;
+-  masonry();if(keepPosition)restoreReading(scroll,anchor,scrollTop);
++  masonry();if(keepPosition)restoreReading(scroll,anchor,scrollTop);renderNewNotice();
+  });
+ }
+ // Preserve a chosen column independently of the sequence within it. Before the
+@@ -217,6 +224,18 @@
+  else body=`<div class="question-track" id="question-track">${qs.map(card).join('')}</div><div class="question-pager"><button class="icon-button" data-action="question-step" data-step="-1" aria-label="Previous question">${icon('left')}</button><span id="question-count">1 of ${qs.length}</span><button class="icon-button" data-action="question-step" data-step="1" aria-label="Next question">${icon('right')}</button></div>`;
+  el.innerHTML=head+body+(qs.length&&open&&!selectedMember?`<button class="ask-row subtle" data-action="compose-question">${icon('plus')}Ask a question</button>`:'');
+  const track=$('#question-track');if(track){const sync=()=>{const i=Math.round(track.scrollLeft/track.clientWidth);$('#question-count').textContent=`${i+1} of ${qs.length}`;};track.addEventListener('scroll',sync,{passive:true});}
++}
++// New notes are already rendered; this button only takes the reader to them.
++function renderNewNotice(){
++ if(noteInteraction||!$('#table'))return;
++ if(noticeTopicId!==topicId){newNoteIds.clear();noticeTopicId=topicId;}
++ for(const id of newNoteIds)if(!noteById(id))newNoteIds.delete(id);
++ if($('#notebook-scroll').scrollTop<8)newNoteIds.clear();
++ const count=orderedNotes().filter(n=>newNoteIds.has(n.id)).length;
++ let button=$('.new-notes');if(!count){button?.remove();return;}
++ if(!button){button=document.createElement('button');button.className='new-notes';button.dataset.action='new-notes';$('#table').append(button);}
++ button.textContent=`↑ ${count} new note${count===1?'':'s'}`;
++ button.setAttribute('aria-label',`Jump to ${count} new note${count===1?'':'s'}`);
+ }
+ function tipSeen(){if(!storage.get('chapter.tip.pickup')){storage.set('chapter.tip.pickup',true);$('#gesture-tip')?.remove();}}
+ 
+@@ -433,6 +452,8 @@
+   case 'edit-note':{const n=noteById(d.note);openSheet('Edit',`<form id="edit-form"><textarea name="body" class="compose-text" maxlength="4000" ${['thought','question'].includes(n.kind)?'required':''} aria-label="Text">${esc(n.body)}</textarea><div class="book-suggest" id="edit-suggest"></div><div class="verse-preview" id="edit-preview"></div></form>`,'edit',{action:'<button type="submit" form="edit-form" class="primary small">Save</button>'});verseAssist($('#edit-form textarea'),$('#edit-preview'),$('#edit-suggest'));formHandler($('#edit-form'),async data=>{await command({type:'edit-note',topicId,noteId:n.id,revision:n.revision,body:data.get('body')});openNote(n.id)});break;}
+   case 'delete-note':tipSeen();await deleteNote(d.note);break;
+   case 'dismiss-tip':tipSeen();break;
++  case 'new-notes':{const newest=orderedNotes().find(n=>newNoteIds.has(n.id)),card=newest&&$(`#notes .note[data-note="${CSS.escape(newest.id)}"]`),scroll=$('#notebook-scroll');
++   newNoteIds.clear();renderNewNotice();if(card){card.focus({preventScroll:true});scroll.scrollTo({top:scroll.scrollTop+card.getBoundingClientRect().top-scroll.getBoundingClientRect().top-56,behavior:reduceMotion?'instant':'smooth'});}break;}
+   case 'to-top':$('#notebook-scroll').scrollTo({top:0,behavior:'smooth'});break;
+   case 'draw-color':drawing?.setColor(d.color);$$('.color-choice').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',b===button)});break;
+   case 'draw-width':{const thick=button.getAttribute('aria-pressed')!=='true';button.setAttribute('aria-pressed',thick);drawing?.setWidth(thick?5:2.5);break;}
+--- a/src/style.css
++++ b/src/style.css
+@@ -345,3 +345,5 @@
+ .masonry-col{align-content:start;min-height:120px}
+ .holding-note .masonry-col:empty{border:1px dashed #b9a780;border-radius:var(--radius);background:#e9dfc930}
+ .holding-note .masonry-col:empty:after{content:'Drop here';padding:28px 8px;text-align:center;color:var(--muted);font-size:13px}
++
++.new-notes{position:absolute;z-index:4;left:50%;bottom:84px;transform:translateX(-50%);min-height:40px;padding:0 16px;border-radius:20px;background:var(--wine);color:#fff;font-size:14px;font-weight:600;box-shadow:0 6px 16px -6px #8a414580}
+--- a/README.md
++++ b/README.md
+@@ -25,7 +25,7 @@
+ - **Gestures** on touch screens: hold a note to pick it up; swipe right to like it, or left to reveal Reply · Save · Delete (your own notes). Delete needs a tap and can be undone. Ordinary vertical swipes scroll. Tap a note to read it; its ⋯ menu holds other actions. Swipe through questions, notes in detail and calendar months; drag a sheet down to close it. Screen-edge touches remain available to the system’s back gesture.
+ - **Companions.** Each person picks a figure — C. S. Lewis, G. K. Chesterton, Augustine or Peter — drawn as flat ink-and-colour illustrations along the top of the paper and as avatars on notes. They breathe, blink, nod at likes and hop when someone posts. Tap one to see that person’s notes. The figures never speak for their namesakes.
+ - **Invite** with a QR code, the link, and the system share sheet.
+-- **Live sharing.** Notes and reactions appear automatically across connected devices. The notebook preserves the visible note while you read further down. Updates received during a card gesture apply automatically on release; reconnection is automatic. A first visit asks for a name and figure before joining.
++- **Live sharing.** Notes and reactions appear automatically across connected devices. The notebook preserves the visible note while you read further down; a new-notes button jumps to incoming notes that are already loaded. Updates received during a card gesture apply automatically on release; reconnection is automatic. A first visit asks for a name and figure before joining.
+ - Export to JSON, invitation links, responsive layout, keyboard support and reduced-motion support.
+ 
+ ## Test on a phone

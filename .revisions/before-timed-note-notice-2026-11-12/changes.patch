@@ -1,0 +1,74 @@
+--- a/src/app.js
++++ b/src/app.js
+@@ -44,7 +44,7 @@
+ let selectedMember=null, questionMode=storage.get('chapter.questions','one'), noteInteraction=false, pendingState=null, connection='offline';
+ let sheetCleanup=null, sheetKind='', detailId=null, drawing=null, toastTimer, view='notebook', planTab='upcoming', planMonth=null, planDay=null, pastQuery='';
+ const seenNotes=new Set(),newNoteIds=new Set();
+-let noticeTopicId=topicId;
++let noticeTopicId=topicId,newNoticeTimer;
+ const app=$('#app'), sheet=$('#sheet');
+ 
+ // Calendar days are local: a gathering on Thursday is Thursday wherever you are.
+@@ -85,9 +85,11 @@
+  pendingState=null;adopt(latest);return data.state;
+ }
+ function adopt(next){if(state&&next.revision<state.revision)return;if(noteInteraction){if(!pendingState||next.revision>=pendingState.revision)pendingState=next;return;}
+- if(state&&$('#notebook-scroll')?.scrollTop>8){
++ if(state){
++  let arrived=false;
+   const previous=new Set(state.topics.find(t=>t.id===topicId)?.notes.map(n=>n.id)||[]);
+-  for(const n of next.topics.find(t=>t.id===topicId)?.notes||[])if(!previous.has(n.id)&&!n.deleted&&n.kind!=='question'&&n.authorId!==identity.id)newNoteIds.add(n.id);
++  for(const n of next.topics.find(t=>t.id===topicId)?.notes||[])if(!previous.has(n.id)&&!n.deleted&&n.kind!=='question'&&n.authorId!==identity.id){newNoteIds.add(n.id);arrived=true;}
++  if(arrived){clearTimeout(newNoticeTimer);newNoticeTimer=setTimeout(clearNewNotice,6000);}
+  }
+  state=next;if(!topics().some(t=>t.id===topicId))topicId=defaultTopic().id;if(!$('#table'))return;render();if(view==='plan')renderPlan();}
+ function connect(){
+@@ -109,7 +111,6 @@
+  <section class="plan-view" id="plan-view" hidden aria-label="Plan"></section>`;
+  // The slim title bar shows once the paper's own header has scrolled out of view.
+  new IntersectionObserver(([e])=>$('#mini-head').classList.toggle('show',!e.isIntersecting),{root:$('#notebook-scroll')}).observe($('#topic-title'));
+- $('#notebook-scroll').addEventListener('scroll',renderNewNotice,{passive:true});
+  // One controller survives re-renders; full cards stay in their normal layout.
+  noteGestures($('#notes'),{
+   scroller:$('#notebook-scroll'),canMove:()=>joined&&!selectedMember,canInteract:()=>joined,
+@@ -225,16 +226,16 @@
+  el.innerHTML=head+body+(qs.length&&open&&!selectedMember?`<button class="ask-row subtle" data-action="compose-question">${icon('plus')}Ask a question</button>`:'');
+  const track=$('#question-track');if(track){const sync=()=>{const i=Math.round(track.scrollLeft/track.clientWidth);$('#question-count').textContent=`${i+1} of ${qs.length}`;};track.addEventListener('scroll',sync,{passive:true});}
+ }
+-// New notes are already rendered; this button only takes the reader to them.
++// New notes are already rendered; briefly announce arrivals at any scroll position.
++function clearNewNotice(){clearTimeout(newNoticeTimer);newNoteIds.clear();$('.new-notes')?.remove();}
+ function renderNewNotice(){
+  if(noteInteraction||!$('#table'))return;
+- if(noticeTopicId!==topicId){newNoteIds.clear();noticeTopicId=topicId;}
++ if(noticeTopicId!==topicId){clearNewNotice();noticeTopicId=topicId;}
+  for(const id of newNoteIds)if(!noteById(id))newNoteIds.delete(id);
+- if($('#notebook-scroll').scrollTop<8)newNoteIds.clear();
+  const count=orderedNotes().filter(n=>newNoteIds.has(n.id)).length;
+  let button=$('.new-notes');if(!count){button?.remove();return;}
+  if(!button){button=document.createElement('button');button.className='new-notes';button.dataset.action='new-notes';$('#table').append(button);}
+- button.textContent=`↑ ${count} new note${count===1?'':'s'}`;
++ button.textContent=`${count} new note${count===1?'':'s'}`;
+  button.setAttribute('aria-label',`Jump to ${count} new note${count===1?'':'s'}`);
+ }
+ function tipSeen(){if(!storage.get('chapter.tip.pickup')){storage.set('chapter.tip.pickup',true);$('#gesture-tip')?.remove();}}
+@@ -453,7 +454,7 @@
+   case 'delete-note':tipSeen();await deleteNote(d.note);break;
+   case 'dismiss-tip':tipSeen();break;
+   case 'new-notes':{const newest=orderedNotes().find(n=>newNoteIds.has(n.id)),card=newest&&$(`#notes .note[data-note="${CSS.escape(newest.id)}"]`),scroll=$('#notebook-scroll');
+-   newNoteIds.clear();renderNewNotice();if(card){card.focus({preventScroll:true});scroll.scrollTo({top:scroll.scrollTop+card.getBoundingClientRect().top-scroll.getBoundingClientRect().top-56,behavior:reduceMotion?'instant':'smooth'});}break;}
++   clearNewNotice();if(card){card.focus({preventScroll:true});scroll.scrollTo({top:scroll.scrollTop+card.getBoundingClientRect().top-scroll.getBoundingClientRect().top-56,behavior:reduceMotion?'instant':'smooth'});}break;}
+   case 'to-top':$('#notebook-scroll').scrollTo({top:0,behavior:'smooth'});break;
+   case 'draw-color':drawing?.setColor(d.color);$$('.color-choice').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',b===button)});break;
+   case 'draw-width':{const thick=button.getAttribute('aria-pressed')!=='true';button.setAttribute('aria-pressed',thick);drawing?.setWidth(thick?5:2.5);break;}
+--- a/README.md
++++ b/README.md
+@@ -25,7 +25,7 @@
+ - **Gestures** on touch screens: hold a note to pick it up; swipe right to like it, or left to reveal Reply · Save · Delete (your own notes). Delete needs a tap and can be undone. Ordinary vertical swipes scroll. Tap a note to read it; its ⋯ menu holds other actions. Swipe through questions, notes in detail and calendar months; drag a sheet down to close it. Screen-edge touches remain available to the system’s back gesture.
+ - **Companions.** Each person picks a figure — C. S. Lewis, G. K. Chesterton, Augustine or Peter — drawn as flat ink-and-colour illustrations along the top of the paper and as avatars on notes. They breathe, blink, nod at likes and hop when someone posts. Tap one to see that person’s notes. The figures never speak for their namesakes.
+ - **Invite** with a QR code, the link, and the system share sheet.
+-- **Live sharing.** Notes and reactions appear automatically across connected devices. The notebook preserves the visible note while you read further down; a new-notes button jumps to incoming notes that are already loaded. Updates received during a card gesture apply automatically on release; reconnection is automatic. A first visit asks for a name and figure before joining.
++- **Live sharing.** Notes and reactions appear automatically across connected devices. The notebook preserves the visible note while you read further down; a new-notes button appears for six seconds at any scroll position and jumps to incoming notes that are already loaded. Further arrivals restart the timer. Updates received during a card gesture apply automatically on release; reconnection is automatic. A first visit asks for a name and figure before joining.
+ - Export to JSON, invitation links, responsive layout, keyboard support and reduced-motion support.
+ 
+ ## Test on a phone

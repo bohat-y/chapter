@@ -1,0 +1,631 @@
+--- a/src/app.js
++++ b/src/app.js
+@@ -1,10 +1,10 @@
+ import './style.css';
+ import { renderSVG } from 'uqr';
+-import { PERSONAS, safeUrl } from '../shared/state.js';
++import { PERSONAS, safeUrl, orderedNotes as sharedNoteOrder } from '../shared/state.js';
+ import { createDrawing, drawingSvg } from './drawing.js';
+ import { figureSvg, avatarSvg, PERSONA_NAMES } from './figures.js';
+ import { findReferences, passage, refKey, parseKey, label, suggestBooks, VERSIONS, versionName, setPreferredVersion, preferredVersion } from './bible.js';
+-import { swipeable, closeTray, dragToDismiss, flick, dragToReorder } from './gestures.js';
++import { noteGestures, closeTray, dragToDismiss, flick } from './gestures.js';
+ 
+ const paths = {
+  arch:'M4 22V10a8 8 0 0 1 16 0v12M9 22V11a3 3 0 0 1 6 0v11',
+@@ -41,7 +41,7 @@
+ setPreferredVersion(storage.get('chapter.bible','web'));
+ const touch = matchMedia('(pointer: coarse)').matches, reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let state, topicId = storage.get(`chapter.topic.${room}`), socket, reconnectTimer, pingTimer, reconnectAttempt=0, joined=false;
+-let selectedMember=null, questionMode=storage.get('chapter.questions','one'), sortMode=storage.get('chapter.sort','ours'), arranging=false, pendingState=null, connection='offline';
++let selectedMember=null, questionMode=storage.get('chapter.questions','one'), noteInteraction=false, pendingState=null, connection='offline';
+ let sheetCleanup=null, sheetKind='', detailId=null, drawing=null, toastTimer, view='notebook', planTab='upcoming', planMonth=null, planDay=null, pastQuery='';
+ const seenNotes=new Set();
+ const app=$('#app'), sheet=$('#sheet');
+@@ -72,26 +72,26 @@
+ // Older notes kept a passage in a separate field; read it as part of the text.
+ const textOf=n=>n.kind==='reference'&&n.reference?`${n.reference}${n.body?' — '+n.body:''}`:n.body;
+ const counts=t=>{const live=visibleNotes(t),q=live.filter(n=>n.kind==='question').length,c=live.length-q;return [c?`${c} note${c>1?'s':''}`:'',q?`${q} question${q>1?'s':''}`:''].filter(Boolean).join(' · ');};
+-// The group's shared order ("Our order"), or newest first.
+-function orderedNotes(){const list=visibleNotes().filter(n=>n.kind!=='question'&&(!selectedMember||n.authorId===selectedMember));
+- return sortMode==='newest'&&!arranging?list.sort((a,b)=>b.createdAt-a.createdAt):list.sort((a,b)=>(a.order??Infinity)-(b.order??Infinity)||a.createdAt-b.createdAt);}
++// Keep the same sequence on the server, in the notebook and in note detail.
++function orderedNotes(){return sharedNoteOrder(topic().notes).filter(n=>!selectedMember||n.authorId===selectedMember);}
+ 
+ function toast(message,action){clearTimeout(toastTimer);const el=$('#toast');el.innerHTML=`<span>${esc(message)}</span>${action?`<button type="button">${esc(action.label)}</button>`:''}`;el.classList.add('visible');if(action)$('button',el).onclick=()=>{action.run();el.classList.remove('visible')};toastTimer=setTimeout(()=>el.classList.remove('visible'),action?7000:2600);}
+ function setConnection(value){connection=value;$$('.connection').forEach(el=>{el.dataset.status=value;});}
+ async function command(cmd){
+  let response;try{response=await fetch(`/api/rooms/${room}/command`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth:{id:identity.id,token:identity.token},command:cmd})})}catch{throw new Error('No connection. Your text is still here — try again.');}
+  const data=await response.json();if(!response.ok)throw new Error(data.error||'Couldn’t save. Try again.');
+- pendingState=null;adopt(data.state);return data.state;
+-}
+-function adopt(next){if(state&&next.revision<state.revision)return;state=next;if(!topics().some(t=>t.id===topicId))topicId=defaultTopic().id;if(!$('#table'))return;render();if(view==='plan')renderPlan();}
++ const latest=pendingState&&pendingState.revision>data.state.revision?pendingState:data.state;
++ pendingState=null;adopt(latest);return data.state;
++}
++function adopt(next){if(state&&next.revision<state.revision)return;if(noteInteraction){if(!pendingState||next.revision>=pendingState.revision)pendingState=next;return;}state=next;if(!topics().some(t=>t.id===topicId))topicId=defaultTopic().id;if(!$('#table'))return;render();if(view==='plan')renderPlan();}
+ function connect(){
+  clearTimeout(reconnectTimer);socket=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/api/rooms/${room}/socket`);
+  socket.onopen=()=>{reconnectAttempt=0;setConnection('online');clearInterval(pingTimer);pingTimer=setInterval(()=>{if(socket.readyState===WebSocket.OPEN)socket.send('ping')},25000)};
+  socket.onmessage=e=>{if(e.data==='pong')return;let data;try{data=JSON.parse(e.data)}catch{return}if(data.type!=='state'||data.state.revision<=state.revision)return;
+   const old=visibleNotes().length,nextTopic=data.state.topics.find(t=>t.id===topicId),hasNew=(nextTopic?.notes.filter(n=>!n.deleted).length||0)>old;
+   // New notes from others wait behind a button so the page doesn't jump while you read; so does
+-  // anything that arrives while you're arranging.
+-  if(data.actor&&data.actor!==identity.id&&(hasNew||pendingState||arranging)){pendingState=data.state;renderNewNotice();}else adopt(data.state);
++  // any update that arrives while a card is being held.
++  if(data.actor&&data.actor!==identity.id&&(hasNew||pendingState||noteInteraction)){pendingState=data.state;renderNewNotice();}else adopt(data.state);
+   if(data.actor&&data.action!=='join')gesture(data.actor,data.action==='reaction'?'nod':'write');
+  };
+  socket.onclose=()=>{clearInterval(pingTimer);setConnection('offline');reconnectTimer=setTimeout(connect,Math.min(20000,1000*2**reconnectAttempt++));};
+@@ -104,8 +104,13 @@
+  <section class="plan-view" id="plan-view" hidden aria-label="Plan"></section>`;
+  // The slim title bar shows once the paper's own header has scrolled out of view.
+  new IntersectionObserver(([e])=>$('#mini-head').classList.toggle('show',!e.isIntersecting),{root:$('#notebook-scroll')}).observe($('#topic-title'));
+- // Grips only exist in Arrange mode, so this listens once for the life of the page.
+- dragToReorder($('#notes'),{scroller:$('#notebook-scroll'),onDrop:(from,to)=>{const list=orderedNotes();moveNote(list[from].id,to).catch(err=>toast(err.message));}});
++ // One controller survives re-renders; full cards stay in their normal layout.
++ noteGestures($('#notes'),{
++  scroller:$('#notebook-scroll'),canMove:()=>joined&&!selectedMember,canInteract:()=>joined,
++  layout:cards=>masonry(cards),onDrop:moveNote,onLike:id=>react(id,'heart'),onMenu:openNoteMenu,
++  onError:message=>toast(message),onUsed:tipSeen,
++  onBusy:busy=>{noteInteraction=busy;if(!busy){if(pendingState){const next=pendingState;pendingState=null;adopt(next);}}},
++ });
+  render();
+ }
+ 
+@@ -139,46 +144,40 @@
+  return `<button class="reaction ${active?'active':''}" data-action="react" data-note="${n.id}" data-reaction="${r}" aria-pressed="${active}" aria-label="${names[r]}${count?`, ${count}`:''}" title="${names[r]}">${icon(r)}${count?`<span>${count}</span>`:''}${showLabel?`<span class="reaction-label">${names[r]}</span>`:''}</button>`;}
+ function answeringChip(n){const q=n.questionId&&noteById(n.questionId);return q?`<button class="answering" data-action="open-note" data-note="${q.id}">${icon('question')}<span>${esc(trunc(q.body,70))}</span></button>`:'';}
+ function noteCard(n,i=0){const fresh=!seenNotes.has(n.id),text=textOf(n),others=['question','light'].filter(r=>n.reactions[r].length),own=n.authorId===identity.id,last=n.replies.at(-1);
+- return `<article class="note ${fresh?'fresh':''}" ${fresh?`style="--i:${Math.min(i,8)}"`:''} data-kind="${n.kind}" data-note="${n.id}" tabindex="0" aria-label="Note by ${esc(nameOf(n.authorId))}">
++ return `<article class="note ${fresh?'fresh':''}" ${fresh?`style="--i:${Math.min(i,8)}"`:''} data-kind="${n.kind}" data-note="${n.id}" data-position="${i}" tabindex="0" aria-label="Note by ${esc(nameOf(n.authorId))}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">
+   <div class="swipe-under" aria-hidden="true"><span class="under-like">${icon('heart')}${n.reactions.heart.includes(identity.id)?'Unlike':'Like'}</span><div class="tray" data-no-swipe><button data-tray-action data-action="open-reply" data-note="${n.id}" tabindex="-1">${icon('reply')}Reply</button><button data-tray-action data-action="save-idea" data-note="${n.id}" tabindex="-1">${icon('idea')}Save</button>${own?`<button class="danger" data-tray-action data-action="delete-note" data-note="${n.id}" tabindex="-1">${icon('trash')}Delete</button>`:''}</div></div>
+   <div class="note-card"><header class="note-head">${avatarSvg(member(n.authorId).persona,26)}<span class="note-author">${esc(nameOf(n.authorId))}</span><span class="note-time">${time(n.createdAt)}${n.editedAt?' · edited':''}</span></header>
+   ${answeringChip(n)}${n.kind==='sketch'?drawingSvg(n.drawing,n.sketchLabels):''}${n.kind==='image'?`<img class="note-image" src="${esc(n.image)}" alt="${esc(n.body||'Photo')}" loading="lazy">`:''}
+   ${text?`<p class="note-body">${richText(text)}</p>${text.length>300?'<span class="read-more">Read more</span>':''}`:''}${versesHtml(text,{max:2})}
+   ${last?`<p class="reply-preview"><b>${esc(nameOf(last.authorId))}</b> ${esc(trunc(last.body,90))}${n.replies.length>1?` <span>· ${n.replies.length} replies</span>`:''}</p>`:''}
+   <footer class="note-actions" data-no-swipe>${reactionButton(n,'heart')}${others.map(r=>reactionButton(n,r)).join('')}<button class="reply-button" data-action="open-reply" data-note="${n.id}" aria-label="Reply${n.replies.length?`, ${n.replies.length} replies`:''}">${icon('reply')}${n.replies.length?`<span>${n.replies.length}</span>`:''}</button><button class="more-button" data-action="note-menu" data-note="${n.id}" aria-label="More actions">${icon('more')}</button></footer></div></article>`;}
+-// Arrange mode shows each note as a slim row with a grip and up/down buttons.
+-function arrangeRow(n,i,count){const text=textOf(n)||(n.kind==='sketch'?'Sketch':'Photo');
+- return `<article class="note arrange" data-note="${n.id}"><div class="note-card"><button class="grip" aria-label="Drag to move">${icon('grip')}</button>${avatarSvg(member(n.authorId).persona,24)}<span class="arrange-text"><b>${esc(nameOf(n.authorId))}</b><span>${esc(trunc(text,80))}</span></span><button class="icon-button" data-action="move-note" data-note="${n.id}" data-index="${i-1}" aria-label="Move up" ${i===0?'disabled':''}>${icon('up')}</button><button class="icon-button" data-action="move-note" data-note="${n.id}" data-index="${i+1}" aria-label="Move down" ${i===count-1?'disabled':''}>${icon('down')}</button></div></article>`;}
+-
+ function render(){
++ if(noteInteraction)return;closeTray();
+  const scroll=$('#notebook-scroll'),scrollTop=scroll.scrollTop,t=topic(),sorted=byDate(),at=sorted.indexOf(t);topicId=t.id;
+- $('#circle-name').textContent=state.name;$('#topic-title').textContent=t.title;$('#mini-head').innerHTML=`<span>${esc(relativeDay(dayOf(t)))}</span>${esc(t.title)}`;$('#table').classList.toggle('arranging',arranging);
++ $('#circle-name').textContent=state.name;$('#topic-title').textContent=t.title;$('#mini-head').innerHTML=`<span>${esc(relativeDay(dayOf(t)))}</span>${esc(t.title)}`;
+  $('#gathering-when').innerHTML=`${icon('calendar')}${esc(whenLabel(dayOf(t)))}${room==='demo'?'<span class="sample">Sample</span>':''}`;
+  $$('.hop').forEach(b=>{const to=sorted[at+ +b.dataset.step];b.disabled=!to;b.title=to?`${relativeDay(dayOf(to))}: ${to.title}`:'';});
+  $('#gathering-meta').innerHTML=[t.time||t.place?`<span>${[t.time&&`${icon('clock')}${clockLabel(t.time)}`,t.place&&`${icon('pin')}${esc(t.place)}`].filter(Boolean).join('<i></i>')}</span>`:'',t.reading?`<span class="reading">${icon('book')}Reading: ${richText(t.reading)}</span>`:''].join('');
+  renderCouncil();renderQuestions();
+  const notes=orderedNotes(),who=selectedMember&&nameOf(selectedMember),total=visibleNotes().filter(n=>n.kind!=='question').length;
+- const sortControls=!selectedMember&&total>=2?`<div class="notes-tools">${total>=4?`<div class="segmented" role="group" aria-label="Order">${[['ours','Our order'],['newest','Newest']].map(([m,l])=>`<button data-action="sort" data-mode="${m}" aria-pressed="${sortMode===m}">${l}</button>`).join('')}</div>`:''}${sortMode==='ours'?`<button class="text-button" data-action="arrange">${icon('arrange')}Arrange</button>`:''}</div>`:'';
+- $('#notes-head').innerHTML=arranging?`<h2>Arrange notes</h2><button class="primary small" data-action="arrange-done">Done</button>`
+-  :selectedMember?`<h2>${who==='You'?'Your notes':`${esc(who)}’s notes`}</h2><button class="chip" data-action="clear-member">${icon('close')}Everyone</button>`
+-  :`<h2>Notes${total?` <span class="count">${total}</span>`:''}</h2>${sortControls}`;
+- const arrangedBy=state.arrangedBy&&state.arrangedBy!==identity.id&&sortMode==='ours'&&!arranging&&!selectedMember&&visibleNotes().some(n=>Number.isInteger(n.order))?state.arrangedBy:null;
+- $('#notes-extra').innerHTML=arranging?`<p class="hint-line">Drag ${icon('grip')} or use the arrows. Everyone sees this order.</p>`
+-  :selectedMember&&!notes.length?`<p class="empty-line">${who==='You'?'You haven’t':`${esc(who)} hasn’t`} added notes yet.</p>`
+-  :(touch&&!storage.get('chapter.tip.swipe')&&notes.length?`<p class="gesture-tip" id="gesture-tip"><span>Tip: swipe a note right to like it, or left for Reply, Save and Delete.</span><button class="icon-button" data-action="dismiss-tip" aria-label="Dismiss tip">${icon('close')}</button></p>`:'')+(arrangedBy?`<p class="hint-line">Arranged by ${esc(nameOf(arrangedBy))}</p>`:'');
+- const box=$('#notes');box.classList.toggle('arranging',arranging);
+- box.innerHTML=arranging?notes.map((n,i)=>arrangeRow(n,i,notes.length)).join(''):notes.map((n,i)=>noteCard(n,i)).join('')||(selectedMember?'':`<div class="empty-state">${icon('note')}<p>No notes yet.</p><button class="secondary" data-action="compose">${icon('plus')}Add the first note</button><p class="small-text">Mention a verse like <b>John 3:16</b> and its text appears with your note.</p></div>`);
++ $('#notes-head').innerHTML=selectedMember?`<h2>${who==='You'?'Your notes':`${esc(who)}’s notes`}</h2><button class="chip" data-action="clear-member">${icon('close')}Everyone</button>`
++  :`<h2>Notes${total?` <span class="count">${total}</span>`:''}</h2>`;
++ $('#notes-extra').innerHTML=selectedMember&&!notes.length?`<p class="empty-line">${who==='You'?'You haven’t':`${esc(who)} hasn’t`} added notes yet.</p>`
++  :(!selectedMember&&!storage.get('chapter.tip.pickup')&&notes.length?`<p class="gesture-tip" id="gesture-tip"><span>${touch?'Hold a note to move it. Swipe for actions.':'Drag a note to move it, or use Alt + ↑ / ↓.'}</span><button class="icon-button" data-action="dismiss-tip" aria-label="Dismiss tip">${icon('close')}</button></p>`:'');
++ const box=$('#notes');
++ box.innerHTML=notes.map((n,i)=>noteCard(n,i)).join('')||(selectedMember?'':`<div class="empty-state">${icon('note')}<p>No notes yet.</p><button class="secondary" data-action="compose">${icon('plus')}Add the first note</button><p class="small-text">Mention a verse like <b>John 3:16</b> and its text appears with your note.</p></div>`);
+  visibleNotes().forEach(n=>seenNotes.add(n.id));scroll.scrollTop=scrollTop;
+- if(!arranging)for(const el of $$('.note',box))swipeable(el,{content:$('.note-card',el),trayWidth:$('.tray',el).children.length*78,onRight:()=>react(el.dataset.note,'heart'),onHold:()=>openNoteMenu(el.dataset.note)});
+- masonry();hydrateVerses($('#table')).then(masonry);renderNewNotice();
+-}
+-// Wide screens: cards flow into the shortest of two or three columns (by the paper's width), in reading order.
+-// Phones and Arrange mode keep a single column.
+-function masonry(){const box=$('#notes');if(!box)return;const cards=$$('.note',box),w=box.clientWidth,cols=arranging?1:w>=900?3:w>=540?2:1;
+- if(cols===1){if(box.classList.contains('masonry')){cards.forEach(c=>box.append(c));$$('.masonry-col',box).forEach(c=>c.remove());box.classList.remove('masonry');}return;}
+- cards.forEach(c=>box.append(c));$$('.masonry-col',box).forEach(c=>c.remove());box.classList.add('masonry');
+- const columns=[...Array(cols)].map(()=>{const c=document.createElement('div');c.className='masonry-col';box.append(c);return c;});
+- for(const card of cards)columns.reduce((a,b)=>b.offsetHeight<a.offsetHeight?b:a).append(card);
++ masonry();hydrateVerses($('#table')).then(()=>masonry());renderNewNotice();
++}
++// Keep a logical sequence independent of the masonry column DOM order.
++function masonry(cards){const box=$('#notes');if(!box||(!Array.isArray(cards)&&noteInteraction))return;
++ const focused=box.contains(document.activeElement)?document.activeElement:null;
++ cards=Array.isArray(cards)?cards:$$('.note',box).sort((a,b)=>+a.dataset.position-+b.dataset.position);
++ const w=box.clientWidth,cols=w>=900?3:w>=540?2:1;
++ cards.forEach(c=>box.append(c));$$('.masonry-col',box).forEach(c=>c.remove());box.classList.toggle('masonry',cols>1);
++ if(cols>1){const columns=[...Array(cols)].map(()=>{const c=document.createElement('div');c.className='masonry-col';box.append(c);return c;});
++ for(const card of cards)columns.reduce((a,b)=>b.offsetHeight<a.offsetHeight?b:a).append(card);}
++ focused?.focus({preventScroll:true});
+ }
+ let resizeTimer;addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{renderCouncil.key='';if($('#table'))render();},150);});
+ 
+@@ -195,7 +194,7 @@
+  const track=$('#question-track');if(track){const sync=()=>{const i=Math.round(track.scrollLeft/track.clientWidth);$('#question-count').textContent=`${i+1} of ${qs.length}`;};track.addEventListener('scroll',sync,{passive:true});}
+ }
+ function renderNewNotice(){let el=$('.new-notes');if(!pendingState){el?.remove();return}const n=(pendingState.topics.find(t=>t.id===topicId)?.notes.filter(n=>!n.deleted).length||0)-visibleNotes().length;if(!el){el=document.createElement('button');el.className='new-notes';el.dataset.action='new-notes';$('#table').append(el)}el.textContent=n>0?`${n} new note${n>1?'s':''} ↓`:'Updates ↓';}
+-function tipSeen(){if(!storage.get('chapter.tip.swipe')){storage.set('chapter.tip.swipe',true);$('#gesture-tip')?.remove();}}
++function tipSeen(){if(!storage.get('chapter.tip.pickup')){storage.set('chapter.tip.pickup',true);$('#gesture-tip')?.remove();}}
+ 
+ // Sheets: a bottom sheet on phones (drag down to close), a dialog on wider screens.
+ function openSheet(title,content,kind='generic',{closable=true,action=''}={}){
+@@ -244,7 +243,7 @@
+  const text=$('.compose-text');verseAssist(text,$('#verse-preview'),$('#book-suggest'));if(!touch&&kind!=='sketch')text.focus();
+  openComposer.questionId=()=>questionId;
+  formHandler($('#compose-form'),async data=>{const cmd={type:'add-note',topicId,kind,body:data.get('body')};if(questionId)cmd.questionId=questionId;if(kind==='sketch')cmd.drawing=drawing.strokes;if(kind==='image'){if(!imageData)throw new Error('Choose a photo first.');cmd.image=imageData;}
+-  await command(cmd);closeSheet();gesture(identity.id,'write');toast(kind==='question'?'Question added':'Posted');if(kind!=='question')$('#notebook-scroll').scrollTo({top:sortMode==='newest'?0:$('#notebook-scroll').scrollHeight,behavior:'smooth'});});
++  await command(cmd);closeSheet();gesture(identity.id,'write');toast(kind==='question'?'Question added':'Posted');if(kind!=='question')$('#notebook-scroll').scrollTo({top:0,behavior:'smooth'});});
+ }
+ async function resizeImage(file){if(!file)throw new Error('Choose a photo first.');if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5*1024*1024)throw new Error('Choose a PNG, JPEG or WebP under 5 MB.');const bmp=await createImageBitmap(file);const scale=Math.min(1,1100/Math.max(bmp.width,bmp.height)),canvas=document.createElement('canvas');canvas.width=Math.round(bmp.width*scale);canvas.height=Math.round(bmp.height*scale);const ctx=canvas.getContext('2d');ctx.fillStyle='#faf8f1';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bmp,0,0,canvas.width,canvas.height);bmp.close();let out;for(const q of [.82,.65,.45,.25]){out=canvas.toDataURL('image/jpeg',q);if(out.length<245000)return out}throw new Error('This photo is too large. Try cropping it.');}
+ 
+@@ -266,7 +265,7 @@
+ }
+ function step(d){const n=noteById(detailId),list=n?.kind==='question'?questions():orderedNotes(),i=list.findIndex(x=>x.id===detailId),next=list[i+d];if(next)openNote(next.id);}
+ function openNoteMenu(id){const n=noteById(id);if(!n)return;const own=n.authorId===identity.id,liked=n.reactions.heart.includes(identity.id);
+- openSheet('Note',`<div class="menu-list"><button data-action="react" data-note="${id}" data-reaction="heart" data-close="1">${icon('heart')}${liked?'Unlike':'Like'}</button><button data-action="open-reply" data-note="${id}">${icon('reply')}Reply</button><button data-action="save-idea" data-note="${id}" data-close="1">${icon('idea')}Save as topic idea</button>${n.kind!=='question'&&!selectedMember?`<button data-action="arrange" data-close="1">${icon('arrange')}Move</button>`:''}<button data-action="copy-note" data-note="${id}">${icon('copy')}Copy text</button>${own?`<button data-action="edit-note" data-note="${id}">${icon('edit')}Edit</button><button class="danger" data-action="delete-note" data-note="${id}">${icon('trash')}Delete</button>`:''}</div>`,'menu');}
++ openSheet('Note',`<div class="menu-list"><button data-action="react" data-note="${id}" data-reaction="heart" data-close="1">${icon('heart')}${liked?'Unlike':'Like'}</button><button data-action="open-reply" data-note="${id}">${icon('reply')}Reply</button><button data-action="save-idea" data-note="${id}" data-close="1">${icon('idea')}Save as topic idea</button>${n.kind!=='question'&&!selectedMember?moveActions(id):''}<button data-action="copy-note" data-note="${id}">${icon('copy')}Copy text</button>${own?`<button data-action="edit-note" data-note="${id}">${icon('edit')}Edit</button><button class="danger" data-action="delete-note" data-note="${id}">${icon('trash')}Delete</button>`:''}</div>`,'menu');}
+ async function react(id,reaction){tipSeen();try{const was=noteById(id)?.reactions[reaction].includes(identity.id);await command({type:'reaction',topicId,noteId:id,reaction});gesture(identity.id,'nod');if(!was)$(`.note[data-note="${id}"] .reaction[data-reaction="${reaction}"]`)?.classList.add('pop');if(sheetKind==='note'&&detailId===id)openNote(id,{keep:$('#reply-form textarea')?.value||''});}catch(e){toast(e.message)}}
+ // A passage on its own, readable in any bundled version.
+ function openPassage(key,version){const r=parseKey(key),v=version||r.version||preferredVersion();
+@@ -337,7 +336,7 @@
+ function addToCalendar(t){const d=dayOf(t).replaceAll('-',''),e=s=>String(s).replace(/[\\,;]/g,m=>'\\'+m).replace(/\n/g,'\\n'),stamp=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Chapter//EN','BEGIN:VEVENT',`UID:${t.id}@chapter`,`DTSTAMP:${stamp}`,t.time?`DTSTART:${d}T${t.time.replace(':','')}00`:`DTSTART;VALUE=DATE:${d}`,t.time?'DURATION:PT2H':'DURATION:P1D',`SUMMARY:${e(`${t.title} · ${state.name}`)}`,...(t.place?[`LOCATION:${e(t.place)}`]:[]),`DESCRIPTION:${e([t.reading&&`Reading: ${t.reading}`,`Notebook: ${shareUrl()}`].filter(Boolean).join('\n'))}`,'END:VEVENT','END:VCALENDAR'];
+  const url=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/calendar'})),a=document.createElement('a');a.href=url;a.download=`${t.title.replace(/[^\w]+/g,'-').toLowerCase()}.ics`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+-function switchTopic(id){topicId=id;selectedMember=null;arranging=false;storage.set(`chapter.topic.${room}`,id);if(view==='plan'){history.back();}renderCouncil.key='';render();$('#notebook-scroll').scrollTop=0;}
++function switchTopic(id){topicId=id;selectedMember=null;storage.set(`chapter.topic.${room}`,id);if(view==='plan'){history.back();}renderCouncil.key='';render();$('#notebook-scroll').scrollTop=0;}
+ 
+ function openPeople(){openSheet(`People <span class="count">${state.members.length}</span>`,`<div class="people">${tableOrder().map(m=>`<button class="person" data-action="${m.id===identity.id?'profile':'focus-member'}" data-member="${m.id}">${avatarSvg(m.persona,40)}<span><b>${esc(nameOf(m.id))}</b><small>${PERSONA_NAMES[m.persona]}${m.sample?' · sample':''}</small></span><span class="person-action">${m.id===identity.id?'Edit':'Their notes'}</span></button>`).join('')}</div><div class="actions"><button class="secondary" data-action="share">${icon('invite')}Invite</button></div>`,'people');}
+ function figurePicker(selected){return `<div class="figure-picker" role="radiogroup" aria-label="Your figure">${PERSONAS.map(p=>`<button type="button" class="figure-option ${p===selected?'active':''}" role="radio" aria-checked="${p===selected}" data-persona="${p}">${figureSvg(p)}<span>${PERSONA_NAMES[p].split(' ').at(-1)}</span></button>`).join('')}</div>`;}
+@@ -365,13 +364,18 @@
+ function openCircleMenu(){openSheet(esc(state.name),`<div class="menu-list"><button data-action="profile">${avatarSvg(member(identity.id).persona,24)}Your name and figure</button><button data-action="people">${icon('people')}People · ${state.members.length}</button><button data-action="versions">${icon('book')}Bible version · ${VERSIONS[preferredVersion()].short}</button><button data-action="rename-circle">${icon('edit')}Rename circle</button><button data-action="export">${icon('export')}Export notebook</button><button data-action="new-circle">${icon('plus')}Start a new circle</button></div>`,'menu');}
+ function openRenameCircle(){openSheet('Rename circle',`<form id="circle-form"><label class="field"><span>Circle name</span><input name="name" required maxlength="60" value="${esc(state.name)}"></label></form>`,'rename',{action:'<button type="submit" form="circle-form" class="primary small">Save</button>'});formHandler($('#circle-form'),async data=>{await command({type:'rename-circle',name:data.get('name')});closeSheet();});}
+ function exportNotebook(){const data=JSON.stringify({...state,exportedAt:new Date().toISOString()},null,2),url=URL.createObjectURL(new Blob([data],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=`chapter-${room}-${localDay()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Exported');}
+-function focusMember(id){selectedMember=selectedMember===id?null:id;arranging=false;renderCouncil.key='';render();}
++function focusMember(id){selectedMember=selectedMember===id?null:id;renderCouncil.key='';render();}
+ async function deleteNote(noteId){const saved=topicId;await command({type:'delete-note',topicId,noteId});if(sheet.open)closeSheet();toast('Deleted',{label:'Undo',run:async()=>{try{await command({type:'restore-note',topicId:saved,noteId})}catch(error){toast(error.message)}}});}
+-const moveNote=async(noteId,index)=>{await command({type:'move-note',topicId,noteId,index});};
++async function moveNote(noteId,beforeId){await command({type:'move-note',topicId,noteId,beforeId});}
++function moveActions(id){const list=orderedNotes(),i=list.findIndex(n=>n.id===id);return `<button data-action="move-note" data-note="${id}" data-step="-1" ${i<=0?'disabled':''}>${icon('up')}Move earlier</button><button data-action="move-note" data-note="${id}" data-step="1" ${i===list.length-1?'disabled':''}>${icon('down')}Move later</button>`;}
++async function moveBy(id,step){const list=orderedNotes(),from=list.findIndex(n=>n.id===id),to=from+step;if(from<0||to<0||to>=list.length||selectedMember)return;
++ const remaining=list.filter(n=>n.id!==id);await moveNote(id,remaining[to]?.id??null);tipSeen();
++ const card=$(`#notes .note[data-note="${CSS.escape(id)}"]`);card?.focus({preventScroll:true});card?.scrollIntoView({block:'nearest'});toast(`Moved to position ${to+1} of ${list.length}`);
++}
+ 
+ document.addEventListener('click',async e=>{
+  const button=e.target.closest('[data-action]');
+- if(!button){const card=e.target.closest('article[data-note]');if(card&&joined&&!card.classList.contains('arrange'))openNote(card.dataset.note);return}
++ if(!button){const card=e.target.closest('article[data-note]');if(card&&joined)openNote(card.dataset.note);return}
+  const action=button.dataset.action,d=button.dataset;
+  if(!joined){openWelcome();return;}
+  if(button.hasAttribute('data-tray-action'))closeTray();
+@@ -382,10 +386,7 @@
+   case 'close-sheet':closeSheet();break;
+   case 'question-mode':questionMode=d.mode;storage.set('chapter.questions',questionMode);renderQuestions();break;
+   case 'question-step':{const tr=$('#question-track');tr?.scrollBy({left:tr.clientWidth*+d.step,behavior:'smooth'});break;}
+-  case 'sort':sortMode=d.mode;storage.set('chapter.sort',sortMode);render();break;
+-  case 'arrange':if(d.close)closeSheet();if(sortMode!=='ours'){sortMode='ours';storage.set('chapter.sort',sortMode);}selectedMember=null;arranging=true;renderCouncil.key='';render();break;
+-  case 'arrange-done':arranging=false;if(pendingState){const next=pendingState;pendingState=null;adopt(next);}else render();break;
+-  case 'move-note':await moveNote(d.note,+d.index);break;
++  case 'move-note':closeSheet();await moveBy(d.note,+d.step);break;
+   case 'react':e.stopPropagation();if(d.close)closeSheet();await react(d.note,d.reaction);break;
+   case 'open-reply':e.stopPropagation();tipSeen();openNote(d.note,{reply:true});break;
+   case 'open-note':e.stopPropagation();openNote(d.note);break;
+@@ -423,10 +424,10 @@
+   case 'native-share':try{await navigator.share({title:state.name,text:`Join ${state.name} on Chapter`,url:d.link});}catch{}break;
+   case 'new-circle':location.href=`${location.pathname}?room=${uuid().replaceAll('-','').slice(0,16)}`;break;
+   case 'focus-member':if(sheet.open)closeSheet();focusMember(d.member);break;case 'clear-member':selectedMember=null;renderCouncil.key='';render();break;
+-  case 'new-notes':{const next=pendingState;pendingState=null;adopt(next);$('#notebook-scroll').scrollTo({top:sortMode==='newest'?0:$('#notebook-scroll').scrollHeight,behavior:'smooth'});break;}
++  case 'new-notes':{const next=pendingState;pendingState=null;adopt(next);$('#notebook-scroll').scrollTo({top:0,behavior:'smooth'});break;}
+  }}catch(error){if(sheet.open&&$('#sheet-error'))$('#sheet-error').textContent=error.message;else toast(error.message)}
+ });
+-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('article[data-note]:not(.arrange)')){e.preventDefault();openNote(e.target.dataset.note)}if(sheetKind==='note'&&!e.target.matches('textarea,input')&&(e.key==='ArrowRight'||e.key==='ArrowLeft'))step(e.key==='ArrowRight'?1:-1);});
++document.addEventListener('keydown',e=>{if(joined&&e.altKey&&['ArrowUp','ArrowDown'].includes(e.key)&&e.target.matches('#notes .note')){e.preventDefault();moveBy(e.target.dataset.note,e.key==='ArrowUp'?-1:1).catch(err=>toast(err.message));return;}if((e.key==='Enter'||e.key===' ')&&e.target.matches('article[data-note]')){e.preventDefault();openNote(e.target.dataset.note)}if(sheetKind==='note'&&!e.target.matches('textarea,input')&&(e.key==='ArrowRight'||e.key==='ArrowLeft'))step(e.key==='ArrowRight'?1:-1);});
+ window.addEventListener('online',()=>{if(joined&&socket?.readyState!==WebSocket.OPEN)connect()});
+ async function start(){try{const response=await fetch(`/api/rooms/${room}`);if(!response.ok)throw new Error('The notebook couldn’t be opened.');state=await response.json();
+  const me=state.members.find(m=>m.id===identity.id);topicId=topics().some(t=>t.id===topicId)?topicId:defaultTopic().id;renderShell();if(location.hash==='#plan')showPlan(false);
+--- a/src/gestures.js
++++ b/src/gestures.js
+@@ -1,67 +1,170 @@
+-// Touch gestures without a library. Each one has a button or menu equivalent in the
+-// UI, so nothing depends on discovering them; vertical scrolling is never captured.
++// Notes have one interaction surface: tap to read, hold/drag to move, swipe for actions.
+ const vibrate = () => { try { navigator.vibrate?.(8); } catch {} };
+-// Touches that start at the very edge belong to the system's back gesture.
+ const EDGE = 24;
+-
+-// Lifting the finger after a hold can produce a click on whatever just opened under it
+-// (the menu); drop that one click.
++const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function swallowNextClick() {
+- const stop = e => { e.stopPropagation(); e.preventDefault(); };
++ const clear = () => { document.removeEventListener('click', stop, true); document.removeEventListener('pointerdown', clear, true); };
++ const stop = e => { e.stopPropagation(); e.preventDefault(); clear(); };
+  document.addEventListener('click', stop, { capture: true, once: true });
+- setTimeout(() => document.removeEventListener('click', stop, true), 700);
++ // A new deliberate tap (for example Delete in the revealed tray) is not the
++ // synthetic click from the gesture that just ended.
++ document.addEventListener('pointerdown', clear, { capture: true, once: true });
++ setTimeout(clear, 700);
+ }
+-
+ let openTray = null;
+ export function closeTray() { openTray?.(); openTray = null; }
+-// Tapping anywhere outside an open tray closes it.
+ document.addEventListener('pointerdown', e => { if (openTray && !e.target.closest('[data-tray-open]')) closeTray(); }, true);
+ 
+-// A card that can be swiped: right runs onRight (like); left slides the card open over
+-// an action tray, where every action still needs a tap. Press and hold opens onHold.
+-// Touch and pen only: a mouse clicks and uses the card's buttons.
+-export function swipeable(el, { content, onRight, onHold, trayWidth = 0, threshold = 72, ignore = 'input,textarea,select,[data-no-swipe]' }) {
+- let start = null, dx = 0, base = 0, mode = null, holdTimer = 0, held = false, swiped = false;
+- const settle = x => { content.style.transition = 'transform .28s cubic-bezier(.2,.8,.2,1)'; content.style.transform = x ? `translateX(${x}px)` : ''; setTimeout(() => { content.style.transition = ''; }, 300); };
+- const close = () => { settle(0); el.removeAttribute('data-tray-open'); el.dataset.reveal = ''; base = 0; };
+- el.addEventListener('pointerdown', e => {
+-  // Every new touch starts fresh; only the click that ends a swipe or a hold is swallowed.
+-  swiped = held = false; mode = null;
+-  if (e.pointerType === 'mouse' || e.target.closest(ignore) || e.clientX < EDGE || e.clientX > innerWidth - EDGE) return;
+-  if (openTray && !el.hasAttribute('data-tray-open')) closeTray();
+-  start = { x: e.clientX, y: e.clientY, id: e.pointerId }; dx = 0; mode = null; held = false;
+-  holdTimer = setTimeout(() => { if (!mode && !base) { held = true; vibrate(); swallowNextClick(); onHold?.(); start = null; } }, 480);
++export function noteGestures(list, { scroller, canMove, canInteract, layout, onDrop, onLike, onMenu, onBusy, onUsed, onError }) {
++ let active = null, finishing = false;
++ const cards = () => [...list.querySelectorAll('.note')].sort((a,b) => +a.dataset.position - +b.dataset.position);
++ const closeCard = el => {
++  if(el.querySelector('.swipe-under').contains(document.activeElement))el.focus({preventScroll:true});
++  el.querySelector('.note-card').style.transform = '';
++  el.removeAttribute('data-tray-open'); el.removeAttribute('data-reveal');
++  el.querySelector('.swipe-under').setAttribute('aria-hidden', 'true');
++  el.querySelectorAll('[data-tray-action]').forEach(b => b.tabIndex = -1);
++ };
++ function preview(d) {
++  const bounds = scroller.getBoundingClientRect();
++  if (d.x < bounds.left || d.x > bounds.right || d.y < bounds.top || d.y > bounds.bottom) return;
++  // Staying inside the placeholder must not shuffle the sequence again.
++  const slot = d.el.getBoundingClientRect();
++  if (d.x >= slot.left && d.x <= slot.right && d.y >= slot.top && d.y <= slot.bottom) return;
++  const others = d.preview.filter(el => el !== d.el);
++  let target, best = Infinity;
++  for (const el of others) {
++   const r = el.getBoundingClientRect();
++   const dx = Math.max(r.left - d.x, 0, d.x - r.right), dy = Math.max(r.top - d.y, 0, d.y - r.bottom);
++   const distance = dx * dx + dy * dy;
++   if (distance < best) { best = distance; target = el; }
++  }
++  if (!target || best > 10000) return;
++  const r = target.getBoundingClientRect(), at = others.indexOf(target) + (d.y > r.top + r.height / 2 ? 1 : 0);
++  if (at === d.preview.indexOf(d.el)) return;
++  const rects = new Map(d.preview.map(el => [el, el.getBoundingClientRect()]));
++  others.splice(at, 0, d.el); d.preview = others; layout(others);
++  if (!reducedMotion()) for (const el of others) {
++   if (el === d.el) continue;
++   el.getAnimations().forEach(a => a.cancel());
++   const before = rects.get(el), after = el.getBoundingClientRect();
++   el.animate([{ transform: `translate(${before.left-after.left}px,${before.top-after.top}px)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
++  }
++ }
++ function moveOverlay(d) {
++  d.overlay.style.left = `${d.x-d.offsetX}px`; d.overlay.style.top = `${d.y-d.offsetY}px`;
++ }
++ function frame() {
++  const d = active; if (!d || d.mode !== 'drag') return;
++  const r = scroller.getBoundingClientRect(), edge = 56;
++  const speed = d.y < r.top+edge ? -Math.min(14,(r.top+edge-d.y)/4) : d.y > r.bottom-edge ? Math.min(14,(d.y-r.bottom+edge)/4) : 0;
++  if (speed && d.x >= r.left && d.x <= r.right) { scroller.scrollBy({top:speed,behavior:'instant'}); preview(d); }
++  d.raf = requestAnimationFrame(frame);
++ }
++ function lift(d) {
++  if (active !== d || d.mode || !canMove()) return;
++  clearTimeout(d.timer); closeTray(); d.mode = 'drag';
++  d.items = cards(); d.preview = [...d.items];
++  d.items.forEach(el => { el.classList.remove('fresh'); el.getAnimations().forEach(a=>a.cancel()); });
++  const r = d.el.getBoundingClientRect();
++  d.offsetX = d.x-r.left; d.offsetY = d.y-r.top;
++  d.overlay = d.el.cloneNode(true); d.overlay.className = 'note note-lift';
++  d.overlay.removeAttribute('data-note'); d.overlay.removeAttribute('tabindex');
++  d.overlay.setAttribute('aria-hidden','true'); d.overlay.inert = true;
++  d.overlay.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
++  Object.assign(d.overlay.style,{width:`${r.width}px`,left:`${r.left}px`,top:`${r.top}px`});
++  document.body.append(d.overlay); d.el.classList.add('note-placeholder');
++  d.hint = document.createElement('div'); d.hint.className = 'pickup-hint';
++  d.hint.textContent = d.pointerType === 'mouse' ? 'Drop to place · Esc to cancel' : 'Release to place';
++  document.body.append(d.hint); document.body.classList.add('holding-note');
++  try { list.setPointerCapture(d.id); } catch {} vibrate(); d.raf = requestAnimationFrame(frame);
++ }
++ list.addEventListener('pointerdown', e => {
++  if (finishing || active || !canInteract() || !e.isPrimary || e.button !== 0) return;
++  const el = e.target.closest('.note');
++  if (!el || e.target.closest('button,a,input,textarea,select,[data-no-swipe]')) return;
++  if (e.pointerType !== 'mouse' && (e.clientX < EDGE || e.clientX > innerWidth-EDGE)) return;
++  const wasOpen = el.hasAttribute('data-tray-open'); closeTray();
++  if (wasOpen) { swallowNextClick(); return; }
++  const d = active = { el,id:e.pointerId,pointerType:e.pointerType,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,mode:null,dx:0 };
++  onBusy(true);
++  if (e.pointerType !== 'mouse') d.timer = setTimeout(() => {
++   if (canMove()) lift(d);
++   else { swallowNextClick(); finish(true); onMenu(el.dataset.note); }
++  }, 380);
+  });
+- el.addEventListener('pointermove', e => {
+-  if (!start || e.pointerId !== start.id) return;
+-  const x = e.clientX - start.x, y = e.clientY - start.y;
+-  // Lock direction after 10px; only a clearly sideways move becomes a swipe.
+-  if (!mode && Math.hypot(x, y) > 10) { clearTimeout(holdTimer); mode = Math.abs(x) > Math.abs(y) * 2 ? 'swipe' : 'scroll'; if (mode === 'swipe') el.setPointerCapture(e.pointerId); }
+-  if (mode !== 'swipe') return;
+-  const raw = base + x, limit = trayWidth || threshold;
+-  dx = raw > 0 ? (onRight ? Math.min(raw, threshold + (raw - threshold) * .25) : raw * .15) : -Math.min(-raw, limit + (-raw - limit) * .2);
+-  content.style.transform = `translateX(${dx}px)`;
+-  const side = dx > 0 ? 'right' : 'left', armed = dx > 0 ? dx >= threshold : -dx >= Math.min(threshold, limit * .5);
+-  const state = armed ? side : `${side}-pending`;
+-  if (el.dataset.reveal !== state) { if (armed && side === 'right') vibrate(); el.dataset.reveal = state; }
++ list.addEventListener('pointermove', e => {
++  const d = active; if (!d || d.id !== e.pointerId) return;
++  d.x=e.clientX; d.y=e.clientY;
++  const x=d.x-d.startX,y=d.y-d.startY;
++  if (!d.mode && Math.hypot(x,y)>8) {
++   clearTimeout(d.timer);
++   if (d.pointerType==='mouse') { if(canMove())lift(d);else d.mode='scroll'; }
++   else { d.mode=Math.abs(x)>Math.abs(y)*1.6?'swipe':'scroll';if(d.mode==='swipe')list.setPointerCapture(d.id); }
++  }
++  if (d.mode==='drag') { e.preventDefault();moveOverlay(d);preview(d); }
++  if (d.mode==='swipe') {
++   const width=d.el.querySelector('.tray').children.length*78;
++   d.dx=x>0?Math.min(x,96):-Math.min(-x,width+20);
++   d.el.querySelector('.note-card').style.transform=`translateX(${d.dx}px)`;
++   d.el.dataset.reveal=x>0?(x>=72?'right':'right-pending'):'left';
++  }
+  });
+- const end = e => {
+-  clearTimeout(holdTimer); if (!start || e.pointerId !== start.id) { start = null; return; }
+-  if (mode === 'swipe') {
+-   swiped = true;
+-   if (dx >= threshold) { onRight?.(); close(); }
+-   else if (trayWidth && -dx >= Math.min(threshold, trayWidth * .5)) { base = -trayWidth; settle(base); el.dataset.reveal = 'left'; el.setAttribute('data-tray-open', ''); openTray = close; }
+-   else close();
++ // touch-action preserves normal scrolling. Once a hold has picked up a card,
++ // cancel native touch scrolling before it can cancel the pointer stream.
++ list.addEventListener('touchmove', e => { if(e.cancelable&&(active?.mode==='drag'||active?.mode==='swipe'))e.preventDefault(); },{passive:false});
++ list.addEventListener('dragstart', e => e.preventDefault());
++ list.addEventListener('contextmenu', e => {
++  const el=e.target.closest('.note');if(!el)return;e.preventDefault();
++  if(!active&&!finishing&&canInteract())onMenu(el.dataset.note);
++ });
++ async function finish(cancel=false) {
++  const d=active;if(!d)return;active=null;finishing=true;clearTimeout(d.timer);cancelAnimationFrame(d.raf);
++  try { if(list.hasPointerCapture(d.id))list.releasePointerCapture(d.id); } catch {}
++  const used=d.mode==='drag'||d.mode==='swipe';if(used)swallowNextClick();
++  try {
++   if(d.mode==='drag') {
++    const r=d.el.getBoundingClientRect(),bounds=scroller.getBoundingClientRect();
++    cancel=cancel||d.x<bounds.left||d.x>bounds.right||d.y<bounds.top||d.y>bounds.bottom;
++    if(!cancel&&!reducedMotion())await d.overlay.animate([
++     {left:d.overlay.style.left,top:d.overlay.style.top,transform:'scale(1.025) rotate(-1deg)'},
++     {left:`${r.left}px`,top:`${r.top}px`,transform:'scale(1) rotate(0deg)'}
++    ],{duration:140,easing:'ease-out',fill:'forwards'}).finished;
++    d.overlay.remove();d.hint.remove();d.el.classList.remove('note-placeholder');document.body.classList.remove('holding-note');
++    const from=d.items.indexOf(d.el),to=d.preview.indexOf(d.el);
++    if(cancel){d.items.forEach(el=>el.getAnimations().forEach(a=>a.cancel()));layout(d.items);}
++    else if(from!==to){onUsed();await onDrop(d.el.dataset.note,d.preview[to+1]?.dataset.note??null);}
++   } else if(d.mode==='swipe') {
++    if(!cancel&&d.dx>=72){closeCard(d.el);onUsed();await onLike(d.el.dataset.note);}
++    else if(!cancel&&d.dx<=-60){
++     const width=d.el.querySelector('.tray').children.length*78;
++     d.el.querySelector('.note-card').style.transform=`translateX(-${width}px)`;
++     d.el.dataset.reveal='left';d.el.setAttribute('data-tray-open','');
++     d.el.querySelector('.swipe-under').setAttribute('aria-hidden','false');
++     d.el.querySelectorAll('[data-tray-action]').forEach(b=>b.tabIndex=0);
++     openTray=()=>closeCard(d.el);onUsed();
++    } else closeCard(d.el);
++   }
++  } catch(error) { if(d.items){d.items.forEach(el=>el.getAnimations().forEach(a=>a.cancel()));layout(d.items);}onError(error.message); }
++  finally {
++   d.overlay?.remove();d.hint?.remove();d.el.classList.remove('note-placeholder');document.body.classList.remove('holding-note');
++   // Let an ordinary tap's click reach the original card before adopting queued updates.
++   if(!used)await new Promise(resolve=>setTimeout(resolve,0));
++   finishing=false;onBusy(false);
+   }
+-  start = null;
+- };
+- el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+- // A swipe, a hold, or a tap on an open card (which closes it) shouldn't also open the note.
+- el.addEventListener('click', e => {
+-  if (swiped || held) { e.stopPropagation(); e.preventDefault(); swiped = held = false; return; }
+-  if (base && !e.target.closest('[data-tray-action]')) { e.stopPropagation(); e.preventDefault(); close(); }
+- }, true);
+- el.addEventListener('contextmenu', e => { if (onHold && e.pointerType !== 'touch') { e.preventDefault(); onHold(); } });
++ }
++ list.addEventListener('pointerup',e=>{if(active?.id===e.pointerId)finish();});
++ list.addEventListener('pointercancel',e=>{if(active?.id===e.pointerId)finish(true);});
++ // Transferring touch's implicit capture from a card to the list also emits this
++ // event on the old target. Only losing the list's own capture cancels a gesture.
++ list.addEventListener('lostpointercapture',e=>{if(e.target===list&&active?.id===e.pointerId)finish(true);});
++ document.addEventListener('pointerup',e=>{if(active?.id===e.pointerId)finish();});
++ document.addEventListener('keydown',e=>{
++  if(e.key==='Escape'&&active){e.preventDefault();e.stopImmediatePropagation();finish(true);}
++ },true);
++ window.addEventListener('blur',()=>finish(true));
++ window.addEventListener('resize',()=>finish(true));
++ document.addEventListener('visibilitychange',()=>{if(document.hidden)finish(true);});
+ }
+ 
+ // Drag a bottom sheet down by its handle or header to close it.
+@@ -88,36 +191,3 @@
+  el.addEventListener('pointercancel', () => { start = null; });
+ }
+ 
+-// Arrange mode: drag a card by its grip to a new place in a vertical list. Calls
+-// onDrop(from, to) with list indexes; the caller re-renders the list.
+-export function dragToReorder(list, { item = '.note', grip = '.grip', scroller, onDrop }) {
+- let drag = null;
+- function move() {
+-  const d = drag, offset = d.y - d.startY + (scroller.scrollTop - d.startScroll);
+-  d.el.style.transform = `translateY(${offset}px) scale(1.02)`;
+-  const center = d.rects[d.from].top + d.rects[d.from].height / 2 + offset;
+-  let to = d.from;
+-  d.rects.forEach((r, i) => { const mid = r.top + r.height / 2; if (i < d.from && center < mid) to = Math.min(to, i); if (i > d.from && center > mid) to = Math.max(to, i); });
+-  d.to = to;
+-  d.items.forEach((el, i) => { if (i === d.from) return; const shift = i > d.from && i <= to ? -d.size : i < d.from && i >= to ? d.size : 0; el.style.transform = shift ? `translateY(${shift}px)` : ''; });
+- }
+- // Near the top or bottom of the scroller, keep scrolling while the card is held there.
+- const autoScroll = () => {
+-  if (!drag) return; const r = scroller.getBoundingClientRect(), edge = 60, y = drag.y;
+-  const speed = y < r.top + edge ? -(r.top + edge - y) / 4 : y > r.bottom - edge ? (y - (r.bottom - edge)) / 4 : 0;
+-  if (speed) { scroller.scrollTop += speed; move(); }
+-  drag.raf = requestAnimationFrame(autoScroll);
+- };
+- list.addEventListener('pointerdown', e => {
+-  const handle = e.target.closest(grip); if (!handle) return;
+-  e.preventDefault();
+-  const items = [...list.querySelectorAll(item)], el = handle.closest(item), from = items.indexOf(el);
+-  const gap = items[1] ? items[1].getBoundingClientRect().top - items[0].getBoundingClientRect().bottom : 10;
+-  drag = { el, items, from, to: from, startY: e.clientY, y: e.clientY, startScroll: scroller.scrollTop, rects: items.map(i => i.getBoundingClientRect()), size: el.getBoundingClientRect().height + gap };
+-  items.forEach(i => { if (i !== el) i.style.transition = 'transform .2s'; });
+-  el.classList.add('dragging'); handle.setPointerCapture(e.pointerId); vibrate(); drag.raf = requestAnimationFrame(autoScroll);
+- });
+- list.addEventListener('pointermove', e => { if (!drag) return; drag.y = e.clientY; move(); });
+- const end = () => { if (!drag) return; const { from, to, items, raf } = drag; cancelAnimationFrame(raf); drag = null; items.forEach(i => { i.style.transform = ''; i.style.transition = ''; i.classList.remove('dragging'); }); if (from !== to) onDrop(from, to); };
+- list.addEventListener('pointerup', end); list.addEventListener('pointercancel', end);
+-}
+--- a/src/style.css
++++ b/src/style.css
+@@ -252,15 +252,9 @@
+ .gathering-meta .icon{width:14px;height:14px}
+ .icon-button.strong{color:var(--ink)}.icon-button.strong .icon{stroke-width:3}
+ /* Notes toolbar, hints and Arrange mode */
+-.notes-tools{display:flex;align-items:center;gap:4px}
+ .hint-line{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--muted);margin:-4px 4px 10px}.hint-line .icon{width:14px;height:14px}
+ .gesture-tip{margin:0 0 10px}
+ .primary.small,.secondary.small{min-height:36px;padding:0 14px;font-size:14px}
+-.note.arrange .note-card{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 4px;cursor:default}
+-.grip{display:grid;place-items:center;width:40px;height:44px;color:var(--muted);cursor:grab;touch-action:none}.grip .icon{width:20px;height:20px;stroke-width:3}
+-.arrange-text{flex:1;min-width:0;font-size:14px;line-height:1.35;color:var(--text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+-.note.arrange .icon-button{width:40px;height:40px}
+-.note.dragging{z-index:5;position:relative}.note.dragging .note-card{box-shadow:0 14px 30px -10px #4a3a2060;border-color:#b9a985;cursor:grabbing}
+ /* Swipe-left tray: actions behind the card */
+ .tray{position:absolute;top:0;right:0;bottom:0;display:flex;align-items:stretch;border-radius:0 var(--radius) var(--radius) 0;overflow:hidden;opacity:0}
+ .note[data-reveal^=left] .tray{opacity:1}
+@@ -322,8 +316,6 @@
+ .mini-head.show{height:44px;align-items:center;opacity:1;border-bottom-color:var(--line);box-shadow:0 6px 12px -10px #4a3a2040}
+ @media(min-width:700px){.mini-head{width:calc(100% + 56px);margin:0 -28px;padding:0 32px}}
+ .gesture-tip{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 12px}.gesture-tip span{flex:1}.gesture-tip .icon-button{width:36px;height:36px}
+-.table.arranging .add-note{display:none}
+-.arrange-text{display:flex;flex-direction:column}.arrange-text b{font-size:13px}.arrange-text span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted)}
+ .version-tag{font-size:11px;font-weight:600;color:#a99368;padding:2px 6px;margin:-2px -6px -2px 0;border-radius:6px}.version-tag:hover{background:#e9dcc2}
+ .verse figcaption{align-items:center}
+ .qr-details{margin:12px 0}.qr-details summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--ink);min-height:44px;display:flex;align-items:center;list-style:none}.qr-details summary::-webkit-details-marker{display:none}
+@@ -335,3 +327,16 @@
+ .day.past:after{background:var(--wine)}
+ .field select{appearance:none;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23293d35' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 14px center/18px no-repeat;padding-right:40px}
+ .question-card p{font-size:17px}
++
++/* The full card lifts above the paper; its place remains visible in the layout. */
++.note-list:not(.masonry){grid-template-columns:minmax(0,1fr)}
++.note-lift{position:fixed!important;z-index:1000;pointer-events:none;transform:scale(1.025) rotate(-1deg);margin:0;animation:none!important}
++.note-lift .note-card{border-color:#b6a078;box-shadow:0 24px 48px -12px #35281655,0 5px 12px #35281620;cursor:grabbing}
++.note-placeholder{outline:2px dashed #b9a780;outline-offset:-2px;background:#e9dfc940}
++.note-placeholder>*{visibility:hidden}
++.note-placeholder:after{content:'Drop here';position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px;letter-spacing:.03em}
++.holding-note,.holding-note *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
++.pickup-hint{position:fixed;z-index:1001;bottom:28px;left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:24px;background:var(--ink);color:var(--paper);font-size:13px;box-shadow:0 6px 24px #35281630;pointer-events:none;white-space:nowrap}
++.note[data-tray-open] .note-card{transition:transform .2s ease-out}
++@media(prefers-reduced-motion:reduce){.note-lift{transform:none}}
++@media(max-width:699px){.pickup-hint{bottom:calc(88px + env(safe-area-inset-bottom))}}
+--- a/shared/state.js
++++ b/shared/state.js
+@@ -2,6 +2,9 @@
+ export const PERSONA_NAMES = { lewis: 'C. S. Lewis', chesterton: 'G. K. Chesterton', augustine: 'Augustine', peter: 'Peter' };
+ export const REACTIONS = ['heart', 'question', 'light'];
+ export const LIMITS = { notes: 200, members: 24, topics: 200, roomBytes: 1_800_000 };
++// One shared sequence: newest first until a note is deliberately placed.
++export const orderedNotes = notes => notes.filter(n => !n.deleted && n.kind !== 'question')
++  .sort((a, b) => (a.order ?? -Infinity) - (b.order ?? -Infinity) || b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+ const fail = message => { throw new Error(message); };
+ const text = (value, max, required = true) => {
+   if (typeof value !== 'string') return required ? fail('Please enter some text.') : '';
+@@ -115,8 +118,9 @@
+         const n = { id: uuid(), authorId: identity.id, kind, body: text(command.body, 4000, !['sketch', 'reference', 'image'].includes(kind)), createdAt: now, revision: 1, reactions: { heart: [], question: [], light: [] }, replies: [] };
+         // A note can answer one of this gathering's questions.
+         if (command.questionId) { if (kind === 'question' || !t.notes.some(q => q.id === command.questionId && q.kind === 'question' && !q.deleted)) fail('That question could not be found.'); n.questionId = command.questionId; }
+-        // Once the group has arranged its notes, new ones join at the end of that order.
+-        if (t.notes.some(x => Number.isInteger(x.order))) n.order = Math.max(...t.notes.map(x => Number.isInteger(x.order) ? x.order : -1)) + 1;
++        // New notes always arrive at the top, preserving the existing relative order.
++        const placed = t.notes.filter(x => !x.deleted && x.kind !== 'question' && Number.isInteger(x.order));
++        if (kind !== 'question' && placed.length) n.order = Math.min(...placed.map(x => x.order)) - 1;
+         if (kind === 'sketch') n.drawing = normalizeDrawing(command.drawing);
+         if (kind === 'reference') { n.reference = text(command.reference, 180); n.url = safeUrl(command.url); }
+         if (kind === 'image') { if (typeof command.image !== 'string' || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(command.image) || command.image.length > 250000) fail('Please choose a smaller image.'); n.image = command.image; }
+@@ -126,11 +130,14 @@
+       case 'delete-note': { const n = ownNote(); n.deleted = true; n.revision++; break; }
+       case 'restore-note': { const n = topic().notes.find(n => n.id === command.noteId && n.authorId === identity.id); if (!n) fail('Contribution not found.'); n.deleted = false; n.revision++; break; }
+       case 'reaction': { const n = findNote(); if (!REACTIONS.includes(command.reaction)) fail('Unknown reaction.'); const people = n.reactions[command.reaction]; const i = people.indexOf(identity.id); if (i < 0) people.push(identity.id); else people.splice(i, 1); break; }
+-      // The group's shared order of notes ("Our order"): move one note to a position among the others.
++      // Anchor a move to a note, so a concurrent insertion does not shift the intended destination.
+       case 'move-note': {
+         const t = topic(), n = findNote(); if (n.kind === 'question') fail('Questions keep their own order.');
+-        const list = t.notes.filter(x => !x.deleted && x.kind !== 'question').sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.createdAt - b.createdAt).filter(x => x !== n);
+-        const to = Number.isInteger(command.index) ? Math.min(Math.max(command.index, 0), list.length) : fail('Choose where to move the note.');
++        const list = orderedNotes(t.notes).filter(x => x !== n);
++        const to = Object.hasOwn(command, 'beforeId')
++          ? command.beforeId === null ? list.length : list.findIndex(x => x.id === command.beforeId)
++          : Number.isInteger(command.index) ? Math.min(Math.max(command.index, 0), list.length) : -1;
++        if (to < 0) fail('That position changed. Please move the note again.');
+         list.splice(to, 0, n); list.forEach((x, i) => { x.order = i; }); state.arrangedBy = identity.id; break;
+       }
+       case 'reply': { const n = findNote(); if (n.replies.length >= 100) fail('This thread is full. Start a new thought.'); n.replies.push({ id: uuid(), authorId: identity.id, body: text(command.body, 2000), createdAt: now }); break; }
+--- a/tests/state.test.js
++++ b/tests/state.test.js
+@@ -1,6 +1,6 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import { createState, applyCommand, publicState, normalizeDrawing, safeUrl } from '../shared/state.js';
++import { createState, applyCommand, publicState, normalizeDrawing, safeUrl, orderedNotes } from '../shared/state.js';
+ const alice = { id: 'alice-identity-1234', secretHash: 'alice-secret-hash' };
+ const bob = { id: 'bob-identity-12345', secretHash: 'bob-secret-hash' };
+ function start() { return applyCommand(createState(), { type: 'join', name: 'Alice', persona: 'lewis' }, alice, 1); }
+@@ -74,9 +74,31 @@
+   assert.equal(s.topics[0].notes.at(-1).questionId, 'n0');
+   assert.throws(() => applyCommand(s, { type: 'add-note', topicId: 'first-gathering', kind: 'thought', body: 'x', questionId: 'n1' }, alice), /question could not be found/);
+   s = applyCommand(s, { type: 'move-note', topicId: 'first-gathering', noteId: 'n3', index: 0 }, alice);
+-  const order = t => t.notes.filter(x => x.kind !== 'question').sort((a, b) => a.order - b.order).map(x => x.body);
+-  assert.deepEqual(order(s.topics[0]), ['C', 'A', 'B', 'Because']);
++  const order = t => orderedNotes(t.notes).map(x => x.body);
++  assert.deepEqual(order(s.topics[0]), ['C', 'Because', 'B', 'A']);
+   s = applyCommand(s, { type: 'add-note', topicId: 'first-gathering', kind: 'thought', body: 'D' }, alice, 20, id);
+-  assert.deepEqual(order(s.topics[0]).at(-1), 'D');
++  assert.deepEqual(order(s.topics[0])[0], 'D');
+   assert.throws(() => applyCommand(s, { type: 'move-note', topicId: 'first-gathering', noteId: 'n0', index: 0 }, alice), /own order/);
+ });
++
++test('newest is the default; anchored moves survive concurrent arrivals and reject missing destinations', () => {
++  let s = start();
++  const add = (id, at) => { s = applyCommand(s, { type: 'add-note', topicId: 'first-gathering', body: id }, alice, at, () => id); };
++  const ids = () => orderedNotes(s.topics[0].notes).map(n => n.id);
++  add('a', 2); add('b', 3); add('c', 4);
++  assert.deepEqual(ids(), ['c', 'b', 'a']);
++  // Someone adds a note while another person is dragging A before B.
++  add('d', 5);
++  s = applyCommand(s, { type: 'move-note', topicId: 'first-gathering', noteId: 'a', beforeId: 'b' }, alice);
++  assert.deepEqual(ids(), ['d', 'c', 'a', 'b']);
++  add('e', 6);
++  assert.deepEqual(ids(), ['e', 'd', 'c', 'a', 'b']);
++  s = applyCommand(s, { type: 'move-note', topicId: 'first-gathering', noteId: 'e', beforeId: null }, alice);
++  assert.deepEqual(ids(), ['d', 'c', 'a', 'b', 'e']);
++  s = applyCommand(s, { type: 'delete-note', topicId: 'first-gathering', noteId: 'b' }, alice);
++  const before = JSON.stringify(s);
++  assert.throws(() => applyCommand(s, { type: 'move-note', topicId: 'first-gathering', noteId: 'a', beforeId: 'b' }, alice), /position changed/);
++  assert.equal(JSON.stringify(s), before);
++  s = applyCommand(s, { type: 'restore-note', topicId: 'first-gathering', noteId: 'b' }, alice);
++  assert.deepEqual(ids(), ['d', 'c', 'a', 'b', 'e']);
++});
+--- a/README.md
++++ b/README.md
+@@ -21,8 +21,8 @@
+ - **Notes and questions** on a paper notebook, one notebook per gathering. Notes can be text, a sketch or a photo, and can answer one of the gathering’s questions. Questions show all together or one at a time (swipe or use the arrows), and collapse. Replies (the latest shows on the card), likes with names, “bring up” reactions, editing your own words and undoable deletes.
+ - **Bible verses inline.** Type a reference anywhere — “John 3:16”, “1 Cor 13:4-7”, “Ps 23”, “Jude 3” — and the passage appears with it. Add a version to quote it specifically (“John 3:16 KJV”, “Ps 23 (BBE)”); otherwise each person reads in the version they chose (circle menu → Bible version). Bundled, all public domain: World English Bible, King James Version, American Standard Version, Bible in Basic English. The composer suggests book names and previews passages; tapping a reference opens it with a version switcher.
+ - **Plan**, a full-screen view: the next gathering (date, time, place, this week’s reading, Add to calendar), later gatherings by month, past gatherings with search, a month calendar, and topic ideas to schedule. Gatherings can repeat weekly, be edited or cancelled (with undo). ‹ › next to the date hop between gatherings.
+-- **Order.** Notes follow the group’s shared order (oldest first until someone arranges them) or Newest. Arrange mode (Arrange button, or Move in a note’s menu) has drag handles and ↑/↓ buttons. Wide screens lay cards out in columns.
+-- **Gestures** on touch screens: swipe a note right to like it; swipe left to open Reply · Save · Delete (your own notes) — every action needs a tap, and delete can be undone; press and hold for the full menu. Swipe through questions, between notes in the detail view and between calendar months; drag a sheet down to close it. Touches at the screen edge are left to the system’s back gesture. Every gesture has a button too.
++- **Order.** New notes arrive at the top. Drag a full card directly in the notebook (hold first on touch screens) to change the shared order. The card lifts above the paper and a placeholder previews its destination in the existing columns. Release to save; Escape or dropping outside the notebook cancels. Keyboard users can focus a card and use Alt + ↑ / ↓, or use Move earlier / Move later in its existing menu. There is no sorting toolbar or separate Arrange screen.
++- **Gestures** on touch screens: hold a note to pick it up; swipe right to like it, or left to reveal Reply · Save · Delete (your own notes). Delete needs a tap and can be undone. Ordinary vertical swipes scroll. Tap a note to read it; its ⋯ menu holds other actions. Swipe through questions, notes in detail and calendar months; drag a sheet down to close it. Screen-edge touches remain available to the system’s back gesture.
+ - **Companions.** Each person picks a figure — C. S. Lewis, G. K. Chesterton, Augustine or Peter — drawn as flat ink-and-colour illustrations along the top of the paper and as avatars on notes. They breathe, blink, nod at likes and hop when someone posts. Tap one to see that person’s notes. The figures never speak for their namesakes.
+ - **Invite** with a QR code, the link, and the system share sheet.
+ - **Live sharing.** New notes from others wait behind a small button so the page doesn’t jump while you read; reactions update immediately; reconnection is automatic. A first visit asks for a name and figure before joining.

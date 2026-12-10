@@ -1,0 +1,41 @@
+import { feedPath } from './feed.js';
+export { CouncilRoom } from './room.js';
+import { json, roomPattern, failure } from './protocol.js';
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (url.pathname === '/api/health')
+      return json({ ok: true, transport: 'websocket', storage: 'durable-object' });
+    const feed = url.pathname.match(feedPath);
+    const match = url.pathname.match(roomPattern);
+    if (feed || match) {
+      if (feed && request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
+      if (match && request.headers.get('Origin') && request.headers.get('Origin') !== url.origin)
+        return json({ error: 'Please open the room from its own address.' }, 403);
+      if (match && !match[2] && request.method === 'PUT') {
+        const key = request.headers.get('CF-Connecting-IP') || 'local';
+        const limit = await env.ROOM_CREATION.limit({ key });
+        if (!limit.success) return json({ error: 'Too many new circles. Try again in a minute.' }, 429);
+      }
+      // In a Preview, the loopback export resolves to its isolated class namespace.
+      const rooms = env.COUNCIL_ROOMS ?? ctx.exports.CouncilRoom;
+      let id;
+      if (feed) {
+        try {
+          id = rooms.idFromString(feed[1]);
+        } catch {
+          return json({ error: 'Feed not found.' }, 404);
+        }
+      } else id = rooms.idFromName(match[1]);
+      try {
+        return await rooms.get(id).fetch(request);
+      } catch (error) {
+        const failed = failure(error);
+        return json({ error: failed.error }, failed.status);
+      }
+    }
+    if (url.pathname.startsWith('/api/')) return json({ error: 'Room not found.' }, 404);
+    return env.ASSETS.fetch(request);
+  },
+};
