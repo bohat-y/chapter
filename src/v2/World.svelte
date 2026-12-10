@@ -1,5 +1,5 @@
 <script>
-  import { icon } from '../icons.js';
+  import { icon } from './icons.js';
 
   let { circleName = 'Your circle', onBack } = $props();
 

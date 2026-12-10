@@ -1,0 +1,32 @@
+// Feather-style line icons matching the design mockups (24×24, 1.8 stroke).
+const P = {
+  down: 'M6 9l6 6 6-6',
+  invite: 'M15 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19 8v6M16 11h6',
+  people: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM22 19v-1a4 4 0 0 0-3-3.87M16 4.13a4 4 0 0 1 0 7.75',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2',
+  note: 'M5 4h14v12l-4 4H5ZM15 20v-4h4M8 9h8M8 13h5',
+  question: 'M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z',
+  light: 'M9 18h6M10 22h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 2H9s0-1-1-2Z',
+  idea: 'M9 18h6M10 22h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 2H9s0-1-1-2Z',
+  heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
+  left: 'M15 5l-7 7 7 7',
+  right: 'M9 5l7 7-7 7',
+  plus: 'M12 5v14M5 12h14',
+  close: 'M6 6l12 12M18 6L6 18',
+  reply: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 6 6v5',
+  send: 'M22 2L11 13M22 2l-7 20-4-9-9-4z',
+  calendar: 'M7 4V2M17 4V2M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
+  book: 'M4 5a2 2 0 0 1 2-2h8v18H6a2 2 0 0 0-2 2zM14 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4',
+  edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+  trash: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  export: 'M12 3v12M8 11l4 4 4-4M4 20h16',
+  link: 'M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1',
+  check: 'M5 12l5 5L20 7',
+  pin: 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
+  undo: 'M3 7v6h6M3 13a9 9 0 1 0 2.6-5.9L3 9',
+  image: 'M4 5h16v14H4zM8 11l2 2 3-4 4 6M8.5 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z',
+  arch: 'M6 21V11a6 6 0 0 1 12 0v10M10 21v-9a2 2 0 0 1 4 0v9',
+};
+export const icon = (name) =>
+  `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[name] || P.question}"></path></svg>`;

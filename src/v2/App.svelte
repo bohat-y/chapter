@@ -1,7 +1,7 @@
 <script>
   import { orderedNotes, PERSONAS, safeUrl } from '../../shared/state.js';
   import { renderSVG } from 'uqr';
-  import { icon } from '../icons.js';
+  import { icon } from './icons.js';
   import { figureSvg, avatarSvg, PERSONA_NAMES } from '../figures.js';
   import { richText, versesHtml, hydrateVerses, trunc, textOf } from '../content.js';
   import { drawingSvg, createDrawing } from '../drawing.js';
@@ -54,7 +54,7 @@
   const sketchColors = [['#293d35', 'Green'], ['#8e4145', 'Red'], ['#8b9365', 'Olive'], ['#a58255', 'Brown']];
   let err = $state('');
 
-  const reactionNames = { heart: 'Like', question: 'Bring up', light: 'Insight' };
+  const reactionNames = { heart: 'Love', question: 'Unsure', light: 'Insight' };
 
   const member = (id) => (n?.members || []).find((m) => m.id === id);
   const nameOf = (id) =>
@@ -286,7 +286,7 @@
 {#snippet reaction(note, r, labelled = false)}
   {@const count = note.reactions[r].length}
   {@const active = note.reactions[r].includes(identity.id)}
-  <button class="reaction" class:pop={lastPop && lastPop.id === note.id && lastPop.r === r} aria-pressed={active} title={reactionNames[r]} aria-label={reactionNames[r]} onclick={(e) => { e.stopPropagation(); react(note, r); }}>
+  <button class="reaction r-{r}" class:pop={lastPop && lastPop.id === note.id && lastPop.r === r} aria-pressed={active} title={reactionNames[r]} aria-label={reactionNames[r]} onclick={(e) => { e.stopPropagation(); react(note, r); }}>
     {@html icon(r)}{#if count}<span>{count}</span>{/if}{#if labelled}<span class="rl">{reactionNames[r]}</span>{/if}
   </button>
 {/snippet}
@@ -310,11 +310,10 @@
 {:else}
   <div class="app">
     <header class="topbar">
-      <button class="circle-btn" onclick={() => (menu = true)}>{@html icon('arch')}<span>{n.name}</span>{@html icon('down')}</button>
+      <button class="title-btn" onclick={() => (menu = true)}><span class="t-title">{topic.title}</span>{@html icon('down')}</button>
       <div class="top-actions">
-        <span class="dot" class:off={!online} title={online ? 'Shared live' : 'Offline'}></span>
-        <button class="top-btn" onclick={() => (view = 'plan')}>{@html icon('calendar')}<span>Plan</span></button>
-        <button class="top-btn" onclick={() => (invite = true)}>{@html icon('invite')}<span>Invite</span></button>
+        {#if !online}<span class="offline">Offline</span>{/if}
+        <button class="icon-btn invite" aria-label="Invite people" onclick={() => (invite = true)}>{@html icon('invite')}</button>
       </div>
     </header>
 
@@ -334,10 +333,6 @@
           {/if}
         </div>
 
-        <div class="head">
-          <span class="eyebrow">{@html icon('calendar')}{relativeDay(dayOf(topic))}</span>
-          <h1>{topic.title}</h1>
-        </div>
 
         {#if selectedMember}
           <div class="filter-banner"><span>Showing {nameOf(selectedMember)}’s notes</span><button class="chip" onclick={() => (selectedMember = null)}>{@html icon('close')}Everyone</button></div>
@@ -356,7 +351,7 @@
                 <h2 class="now-q">{current.body}</h2>
                 <p class="now-asked">Asked by {nameOf(current.authorId)}{#if answers.get(current.id)} · {answers.get(current.id)} {answers.get(current.id) === 1 ? 'note answers' : 'notes answer'} this{/if}</p>
                 <div class="now-foot">
-                  <div class="reactions">{@render reaction(current, 'heart')}{@render reaction(current, 'question')}</div>
+                  <div class="reactions">{@render reaction(current, 'heart')}{@render reaction(current, 'light')}{@render reaction(current, 'question')}</div>
                   <div class="now-nav">
                     <button class="nav-btn" aria-label="Previous question" disabled={qIndex === 0} onclick={(e) => { e.stopPropagation(); qIndex -= 1; }}>{@html icon('left')}</button>
                     <button class="nav-btn" aria-label="Next question" disabled={qIndex >= questions.length - 1} onclick={(e) => { e.stopPropagation(); qIndex += 1; }}>{@html icon('right')}</button>
@@ -521,6 +516,7 @@
     <div class="sheet" role="dialog" aria-label={n.name}>
       <h2>{n.name}</h2>
       <div class="menu-list">
+        <button onclick={() => { menu = false; view = 'plan'; }}>{@html icon('calendar')}Plan — gatherings</button>
         <button onclick={openProfile}>{@html avatarSvg(member(identity.id)?.persona || 'lewis', 24)}Your name &amp; figure</button>
         <button onclick={() => { menu = false; people = true; }}>{@html icon('people')}People · {members.length}</button>
         <button onclick={() => { menu = false; view = 'world'; }}>{@html icon('pin')}Circles around the world</button>

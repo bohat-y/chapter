@@ -1,6 +1,6 @@
 <script>
   import { get } from 'svelte/store';
-  import { icon } from '../icons.js';
+  import { icon } from './icons.js';
   import { trunc } from '../content.js';
   import { dayOf, localDay, parseDay, relativeDay } from '../calendar.js';
 
