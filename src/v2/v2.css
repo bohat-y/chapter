@@ -299,3 +299,36 @@ figcaption { display: flex; align-items: center; gap: 8px; margin-top: 6px; font
   .note-feed { column-count: 2; column-gap: 12px; }
   .note-feed .note { break-inside: avoid; }
 }
+
+/* Signs of life & micro-interactions */
+.fig-eyes { transform-box: fill-box; transform-origin: center; transition: transform .07s; }
+.fig.blink .fig-eyes { transform: scaleY(.1); }
+.fig.nod .figure { animation: nod 1s ease-in-out; }
+.fig.write .figure { animation: hop .9s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes nod { 25% { transform: rotate(-3deg) translateY(2px); } 55% { transform: rotate(1deg); } }
+@keyframes hop { 40% { transform: translateY(-6px); } }
+@keyframes pop { 30% { transform: scale(1.35); } 60% { transform: scale(.9); } }
+.reaction.pop .icon { animation: pop .45s cubic-bezier(.3, 1.6, .5, 1); }
+.scrim { animation: scrimIn .18s ease; }
+@keyframes scrimIn { from { opacity: 0; } }
+
+.reaction, .top-btn, .circle-btn, .segment button, .nav-btn, .btn, .chip, .jot, .fig,
+.menu-list button, .row, .reply-link, .text-btn, .option, .figure-option, .world-row {
+  transition: transform .12s ease, background .12s ease, box-shadow .16s ease, border-color .12s ease;
+}
+.reaction:active, .top-btn:active, .segment button:active, .nav-btn:active, .btn:active,
+.chip:active, .jot:active, .menu-list button:active, .reply-link:active, .text-btn:active,
+.figure-option:active, .fig:active { transform: scale(.94); }
+.note { transition: box-shadow .16s ease, transform .16s ease; }
+@media (hover: hover) {
+  .note:hover { box-shadow: 0 6px 18px -8px #4a3a2033; }
+  .fig:hover { transform: translateY(-3px); }
+  .jot:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -10px #29322bcc; }
+  .menu-list button:hover, .row:hover, .answer-row:hover { transform: translateX(2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fig.nod .figure, .fig.write .figure, .reaction.pop .icon, .scrim,
+  .now-card, .sheet, .join-sheet, .toast { animation: none !important; }
+  *, *::before, *::after { transition-duration: .001ms !important; }
+}

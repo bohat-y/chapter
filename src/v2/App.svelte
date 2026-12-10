@@ -12,8 +12,10 @@
   import Plan from './Plan.svelte';
   import Join from './Join.svelte';
   import World from './World.svelte';
+  import { fly } from 'svelte/transition';
 
-  let { stateStore, connectionStore, joinedStore, identity, actions } = $props();
+  let { stateStore, connectionStore, joinedStore, gestureStore, identity, actions } = $props();
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // JOIN_FLOW flag (stand-in until the env/per-circle flag lands): A = chair, B = arch.
   const joinFlow = new URLSearchParams(location.search).get('join') === 'arch' ? 'arch' : 'chair';
@@ -21,6 +23,7 @@
   const n = $derived($stateStore);
   const online = $derived($connectionStore === 'online');
   const joined = $derived($joinedStore);
+  const gesture$ = $derived($gestureStore);
 
   let view = $state('room');
   let mode = $state('now');
@@ -41,6 +44,7 @@
   let selectedMember = $state(null);
   let toast = $state('');
   let toastTimer;
+  let lastPop = $state(null); // { id, r, n } — the reaction button that just popped
   let bibleVersion = $state(preferredVersion());
   let drawTool = $state(null);
   let drawColor = $state('#293d35');
@@ -132,15 +136,50 @@
     return () => document.removeEventListener('keydown', h);
   });
 
+  // Signs of life: a figure nods at a like, hops when its person posts, blinks now and then.
+  function animateFig(id, type) {
+    const el = document.querySelector(`.fig[data-member="${CSS.escape(id)}"]`);
+    if (!el) return;
+    el.classList.remove('nod', 'write');
+    void el.offsetWidth;
+    el.classList.add(type);
+    setTimeout(() => el.classList.remove(type), 1600);
+  }
+  $effect(() => {
+    const g = gesture$;
+    if (g) animateFig(g.id, g.type);
+  });
+  $effect(() => {
+    if (reduceMotion) return;
+    const iv = setInterval(() => {
+      if (document.hidden) return;
+      const all = document.querySelectorAll('.fig');
+      const el = all[Math.floor(Math.random() * all.length)];
+      if (!el) return;
+      el.classList.add('blink');
+      setTimeout(() => el.classList.remove('blink'), 140);
+    }, 1700);
+    return () => clearInterval(iv);
+  });
+
   async function run(cmd) {
     try { await actions.command(cmd); } catch (e) { err = e.message; }
   }
-  const react = (note, r) => run({ type: 'reaction', topicId: topic.id, noteId: note.id, reaction: r });
+  async function react(note, r) {
+    const was = note.reactions[r].includes(identity.id);
+    await run({ type: 'reaction', topicId: topic.id, noteId: note.id, reaction: r });
+    animateFig(identity.id, 'nod');
+    if (!was) {
+      const n = Math.random();
+      lastPop = { id: note.id, r, n };
+      setTimeout(() => { if (lastPop && lastPop.n === n) lastPop = null; }, 450);
+    }
+  }
   const openDetail = (id) => { err = ''; detailId = id; };
   async function reply(form) {
     const body = String(new FormData(form).get('body') || '').trim();
     if (!body) return;
-    try { await actions.command({ type: 'reply', topicId: topic.id, noteId: detailId, body }); form.reset(); } catch (e) { err = e.message; }
+    try { await actions.command({ type: 'reply', topicId: topic.id, noteId: detailId, body }); animateFig(identity.id, 'write'); form.reset(); } catch (e) { err = e.message; }
   }
   function openComposer(kind, questionId) {
     err = ''; imageData = ''; imageErr = ''; drawThick = false; drawColor = '#293d35';
@@ -168,6 +207,7 @@
       if (kind === 'sketch') fields.drawing = drawTool?.strokes || [];
       if (kind === 'image') fields.image = imageData;
       await actions.command(fields);
+      animateFig(identity.id, 'write');
       composer = null;
       if (kind !== 'question') mode = 'notes';
     } catch (ex) { err = ex.message; }
@@ -246,7 +286,7 @@
 {#snippet reaction(note, r, labelled = false)}
   {@const count = note.reactions[r].length}
   {@const active = note.reactions[r].includes(identity.id)}
-  <button class="reaction" aria-pressed={active} title={reactionNames[r]} aria-label={reactionNames[r]} onclick={(e) => { e.stopPropagation(); react(note, r); }}>
+  <button class="reaction" class:pop={lastPop && lastPop.id === note.id && lastPop.r === r} aria-pressed={active} title={reactionNames[r]} aria-label={reactionNames[r]} onclick={(e) => { e.stopPropagation(); react(note, r); }}>
     {@html icon(r)}{#if count}<span>{count}</span>{/if}{#if labelled}<span class="rl">{reactionNames[r]}</span>{/if}
   </button>
 {/snippet}
@@ -283,7 +323,7 @@
         <div class="council">
           <div class="figs">
             {#each members.slice(0, 10) as m, i (m.id)}
-              <button class="fig" class:rowed={members.length > 7} class:selected={selectedMember === m.id} style="--i:{i}" title="{nameOf(m.id)}’s notes" aria-label="{nameOf(m.id)}’s notes" onclick={() => (selectedMember = selectedMember === m.id ? null : m.id)}>{@html figureSvg(m.persona)}</button>
+              <button class="fig" data-member={m.id} class:rowed={members.length > 7} class:selected={selectedMember === m.id} style="--i:{i}" title="{nameOf(m.id)}’s notes" aria-label="{nameOf(m.id)}’s notes" onclick={() => (selectedMember = selectedMember === m.id ? null : m.id)}>{@html figureSvg(m.persona)}</button>
             {/each}
           </div>
           <div class="ledge"></div>
@@ -310,7 +350,8 @@
         <div class="scroll" bind:this={scrollEl}>
           {#if mode === 'now'}
             {#if current}
-              <section class="now-card" onclick={() => openDetail(current.id)}>
+              {#key current.id}
+              <section class="now-card" in:fly={{ y: 12, duration: reduceMotion ? 0 : 240 }} onclick={() => openDetail(current.id)}>
                 <span class="now-kicker">{@html icon('question')}Question {qIndex + 1} of {questions.length}</span>
                 <h2 class="now-q">{current.body}</h2>
                 <p class="now-asked">Asked by {nameOf(current.authorId)}{#if answers.get(current.id)} · {answers.get(current.id)} {answers.get(current.id) === 1 ? 'note answers' : 'notes answer'} this{/if}</p>
@@ -322,6 +363,7 @@
                   </div>
                 </div>
               </section>
+              {/key}
               {#if questions.length > 1}<div class="dots">{#each questions as _, i}<i class:on={i === qIndex}></i>{/each}</div>{/if}
             {:else}
               <div class="now-empty">No questions yet. Add one to focus the conversation.</div>

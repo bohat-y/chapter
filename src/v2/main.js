@@ -10,11 +10,14 @@ import { storage, room, identity } from '../session.js';
 const stateStore = writable(null);
 const connectionStore = writable('offline');
 const joinedStore = writable(false);
+const gestureStore = writable(null); // { id, type, n } — a figure's nod/write, from live actions
 
 const client = roomClient(room, identity, {
   onChange: (s) => stateStore.set(s),
   onConnection: (v) => connectionStore.set(v),
-  onAction: () => {},
+  onAction: (actor, action) => {
+    if (action !== 'join') gestureStore.set({ id: actor, type: action === 'reaction' ? 'nod' : 'write', n: Math.random() });
+  },
 });
 
 const actions = {
@@ -41,7 +44,7 @@ async function start() {
       client.connect();
     }
     appEl.replaceChildren();
-    mount(App, { target: appEl, props: { stateStore, connectionStore, joinedStore, identity, actions } });
+    mount(App, { target: appEl, props: { stateStore, connectionStore, joinedStore, gestureStore, identity, actions } });
   } catch (e) {
     appEl.innerHTML = `<div class="loading">Couldn’t open the notebook.<span>${e.message}</span></div>`;
   }
