@@ -301,12 +301,17 @@ figcaption { display: flex; align-items: center; gap: 8px; margin-top: 6px; font
 @keyframes sway { 0%,100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
 
 /* World map */
-.globe-wrap { display: flex; justify-content: center; padding: 8px 0 4px; }
-.globe { width: 300px; max-width: 86%; height: auto; }
-.world-intro { color: var(--text); font-size: 15px; line-height: 1.5; margin: 6px 2px; }
-.sample-tag { font-size: 12.5px; color: var(--muted); font-style: italic; margin: 0 2px 6px; }
-.world-row { display: flex; align-items: center; gap: 12px; justify-content: space-between; background: var(--card); border: 1px solid #ece0c8; border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; }
-.world-topic { color: var(--wine); font-weight: 600; font-size: 13.5px; text-align: right; flex: none; max-width: 45%; }
+.world { height: 100dvh; display: flex; flex-direction: column; max-width: 760px; margin: 0 auto; background: var(--paper); padding: 0 16px calc(16px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.world-top { flex: none; height: 56px; display: flex; align-items: center; margin: 0 -4px; }
+.world-intro-block { padding: 0 6px; display: flex; flex-direction: column; gap: 8px; }
+.world-intro-block h1 { margin: 0; font: 500 30px/1.15 var(--serif); color: var(--ink); }
+.world-intro-block p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.world-globe { display: flex; justify-content: center; padding-top: 28px; }
+.world-hint { margin: 14px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
+.wt-body { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.wt-body b { font-size: 15px; font-weight: 600; color: var(--ink); }
+.wt-body span { font-size: 13px; line-height: 1.4; color: var(--muted); }
+.world .world-toggle { margin: auto 0 28px; border-radius: 20px; padding: 16px 18px; }
 .world-toggle { display: flex; align-items: center; gap: 12px; justify-content: space-between; background: var(--card); border: 1px solid #ece0c8; border-radius: 14px; padding: 12px 14px; margin-top: 14px; cursor: pointer; }
 .world-toggle input { width: 44px; height: 26px; flex: none; -webkit-appearance: none; appearance: none; background: #d8cdb2; border-radius: 13px; position: relative; cursor: pointer; transition: background .15s; }
 .world-toggle input:checked { background: var(--ink); }
