@@ -71,9 +71,9 @@ export function createState(sample = false, now = Date.now()) {
     note('sample-question-1', 'sample-mara', 'question', 'Can we disagree and still belong?'),
     note('sample-question-2', 'sample-leah', 'question', 'What is the difference between welcome and agreement?'),
     note('sample-question-3', 'sample-jonah', 'question', 'Which questions are worth leaving open?'),
-    note('sample-note-1', 'sample-mara', 'thought', 'Understanding is not the same as agreeing. There is room to listen before we decide.', { reactions: { heart: ['sample-leah', 'sample-jonah'], question: [], light: [] } }),
-    note('sample-note-2', 'sample-leah', 'thought', 'Paul puts it plainly in Romans 12:18 — as far as it depends on us.', { replies: [{ id: 'sample-reply', authorId: 'sample-mara', body: 'And Ephesians 4:2-3 says how: humility, patience, bearing with one another.', createdAt: now - 500000 }] }),
-    note('sample-sketch', 'sample-jonah', 'sketch', 'Some things overlap. Some things remain distinct.', { drawing: circles(), sketchLabels: true }),
+    note('sample-note-1', 'sample-mara', 'thought', 'Understanding is not the same as agreeing. There is room to listen before we decide.', { createdAt: now - 1860000, reactions: { heart: ['sample-leah', 'sample-jonah'], question: [], light: [] } }),
+    note('sample-note-2', 'sample-leah', 'thought', 'Paul puts it plainly in Romans 12:18 — as far as it depends on us.', { createdAt: now - 1140000, replies: [{ id: 'sample-reply', authorId: 'sample-mara', body: 'And Ephesians 4:2-3 says how: humility, patience, bearing with one another.', createdAt: now - 900000 }] }),
+    note('sample-sketch', 'sample-jonah', 'sketch', 'Some things overlap. Some things remain distinct.', { createdAt: now - 480000, drawing: circles(), sketchLabels: true }),
   ];
   state.topics.unshift({ id: 'sample-past', title: 'Hope in hard seasons', date: isoDay(now - 2 * week), createdAt: now - 2 * week, notes: [
     note('sample-past-1', 'sample-jonah', 'thought', 'Psalm 42 keeps arguing with itself, and that felt honest.', { createdAt: now - 2 * week }),
