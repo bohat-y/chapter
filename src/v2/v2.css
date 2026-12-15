@@ -44,15 +44,15 @@ svg.icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-w
 .fig.rowed { width: 52px; height: 52px; margin: 0 -2px; }
 .fig .figure { display: block; width: 100%; height: 100%; overflow: visible; animation: breathe 5s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -1.3s); transform-origin: 50% 100%; }
 @keyframes breathe { 50% { transform: translateY(-1px) scaleY(1.012); } }
-/* The table: a wooden bar the circle sits behind, with candle, cup and book on it */
-.table-bar { position: relative; z-index: 2; height: 42px; margin-top: -16px; border: 1.6px solid #2f2a26; border-radius: 10px 10px 9px 9px; background: linear-gradient(#d9b079 0 16px, #ba8b59 16px 100%); box-shadow: inset 0 2px 0 #fff3, 0 8px 14px -8px #4a321c66; }
-.table-bar::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 16px; border-radius: 8px 8px 0 0; background: repeating-linear-gradient(90deg, rgba(150,100,55,0) 0 58px, rgba(150,100,55,.3) 58px 59px, rgba(150,100,55,0) 59px 128px); }
-.bar-items { position: absolute; left: 0; right: 0; top: 0; height: 0; }
-/* bottom is measured UP from the bar's top edge; a small negative value seats items on the tabletop */
-.t-item { position: absolute; bottom: -3px; overflow: visible; filter: drop-shadow(0 1px 0.5px rgba(60,40,20,.28)); }
-.t-cup { left: 20%; }
-.t-candle { left: 50%; }
-.t-book { left: 70%; }
+/* The table: a wooden bar (lit top surface + front face) the circle sits behind, with candle/cup/book on the surface. */
+.table-bar { position: relative; z-index: 2; height: 46px; margin-top: -18px; box-shadow: 0 8px 14px -8px #4a321c66; }
+.bar-top { position: absolute; left: 0; right: 0; top: 0; height: 18px; box-sizing: border-box; border: 1.6px solid #2f2a26; border-radius: 10px 10px 3px 3px; background: #d9b079 repeating-linear-gradient(90deg, rgba(150,100,55,0) 0 70px, rgba(150,100,55,.28) 70px 71px, rgba(150,100,55,0) 71px 160px); }
+.bar-front { position: absolute; left: 0; right: 0; top: 16px; bottom: 0; box-sizing: border-box; border: 1.6px solid #2f2a26; border-radius: 3px 3px 10px 10px; background: #ba8b59; box-shadow: inset 0 2px 0 rgba(255,240,215,.25); }
+/* Items sit on the lit top surface (bottom ≈ H − topH·0.55, from the design), consistent at any width. */
+.t-item { position: absolute; bottom: 36px; overflow: visible; filter: drop-shadow(0 1px 0.5px rgba(60,40,20,.25)); }
+.t-cup { left: 24%; }
+.t-candle { left: 49%; }
+.t-book { left: 73%; }
 .t-candle .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flameFlick .9s ease-in-out infinite; }
 .t-candle .glow { animation: glowPulse 2.2s ease-in-out infinite; }
 .t-cup .steam { animation: steamRise 2.6s ease-in-out infinite; }
@@ -427,6 +427,7 @@ figcaption { display: flex; align-items: center; gap: 8px; margin-top: 6px; font
 .side-plan .icon { color: var(--ink); }
 .room.wide .paper { flex: 1 1 640px; min-width: 0; background: transparent; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
 .room.wide .council { max-width: none; background: #e6dbc2; border-radius: 22px; padding: 16px 20px 0; margin-bottom: 6px; }
+.room.wide .figs { justify-content: space-around; padding: 0 2%; }
 .room.wide .segment { display: none; }
 .room.wide .scroll { overflow: visible; padding: 8px 2px 20px; }
 .scroll.wide .now-card { min-height: 0; }
