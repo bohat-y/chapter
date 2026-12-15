@@ -2,12 +2,11 @@
   import { get } from 'svelte/store';
   import { icon } from './icons.js';
   import { trunc } from '../content.js';
-  import { dayOf, localDay, parseDay, relativeDay } from '../calendar.js';
+  import { dayOf, localDay, parseDay } from '../calendar.js';
 
   let { stateStore, actions, onBack, onOpen } = $props();
 
   const n = $derived($stateStore);
-  let tab = $state('upcoming');
   let gathering = $state(null); // null | { themeId, title }
   let err = $state('');
 
@@ -15,34 +14,25 @@
     (n?.topics || []).filter((t) => !t.deleted).sort((a, b) => dayOf(a).localeCompare(dayOf(b)) || a.createdAt - b.createdAt),
   );
   const today = localDay();
-  const upcoming = $derived(topics.filter((t) => dayOf(t) >= today));
+  const todayT = $derived(topics.find((t) => dayOf(t) === today));
+  const future = $derived(topics.filter((t) => dayOf(t) > today));
+  const nextT = $derived(future[0]);
+  const laterT = $derived(future.slice(1));
   const past = $derived([...topics.filter((t) => dayOf(t) < today)].reverse());
-  const next = $derived(upcoming[0]);
-  const later = $derived(upcoming.slice(1));
   const ideas = $derived((n?.themes || []).filter((t) => t.status === 'suggested'));
 
   const counts = (t) => {
     const live = (t.notes || []).filter((x) => !x.deleted);
     return { notes: live.filter((x) => x.kind !== 'question').length, questions: live.filter((x) => x.kind === 'question').length };
   };
-  const monthOf = (t) => parseDay(dayOf(t)).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-  const dayNum = (t) => parseDay(dayOf(t)).getDate();
-  const weekday = (t) => parseDay(dayOf(t)).toLocaleDateString(undefined, { weekday: 'short' });
   const countLabel = (t) => {
     const c = counts(t), parts = [];
-    if (c.notes) parts.push(`${c.notes} ${c.notes === 1 ? 'note' : 'notes'}`);
     if (c.questions) parts.push(`${c.questions} ${c.questions === 1 ? 'question' : 'questions'}`);
+    if (c.notes) parts.push(`${c.notes} ${c.notes === 1 ? 'note' : 'notes'}`);
     return parts.join(' · ') || 'No notes yet';
   };
-  const grouped = $derived.by(() => {
-    const out = [];
-    for (const t of past) {
-      const m = monthOf(t);
-      if (!out.length || out.at(-1).month !== m) out.push({ month: m, items: [] });
-      out.at(-1).items.push(t);
-    }
-    return out;
-  });
+  const dateLabel = (t) => parseDay(dayOf(t)).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const shortDate = (t) => parseDay(dayOf(t)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
   function nextWeek() {
     const d = parseDay(today);
@@ -71,7 +61,6 @@
         await actions.command({ type: 'create-topic', ...fields, weeks: +f.get('weeks') || 1 });
       }
       gathering = null;
-      tab = 'upcoming';
     } catch (e) {
       err = e.message;
     }
@@ -81,64 +70,54 @@
 
 <div class="plan">
   <header class="plan-top">
-    <button class="icon-btn" aria-label="Back to notebook" onclick={onBack}>{@html icon('left')}</button>
-    <h1>Plan</h1>
-    <button class="new-btn" onclick={() => openNew()}>{@html icon('plus')}New gathering</button>
+    <button class="icon-btn" aria-label="Back to the room" onclick={onBack}>{@html icon('left')}</button>
+    <h1>Gatherings</h1>
+    <button class="new-btn" onclick={() => openNew()}>{@html icon('plus')}New</button>
   </header>
 
-  <div class="segment plan-seg" role="tablist">
-    <button role="tab" aria-selected={tab === 'upcoming'} onclick={() => (tab = 'upcoming')}>Upcoming</button>
-    <button role="tab" aria-selected={tab === 'past'} onclick={() => (tab = 'past')}>Past</button>
-  </div>
-
   <div class="plan-scroll">
-    {#if tab === 'upcoming'}
-      {#if next}
-        <div class="hero" role="button" tabindex="0" onclick={() => onOpen(next.id)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(next.id); } }}>
-          <div class="date-block big"><span>{weekday(next)}</span><b>{dayNum(next)}</b></div>
-          <div class="hero-body">
-            <span class="eyebrow">{relativeDay(dayOf(next))}</span>
-            <h2>{next.title}</h2>
-            <p class="muted">{countLabel(next)}</p>
-          </div>
-          <button class="btn primary open" onclick={(e) => { e.stopPropagation(); onOpen(next.id); }}>Open</button>
-        </div>
-      {:else}
-        <div class="empty">No gatherings planned. Add one to get started.</div>
-      {/if}
+    {#if todayT}
+      <button class="plan-today" onclick={() => onOpen(todayT.id)}>
+        <span class="pt-eyebrow">Today</span>
+        <span class="pt-title">{todayT.title}</span>
+        <span class="pt-meta">{countLabel(todayT)}</span>
+      </button>
+    {/if}
 
-      {#if later.length}
-        <h3 class="group-h">Later</h3>
-        {#each later as t (t.id)}
-          <button class="row" onclick={() => onOpen(t.id)}>
-            <div class="date-block"><span>{weekday(t)}</span><b>{dayNum(t)}</b></div>
-            <div class="row-body"><b>{t.title}</b><span class="muted">{relativeDay(dayOf(t))} · {countLabel(t)}</span></div>
-          </button>
-        {/each}
-      {/if}
+    {#if nextT}
+      <button class="plan-next" onclick={() => onOpen(nextT.id)}>
+        <span class="pn-body"><span class="pn-eyebrow">Next · {dateLabel(nextT)}</span><span class="pn-title">{nextT.title}</span></span>
+        {@html icon('calendar')}
+      </button>
+    {/if}
 
-      {#if ideas.length}
-        <h3 class="group-h">Saved for later</h3>
-        {#each ideas as idea (idea.id)}
-          <div class="row idea">
-            <div class="row-body"><b>{trunc(idea.title, 80)}</b></div>
-            <button class="chip" onclick={() => openNew(idea)}>{@html icon('calendar')}Schedule</button>
-            <button class="icon-btn sm" aria-label="Remove idea" onclick={() => removeIdea(idea.id)}>{@html icon('close')}</button>
-          </div>
-        {/each}
-      {/if}
-    {:else if past.length}
-      {#each grouped as g (g.month)}
-        <h3 class="group-h">{g.month}</h3>
-        {#each g.items as t (t.id)}
-          <button class="row" onclick={() => onOpen(t.id)}>
-            <div class="date-block"><span>{weekday(t)}</span><b>{dayNum(t)}</b></div>
-            <div class="row-body"><b>{t.title}</b><span class="muted">{countLabel(t)}</span></div>
-          </button>
-        {/each}
+    {#if laterT.length}
+      <span class="plan-sec">Coming up</span>
+      {#each laterT as t (t.id)}
+        <button class="plan-row" onclick={() => onOpen(t.id)}><span class="pr-title">{t.title}</span><span class="pr-date">{dateLabel(t)}</span></button>
       {/each}
-    {:else}
-      <div class="empty">No past gatherings yet.</div>
+    {/if}
+
+    {#if ideas.length}
+      <span class="plan-sec">Saved for later</span>
+      {#each ideas as idea (idea.id)}
+        <div class="plan-row idea">
+          <span class="pr-title">{trunc(idea.title, 60)}</span>
+          <button class="chip" onclick={() => openNew(idea)}>{@html icon('calendar')}Schedule</button>
+          <button class="icon-btn sm" aria-label="Remove idea" onclick={() => removeIdea(idea.id)}>{@html icon('close')}</button>
+        </div>
+      {/each}
+    {/if}
+
+    {#if past.length}
+      <span class="plan-sec">Earlier</span>
+      {#each past as t (t.id)}
+        <button class="plan-row" onclick={() => onOpen(t.id)}><span class="pr-title">{t.title}</span><span class="pr-date">{shortDate(t)}</span></button>
+      {/each}
+    {/if}
+
+    {#if !todayT && !nextT && !laterT.length && !past.length && !ideas.length}
+      <div class="empty">No gatherings yet. Tap <b>New</b> to plan your first topic.</div>
     {/if}
   </div>
 </div>

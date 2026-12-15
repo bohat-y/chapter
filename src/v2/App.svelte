@@ -344,7 +344,7 @@
           {#if sideOpen}
             <div class="side-head">
               <span class="side-h">{@html icon('calendar')}Gatherings</span>
-              <button class="side-toggle" aria-label="Collapse gatherings" aria-expanded="true" title="Collapse" onclick={() => (sideOpen = false)}>{@html icon('left')}</button>
+              <button class="side-toggle" aria-label="Collapse gatherings" aria-expanded="true" title="Collapse" onclick={() => (sideOpen = false)}>{@html icon('panel')}</button>
             </div>
             {#each sideTopics as t (t.id)}
               <button class="side-topic" class:on={t.id === topic.id} onclick={() => { selectedTopicId = t.id; mode = 'now'; qIndex = 0; }}>
@@ -352,7 +352,7 @@
               </button>
             {/each}
           {:else}
-            <button class="side-expand" aria-label="Show gatherings" aria-expanded="false" title="Show gatherings" onclick={() => (sideOpen = true)}>{@html icon('right')}<span>Gatherings</span></button>
+            <button class="side-toggle rail" aria-label="Show gatherings" aria-expanded="false" title="Gatherings" onclick={() => (sideOpen = true)}>{@html icon('panel')}</button>
           {/if}
         </aside>
       {/if}
