@@ -37,7 +37,7 @@ svg.icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-w
 .paper { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--paper); border: 1px solid #ded2b7; border-radius: 20px; box-shadow: 0 1px 0 #d6c9ab, 0 24px 50px -34px #4a3a2055; overflow: hidden; }
 
 /* Council seated at the table */
-.council { position: relative; flex: none; padding: 10px 12px 0; }
+.council { position: relative; flex: none; padding: 10px 12px 0; width: 100%; max-width: 560px; margin-inline: auto; }
 .figs { display: flex; justify-content: safe center; align-items: flex-end; gap: 4px; min-height: 66px; overflow-x: auto; scrollbar-width: none; position: relative; z-index: 1; }
 .figs::-webkit-scrollbar { display: none; }
 .fig { width: 64px; height: 64px; flex: none; }
