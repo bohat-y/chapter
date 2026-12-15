@@ -12,6 +12,7 @@
   import Plan from './Plan.svelte';
   import Join from './Join.svelte';
   import World from './World.svelte';
+  import Present from './Present.svelte';
   import { fly } from 'svelte/transition';
 
   let { stateStore, connectionStore, joinedStore, gestureStore, identity, actions } = $props();
@@ -307,6 +308,8 @@
   <Plan {stateStore} {actions} onBack={() => (view = 'room')} onOpen={(id) => { selectedTopicId = id; mode = 'now'; view = 'room'; }} />
 {:else if view === 'world'}
   <World circleName={n.name} onBack={() => (view = 'room')} />
+{:else if view === 'present'}
+  <Present circleName={n.name} topicTitle={topic.title} {current} {qIndex} qCount={questions.length} {members} {nameOf} shareLink={shareLink} onExit={() => (view = 'room')} />
 {:else}
   <div class="app">
     <header class="topbar">
@@ -528,6 +531,7 @@
       <h2>{n.name}</h2>
       <div class="menu-list">
         <button onclick={() => { menu = false; view = 'plan'; }}>{@html icon('calendar')}Plan — gatherings</button>
+        <button onclick={() => { menu = false; view = 'present'; }}>{@html icon('present')}Shared screen</button>
         <button onclick={openProfile}>{@html avatarSvg(member(identity.id)?.persona || 'lewis', 24)}Your name &amp; figure</button>
         <button onclick={() => { menu = false; people = true; }}>{@html icon('people')}People · {members.length}</button>
         <button onclick={() => { menu = false; view = 'world'; }}>{@html icon('pin')}Circles around the world</button>

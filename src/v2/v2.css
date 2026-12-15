@@ -370,3 +370,36 @@ figcaption { display: flex; align-items: center; gap: 8px; margin-top: 6px; font
   .heart-float { opacity: 1; }
   *, *::before, *::after { transition-duration: .001ms !important; }
 }
+
+/* Shared screen / presentation mode (desktop & projector) — ported from the design */
+.present { position: fixed; inset: 0; z-index: 55; background: #f6f0e3; display: flex; flex-direction: column; overflow: hidden; }
+.present-top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 18px clamp(16px, 3vw, 32px); }
+.present-church { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 17px; background: #ece2cc; font-size: 14px; font-weight: 600; color: var(--ink); }
+.present-church .icon, .present-topic .icon { width: 16px; height: 16px; }
+.present-topic { display: inline-flex; align-items: center; gap: 7px; font-size: 15px; color: #4f4c45; }
+.present-topic .icon { color: var(--wine); }
+.present-join { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+.present-join-text { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
+.present-join-text span { font-size: 13px; color: var(--muted); }
+.present-join-text b { font-size: 15px; font-weight: 600; color: var(--ink); }
+.present-qr { width: 56px; height: 56px; background: #fffdf7; border-radius: 8px; padding: 4px; box-sizing: border-box; }
+.present-qr svg { width: 100%; height: 100%; display: block; }
+.present-exit { width: 44px; height: 44px; border: 1.5px solid #dccfb3; border-radius: 12px; color: var(--ink); }
+.present-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 16px; padding: 24px clamp(20px, 5vw, 48px); }
+.present-kicker { font-size: clamp(13px, 1.4vw, 16px); font-weight: 600; color: var(--wine); }
+.present-q { margin: 0; max-width: 980px; font-family: var(--serif); font-weight: 500; font-size: clamp(30px, 5.2vw, 58px); line-height: 1.12; color: var(--ink); letter-spacing: -.5px; }
+.present-asked { font-size: clamp(14px, 1.5vw, 17px); color: var(--muted); }
+.present-council { position: relative; flex-shrink: 0; height: clamp(190px, 30vh, 270px); overflow: hidden; }
+.present-row { position: absolute; left: 0; right: 0; bottom: 0; }
+.present-fig { position: absolute; transform: translateX(-50%); width: clamp(72px, 9vw, 108px); height: clamp(72px, 9vw, 108px); bottom: clamp(30px, 5vh, 44px); }
+.present-fig.back { width: clamp(58px, 7.2vw, 88px); height: clamp(58px, 7.2vw, 88px); bottom: clamp(70px, 11vh, 98px); }
+.present-fig :global(.figure) { width: 100%; height: 100%; overflow: visible; display: block; animation: breathe 5s ease-in-out infinite; transform-origin: 50% 100%; }
+.present-bar { position: absolute; left: 0; right: 0; bottom: 0; height: clamp(40px, 6vh, 56px); background: linear-gradient(#d9b079 0 40%, #ba8b59 40% 100%); border-top: 1.6px solid #2f2a26; box-shadow: inset 0 2px 0 #fff3; }
+.present-count { position: absolute; left: 0; right: 0; bottom: clamp(14px, 2vh, 18px); text-align: center; font-size: 15px; font-weight: 600; color: #2e2113; z-index: 2; }
+.present-heart { position: absolute; z-index: 3; animation: floatup 2.6s ease-out infinite; }
+.present-heart.h1 { left: 42%; top: 8px; }
+.present-heart.h2 { left: 72%; top: 14px; animation-delay: -1.2s; }
+@media (prefers-reduced-motion: reduce) {
+  .present-fig :global(.figure), .present-heart { animation: none !important; }
+  .present-heart { opacity: 1; }
+}

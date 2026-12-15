@@ -27,6 +27,10 @@ const P = {
   undo: 'M3 7v6h6M3 13a9 9 0 1 0 2.6-5.9L3 9',
   image: 'M4 5h16v14H4zM8 11l2 2 3-4 4 6M8.5 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z',
   arch: 'M6 21V11a6 6 0 0 1 12 0v10M10 21v-9a2 2 0 0 1 4 0v9',
+  present: 'M3 4h18v12H3zM8 21h8M12 16v5',
+  map: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM2 12h20M12 2c3 3 4.5 6.5 4.5 10S15 19 12 22c-3-3-4.5-6.5-4.5-10S9 5 12 2Z',
+  search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.3-4.3',
+  home: 'M4 22V10a8 8 0 0 1 16 0v12M9 22V11a3 3 0 0 1 6 0v11',
 };
 export const icon = (name) =>
   `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[name] || P.question}"></path></svg>`;
