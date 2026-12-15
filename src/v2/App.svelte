@@ -23,6 +23,8 @@
     window.addEventListener('resize', onR);
     return () => window.removeEventListener('resize', onR);
   });
+  let sideOpen = $state(storage.get('chapter.sideOpen') !== false);
+  $effect(() => { try { storage.set('chapter.sideOpen', sideOpen); } catch (e) {} });
 
   // JOIN_FLOW flag (stand-in until the env/per-circle flag lands): A = chair, B = arch.
   const joinFlow = new URLSearchParams(location.search).get('join') === 'arch' ? 'arch' : 'chair';
@@ -321,7 +323,10 @@
 {:else}
   <div class="app" class:wide>
     <header class="topbar" class:wide>
-      <button class="title-btn" onclick={() => (menu = true)}><span class="t-title">{topic.title}</span>{@html icon('down')}</button>
+      <button class="title-btn" onclick={() => (menu = true)}>
+        <span class="title-line"><span class="t-title">{topic.title}</span>{@html icon('down')}</span>
+        <span class="t-sub">{n.name} · {relativeDay(dayOf(topic))}</span>
+      </button>
       <nav class="room-nav" aria-label="Room">
         <button onclick={() => (view = 'present')}>{@html icon('present')}Present</button>
         <button onclick={() => (view = 'plan')}>{@html icon('calendar')}Plan</button>
@@ -335,14 +340,16 @@
 
     <main class="room" class:wide>
       {#if wide}
-        <aside class="topic-side" aria-label="Topics">
-          <span class="side-h">{@html icon('clock')}Topics</span>
-          {#each sideTopics as t (t.id)}
-            <button class="side-topic" class:on={t.id === topic.id} onclick={() => { selectedTopicId = t.id; mode = 'now'; qIndex = 0; }}>
-              {@html icon(t.id === topic.id ? 'heart' : 'note')}<span class="side-title">{t.title}</span>
-            </button>
-          {/each}
-          <button class="side-topic side-plan" onclick={() => (view = 'plan')}>{@html icon('calendar')}Plan — gatherings</button>
+        <aside class="topic-side" class:collapsed={!sideOpen} aria-label="Gatherings">
+          <button class="side-toggle" aria-label={sideOpen ? 'Collapse gatherings' : 'Show gatherings'} aria-expanded={sideOpen} onclick={() => (sideOpen = !sideOpen)}>{@html icon(sideOpen ? 'left' : 'calendar')}</button>
+          {#if sideOpen}
+            <span class="side-h">{@html icon('calendar')}Gatherings</span>
+            {#each sideTopics as t (t.id)}
+              <button class="side-topic" class:on={t.id === topic.id} onclick={() => { selectedTopicId = t.id; mode = 'now'; qIndex = 0; }}>
+                {@html icon(t.id === topic.id ? 'heart' : 'note')}<span class="side-title">{t.title}</span><span class="side-date">{relativeDay(dayOf(t))}</span>
+              </button>
+            {/each}
+          {/if}
         </aside>
       {/if}
       <div class="paper">
@@ -556,15 +563,20 @@
 {#if menu}
   <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) menu = false; }}>
     <div class="sheet" role="dialog" aria-label={n.name}>
-      <h2>{n.name}</h2>
+      <div class="menu-head">
+        <h2>{n.name}</h2>
+        <p class="menu-sub">Your group of {members.length} {members.length === 1 ? 'person' : 'people'}. Each time you meet is a <b>gathering</b>, built around one <b>topic</b>.</p>
+      </div>
       <div class="menu-list">
-        <button onclick={() => { menu = false; view = 'plan'; }}>{@html icon('calendar')}Plan — gatherings</button>
-        <button onclick={() => { menu = false; view = 'present'; }}>{@html icon('present')}Shared screen</button>
-        <button onclick={openProfile}>{@html avatarSvg(member(identity.id)?.persona || 'lewis', 24)}Your name &amp; figure</button>
+        <span class="menu-section">Gatherings</span>
+        <button onclick={() => { menu = false; view = 'plan'; }}>{@html icon('calendar')}<span class="mi-body"><b>Plan gatherings</b><span>Schedule meetings · see past topics</span></span></button>
+        <button onclick={() => { menu = false; view = 'present'; }}>{@html icon('present')}<span class="mi-body"><b>Shared screen</b><span>Put this gathering on a big screen</span></span></button>
+        <span class="menu-section">This circle</span>
         <button onclick={() => { menu = false; people = true; }}>{@html icon('people')}People · {members.length}</button>
-        <button onclick={() => { menu = false; view = 'world'; }}>{@html icon('pin')}Circles around the world</button>
-        <button onclick={() => { menu = false; versionSheet = true; }}>{@html icon('book')}Bible version · {VERSIONS[bibleVersion].short}</button>
+        <button onclick={openProfile}>{@html avatarSvg(member(identity.id)?.persona || 'lewis', 24)}Your name &amp; figure</button>
         <button onclick={() => { menu = false; rename = true; }}>{@html icon('edit')}Rename circle</button>
+        <button onclick={() => { menu = false; versionSheet = true; }}>{@html icon('book')}Bible version · {VERSIONS[bibleVersion].short}</button>
+        <button onclick={() => { menu = false; view = 'world'; }}>{@html icon('pin')}Find circles around the world</button>
         <button onclick={exportNotebook}>{@html icon('export')}Export notebook</button>
         <button onclick={newCircle}>{@html icon('plus')}Start a new circle</button>
       </div>
