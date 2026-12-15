@@ -17,6 +17,12 @@
 
   let { stateStore, connectionStore, joinedStore, gestureStore, identity, actions } = $props();
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let wide = $state(typeof window !== 'undefined' && window.innerWidth >= 1024);
+  $effect(() => {
+    const onR = () => (wide = window.innerWidth >= 1024);
+    window.addEventListener('resize', onR);
+    return () => window.removeEventListener('resize', onR);
+  });
 
   // JOIN_FLOW flag (stand-in until the env/per-circle flag lands): A = chair, B = arch.
   const joinFlow = new URLSearchParams(location.search).get('join') === 'arch' ? 'arch' : 'chair';
@@ -92,6 +98,8 @@
     if (qIndex > questions.length - 1) qIndex = Math.max(0, questions.length - 1);
   });
   const current = $derived(questions[qIndex]);
+  // Desktop sidebar: all this circle's topics, newest first.
+  const sideTopics = $derived((n?.topics || []).filter((t) => !t.deleted).sort((a, b) => dayOf(b).localeCompare(dayOf(a)) || b.createdAt - a.createdAt));
   const detail = $derived(detailId ? (topic?.notes || []).find((x) => x.id === detailId && !x.deleted) : null);
   const detailAnswers = $derived(detail?.kind === 'question' ? visible.filter((x) => x.questionId === detail.id) : []);
   const shareLink = $derived(`${location.origin}${location.pathname}?room=${room}`);
@@ -311,16 +319,32 @@
 {:else if view === 'present'}
   <Present circleName={n.name} topicTitle={topic.title} {current} {qIndex} qCount={questions.length} {members} {nameOf} shareLink={shareLink} onExit={() => (view = 'room')} />
 {:else}
-  <div class="app">
-    <header class="topbar">
+  <div class="app" class:wide>
+    <header class="topbar" class:wide>
       <button class="title-btn" onclick={() => (menu = true)}><span class="t-title">{topic.title}</span>{@html icon('down')}</button>
+      <nav class="room-nav" aria-label="Room">
+        <button onclick={() => (view = 'present')}>{@html icon('present')}Present</button>
+        <button onclick={() => (view = 'plan')}>{@html icon('calendar')}Plan</button>
+        <button onclick={() => (view = 'world')}>{@html icon('map')}Map</button>
+      </nav>
       <div class="top-actions">
         {#if !online}<span class="offline">Offline</span>{/if}
         <button class="icon-btn invite" aria-label="Invite people" onclick={() => (invite = true)}>{@html icon('invite')}</button>
       </div>
     </header>
 
-    <main class="room">
+    <main class="room" class:wide>
+      {#if wide}
+        <aside class="topic-side" aria-label="Topics">
+          <span class="side-h">{@html icon('clock')}Topics</span>
+          {#each sideTopics as t (t.id)}
+            <button class="side-topic" class:on={t.id === topic.id} onclick={() => { selectedTopicId = t.id; mode = 'now'; qIndex = 0; }}>
+              {@html icon(t.id === topic.id ? 'heart' : 'note')}<span class="side-title">{t.title}</span>
+            </button>
+          {/each}
+          <button class="side-topic side-plan" onclick={() => (view = 'plan')}>{@html icon('calendar')}Plan — gatherings</button>
+        </aside>
+      {/if}
       <div class="paper">
         <div class="council">
           <svg class="heart-float" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="#c27a7e" stroke="#2f2a26" stroke-width="1.6"></path></svg>
@@ -354,8 +378,8 @@
           <button role="tab" aria-pressed={mode === 'notes'} onclick={() => (mode = 'notes')}>{@html icon('note')}Notes{#if notes.length} · {notes.length}{/if}</button>
         </div>
 
-        <div class="scroll" bind:this={scrollEl}>
-          {#if mode === 'now'}
+        <div class="scroll" class:wide bind:this={scrollEl}>
+          {#if mode === 'now' || wide}
             {#if current}
               {#key current.id}
               <section class="now-card" in:fly={{ y: 12, duration: reduceMotion ? 0 : 240 }} onclick={() => openDetail(current.id)}>
@@ -377,7 +401,10 @@
             {:else}
               <div class="now-empty">No questions yet. Add one to focus the conversation.</div>
             {/if}
-          {:else if notes.length}
+          {/if}
+          {#if mode === 'notes' || wide}
+            {#if wide}<div class="notes-head"><span class="notes-h">{@html icon('note')}Notes{#if notes.length} · {notes.length}{/if}</span><button class="btn ghost sm" onclick={() => openComposer('thought', current ? current.id : null)}>{@html icon('plus')}Add a note</button></div>{/if}
+            {#if notes.length}
             <div class="note-feed">
             {#each notes as note (note.id)}
               {@const q = note.questionId && visible.find((x) => x.id === note.questionId)}
@@ -398,8 +425,9 @@
               </article>
             {/each}
             </div>
-          {:else}
+            {:else}
             <div class="empty">No notes yet. Mention a verse like <b>John 3:16</b> and its text appears with your note.</div>
+            {/if}
           {/if}
         </div>
 
