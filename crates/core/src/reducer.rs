@@ -329,9 +329,9 @@ pub fn create_state(sample: bool, now: i64) -> State {
 
     let week = 7 * 86_400_000i64;
     state.members = vec![
-        Member { id: "sample-mara".into(), name: "Mara".into(), persona: "chesterton".into(), secret_hash: None, joined_at: None, sample: true },
-        Member { id: "sample-leah".into(), name: "Leah".into(), persona: "augustine".into(), secret_hash: None, joined_at: None, sample: true },
-        Member { id: "sample-jonah".into(), name: "Jonah".into(), persona: "peter".into(), secret_hash: None, joined_at: None, sample: true },
+        Member { id: "sample-mara".into(), name: "Mara".into(), persona: "chesterton".into(), secret_hash: None, joined_at: None, sample: true, tag: None },
+        Member { id: "sample-leah".into(), name: "Leah".into(), persona: "augustine".into(), secret_hash: None, joined_at: None, sample: true, tag: None },
+        Member { id: "sample-jonah".into(), name: "Jonah".into(), persona: "peter".into(), secret_hash: None, joined_at: None, sample: true, tag: None },
     ];
     let at = now - 600000;
     let mut q1 = new_note("sample-question-1", "sample-mara", "question", "Can we disagree and still belong?", at);
@@ -421,6 +421,9 @@ pub fn apply_command(
                 .filter(|p| PERSONAS.contains(p))
                 .unwrap_or("lewis")
                 .to_string();
+            let tag = get_str(command, "tag")
+                .filter(|t| *t == "guest" || *t == "speaker")
+                .map(|t| t.to_string());
             state.members.push(Member {
                 id: identity.id.clone(),
                 name,
@@ -428,6 +431,7 @@ pub fn apply_command(
                 secret_hash: Some(identity.secret_hash.clone()),
                 joined_at: Some(now),
                 sample: false,
+                tag,
             });
         }
     } else {
@@ -460,6 +464,11 @@ pub fn apply_command(
                 state.members[me].name = text(get_str(command, "name"), 30, true)?;
                 if let Some(p) = get_str(command, "persona").filter(|p| PERSONAS.contains(p)) {
                     state.members[me].persona = p.to_string();
+                }
+                if has_key(command, "tag") {
+                    state.members[me].tag = get_str(command, "tag")
+                        .filter(|t| *t == "guest" || *t == "speaker")
+                        .map(|t| t.to_string());
                 }
             }
             "rename-circle" => state.name = text(get_str(command, "name"), 60, true)?,
@@ -537,7 +546,7 @@ pub fn apply_command(
                     return Err(fail("Start another gathering to keep the notebook comfortable."));
                 }
                 let kind = match get_str(command, "kind") {
-                    Some(k) if ["thought", "question", "sketch", "reference", "image"].contains(&k) => k,
+                    Some(k) if ["thought", "question", "sketch", "reference", "image", "prayer"].contains(&k) => k,
                     _ => "thought",
                 }
                 .to_string();
