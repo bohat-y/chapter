@@ -12,6 +12,7 @@
       : [...PERSONAS].sort((a, b) => used(a) - used(b))[0],
   );
   let busy = $state(false);
+  let opening = $state(false);
   let err = $state('');
 
   const inviter = $derived(members.find((m) => m.name && m.name !== 'You')?.name || 'Your circle');
@@ -23,10 +24,15 @@
     busy = true;
     err = '';
     try {
+      if (flow === 'arch' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        opening = true;
+        await new Promise((r) => setTimeout(r, 640));
+      }
       await onJoin(nm, persona);
     } catch (ex) {
       err = ex.message;
       busy = false;
+      opening = false;
     }
   }
 </script>
@@ -35,9 +41,13 @@
   <div class="join-sheet {flow}">
     {#if flow === 'arch'}
       <p class="join-kicker">{inviter} invited you in</p>
-      <div class="arch-door">
+      <div class="arch-door" class:opening>
         <div class="arch-sign">{circleName}</div>
-        <div class="door"><span class="door-split"></span><span class="knocker"></span></div>
+        <div class="doorway">
+          <div class="doorway-glow"></div>
+          <div class="door-leaf left"><span class="knocker"></span></div>
+          <div class="door-leaf right"></div>
+        </div>
       </div>
     {:else}
       <p class="join-kicker">{inviter} saved you a seat for</p>

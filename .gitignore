@@ -11,3 +11,4 @@ screenshots/
 .playwright-mcp/
 /target
 .agents/
+door-opening.gif
