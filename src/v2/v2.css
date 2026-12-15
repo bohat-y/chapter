@@ -281,18 +281,24 @@ figcaption { display: flex; align-items: center; gap: 8px; margin-top: 6px; font
 .seat.you .seat-fig { opacity: .9; }
 .seat.you .seat-card { color: var(--ink); background: var(--card); border: 1px solid #e0d4ba; border-radius: 7px; padding: 1px 7px; margin-top: 2px; }
 .seat-badge { position: absolute; top: -15px; left: 50%; transform: translateX(-50%); background: var(--wine); color: #fff; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 9px; white-space: nowrap; z-index: 2; }
-.arch-door { width: 190px; margin: 10px auto 18px; }
-.arch-sign { background: var(--card); border: 1px solid #e0d4ba; border-radius: 9px; padding: 6px 12px; text-align: center; font: 500 16px var(--serif); color: var(--ink); width: max-content; max-width: 100%; margin: 0 auto 8px; box-shadow: 0 2px 0 #d6c9ab; }
-.doorway { position: relative; height: 200px; border-radius: 95px 95px 10px 10px; border: 5px solid #caa36a; overflow: hidden; perspective: 900px; background: radial-gradient(120% 90% at 50% 72%, #f7ebcd 0%, #e9d3a3 45%, #b98f55 100%); }
-.doorway-glow { position: absolute; inset: 0; background: radial-gradient(70% 55% at 50% 74%, #fff6df 0%, transparent 70%); opacity: 0; transition: opacity .5s ease .12s; pointer-events: none; }
-.door-leaf { position: absolute; top: 0; bottom: 0; width: 50%; background: linear-gradient(105deg, #8a5a33, #6f4526); box-shadow: inset 0 6px 16px #0003; transition: transform .66s cubic-bezier(.5,.02,.3,1), filter .66s ease; }
-.door-leaf.left { left: 0; transform-origin: left center; border-radius: 92px 0 0 8px; border-right: 1px solid #00000033; }
-.door-leaf.right { right: 0; transform-origin: right center; border-radius: 0 92px 8px 0; background: linear-gradient(255deg, #8a5a33, #6f4526); }
-.knocker { position: absolute; top: 78px; right: 10px; width: 20px; height: 20px; border: 3px solid #e7c187; border-radius: 50%; }
-.arch-door.opening .door-leaf.left { transform: rotateY(82deg); filter: brightness(.7); }
-.arch-door.opening .door-leaf.right { transform: rotateY(-82deg); filter: brightness(.7); }
-.arch-door.opening .doorway-glow { opacity: 1; }
 .btn.wide { width: 100%; }
+
+/* Join B — knock at the arch (cinematic door, ported from the design) */
+.door-screen { position: fixed; inset: 0; background: #efe6d3; overflow: hidden; z-index: 60; }
+.door-stage { position: absolute; left: 50%; top: 50%; width: 390px; height: 844px; transform-origin: center; }
+.door-scene-wrap { position: absolute; inset: 0; transform-origin: 50% 46%; }
+.in-fig { position: absolute; width: 76px; height: 76px; animation: breathe 5s ease-in-out infinite; }
+.in-fig :global(.figure) { width: 100%; height: 100%; overflow: visible; }
+.door-stage.is-open .in-fig { animation: hop .9s cubic-bezier(.3,1.6,.5,1) infinite; }
+.door-form-input { flex: 1; min-width: 0; height: 54px; padding: 0 16px; border-radius: 16px; border: 1.5px solid #293d35; background: #fffdf7; font: inherit; font-size: 17px; box-sizing: border-box; }
+.door-fig-btn { width: 54px; height: 54px; border-radius: 16px; border: 1.5px solid #dccfb3; background: #fffdf7; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; padding: 0; flex-shrink: 0; }
+.door-fig-btn :global(.figure) { width: 48px; height: 48px; overflow: visible; }
+.door-knock-btn { margin-top: auto; height: 58px; border-radius: 18px; border: none; background: #293d35; color: #fbf7ee; font: inherit; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px; }
+@keyframes knock { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-3px) rotate(-.6deg); } 75% { transform: translateX(3px) rotate(.6deg); } }
+@keyframes knocktext { 0% { opacity: 0; transform: translateY(6px) scale(.7); } 30% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-12px); } }
+@keyframes lanternglow { 0%,100% { opacity: .75; } 50% { opacity: 1; } }
+@keyframes lamp { 0%,100% { opacity: .85; } 50% { opacity: 1; } }
+@keyframes sway { 0%,100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
 
 /* World map */
 .globe-wrap { display: flex; justify-content: center; padding: 8px 0 4px; }
