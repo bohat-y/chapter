@@ -267,8 +267,8 @@ figcaption { display: flex; align-items: center; gap: 8px; margin-top: 6px; font
 .version-chips .chip[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
 
 /* Compose: sketch + photo */
-.kind-toggle.wide { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; }
-.kind-toggle.wide button { padding: 0 6px; }
+.kind-toggle.wide { display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; }
+.kind-toggle.wide button { padding: 0 4px; font-size: 13px; }
 .canvas-wrap { position: relative; height: 220px; border: 1px solid #ddd0b4; border-radius: 14px; background: #fbf7ec; overflow: hidden; margin-bottom: 10px; }
 .draw-canvas { width: 100%; height: 100%; touch-action: none; display: block; }
 .draw-hint { position: absolute; inset: 0; display: grid; place-items: center; color: #b7a989; font-size: 15px; pointer-events: none; }
@@ -462,3 +462,14 @@ figcaption { display: flex; align-items: center; gap: 8px; margin-top: 6px; font
 .btn.ghost.sm { flex: none; min-height: 0; height: 38px; padding: 0 14px; border-radius: 11px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 .btn.ghost.sm .icon { width: 17px; height: 17px; }
 .room.wide .jot { display: none; }
+
+/* Prayer notes + member tags (guest / speaker) */
+.note.prayer { border-left: 3px solid var(--wine); }
+.prayer-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--wine); margin-bottom: 6px; }
+.prayer-tag .icon { width: 14px; height: 14px; }
+.mtag { display: inline-block; margin: 0 0 1px 6px; padding: 1px 7px; border-radius: 9px; font-size: 10.5px; font-weight: 700; letter-spacing: .02em; vertical-align: middle; }
+.mtag-guest { background: #e9eef4; color: #3d5266; }
+.mtag-speaker { background: #f2e7d1; color: #7a5a1e; }
+.tag-pick { display: flex; gap: 8px; }
+.tag-pick button { flex: 1; min-height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); }
+.tag-pick button[aria-checked='true'] { border-color: var(--ink); color: var(--ink); }

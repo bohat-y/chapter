@@ -102,6 +102,7 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
     if (!member) {
       if (state.members.length >= LIMITS.members) fail('This circle has reached its 24-member limit.');
       member = { id: identity.id, name: text(command.name, 30), persona: PERSONAS.includes(command.persona) ? command.persona : 'lewis', secretHash: identity.secretHash, joinedAt: now };
+      if (['guest', 'speaker'].includes(command.tag)) member.tag = command.tag;
       state.members.push(member);
     }
   } else {
@@ -110,7 +111,7 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
     const findNote = () => topic().notes.find(n => n.id === command.noteId && !n.deleted) || fail('This contribution could not be found.');
     const ownNote = () => { const n = findNote(); if (n.authorId !== identity.id) fail('You can only edit your own contributions.', 403); return n; };
     switch (command.type) {
-      case 'profile': member.name = text(command.name, 30); member.persona = PERSONAS.includes(command.persona) ? command.persona : member.persona; break;
+      case 'profile': member.name = text(command.name, 30); member.persona = PERSONAS.includes(command.persona) ? command.persona : member.persona; if ('tag' in command) { if (['guest', 'speaker'].includes(command.tag)) member.tag = command.tag; else delete member.tag; } break;
       case 'rename-circle': state.name = text(command.name, 60); break;
       case 'create-topic': {
         // "Every week" plans a short run of gatherings at once (up to 12).
@@ -128,7 +129,7 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
       case 'restore-topic': topic().deleted = false; break;
       case 'add-note': {
         const t = topic(); if (t.notes.filter(n => !n.deleted).length >= LIMITS.notes) fail('Start another gathering to keep the notebook comfortable.');
-        const kind = ['thought', 'question', 'sketch', 'reference', 'image'].includes(command.kind) ? command.kind : 'thought';
+        const kind = ['thought', 'question', 'sketch', 'reference', 'image', 'prayer'].includes(command.kind) ? command.kind : 'thought';
         const n = { id: uuid(), authorId: identity.id, kind, body: text(command.body, 4000, !['sketch', 'reference', 'image'].includes(kind)), createdAt: now, revision: 1, reactions: { heart: [], question: [], light: [] }, replies: [] };
         // A note can answer one of this gathering's questions.
         if (command.questionId) { if (kind === 'question' || !t.notes.some(q => q.id === command.questionId && q.kind === 'question' && !q.deleted)) fail('That question could not be found.'); n.questionId = command.questionId; }

@@ -44,6 +44,7 @@
   let menu = $state(false);
   let profile = $state(false);
   let profilePersona = $state('lewis');
+  let profileTag = $state('');
   let people = $state(false);
   let versionSheet = $state(false);
   let rename = $state(false);
@@ -196,7 +197,7 @@
     err = ''; imageData = ''; imageErr = ''; drawThick = false; drawColor = '#293d35';
     composer = { kind, questionId: questionId || null };
   }
-  function setKind(k) { imageErr = ''; composer = { ...composer, kind: k, ...(k === 'question' ? { questionId: null } : {}) }; }
+  function setKind(k) { imageErr = ''; composer = { ...composer, kind: k, ...(['question', 'prayer'].includes(k) ? { questionId: null } : {}) }; }
   function canvasAction(node) {
     const tool = createDrawing(node);
     tool.setColor(drawColor);
@@ -234,12 +235,12 @@
     try { const { versions } = await actions.memberRequest('history', { topicId: topic.id, noteId: note.id }); history = { note, versions }; }
     catch (e) { err = e.message; }
   }
-  function openProfile() { err = ''; profilePersona = member(identity.id)?.persona || identity.persona || 'lewis'; menu = false; profile = true; }
+  function openProfile() { err = ''; profilePersona = member(identity.id)?.persona || identity.persona || 'lewis'; profileTag = member(identity.id)?.tag || ''; menu = false; profile = true; }
   async function saveProfile(form) {
     const name = String(new FormData(form).get('name') || '').trim();
     if (!name) return;
     try {
-      await actions.command({ type: 'profile', name, persona: profilePersona });
+      await actions.command({ type: 'profile', name, persona: profilePersona, tag: profileTag || null });
       Object.assign(identity, { name, persona: profilePersona });
       storage.set('chapter.identity', identity);
       profile = false;
@@ -310,6 +311,11 @@
       </button>
     {/each}
   </div>
+{/snippet}
+
+{#snippet memberBadge(id)}
+  {@const mt = member(id)?.tag}
+  {#if mt}<span class="mtag mtag-{mt}">{mt === 'speaker' ? 'Speaker' : 'Guest'}</span>{/if}
 {/snippet}
 
 {#if !n}
@@ -419,11 +425,12 @@
             <div class="note-feed">
             {#each notes as note (note.id)}
               {@const q = note.questionId && visible.find((x) => x.id === note.questionId)}
-              <article class="note" role="button" tabindex="0" onclick={() => openDetail(note.id)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(note.id); } }}>
+              <article class="note" class:prayer={note.kind === 'prayer'} role="button" tabindex="0" onclick={() => openDetail(note.id)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(note.id); } }}>
                 <div class="note-head">
                   {@html avatarSvg(member(note.authorId)?.persona || 'lewis', 30)}
-                  <b>{nameOf(note.authorId)}</b><time>{time(note.createdAt)}</time>
+                  <b>{nameOf(note.authorId)}</b>{@render memberBadge(note.authorId)}<time>{time(note.createdAt)}</time>
                 </div>
+                {#if note.kind === 'prayer'}<span class="prayer-tag">{@html icon('pray')}Prayer</span>{/if}
                 {#if q}<button class="answering" onclick={(e) => { e.stopPropagation(); mode = 'now'; qIndex = questions.findIndex((x) => x.id === q.id); }}>{@html icon('question')}<span>{trunc(q.body, 60)}</span></button>{/if}
                 {#if note.drawing}<div class="note-sketch">{@html drawingSvg(note.drawing, note.sketchLabels)}</div>{/if}
                 {#if note.image}<img class="note-img" src={note.image} alt={note.body || 'Photo'} />{/if}
@@ -456,11 +463,12 @@
     <div class="sheet tall" role="dialog" aria-label={detail.kind === 'question' ? 'Question' : 'Note'}>
       <div class="detail-head">
         {@html avatarSvg(member(detail.authorId)?.persona || 'lewis', 34)}
-        <div><b>{nameOf(detail.authorId)}</b><span class="sub">{relativeDay(dayOf(topic))} · {time(detail.createdAt)}{#if detail.editedAt} · edited{/if}</span></div>
+        <div><b>{nameOf(detail.authorId)}</b>{@render memberBadge(detail.authorId)}<span class="sub">{relativeDay(dayOf(topic))} · {time(detail.createdAt)}{#if detail.editedAt} · edited{/if}</span></div>
         <button class="icon-btn" aria-label="Close" onclick={() => (detailId = null)}>{@html icon('close')}</button>
       </div>
       {#if detail.drawing}<div class="note-sketch">{@html drawingSvg(detail.drawing, detail.sketchLabels)}</div>{/if}
       {#if detail.image}<img class="note-img" src={detail.image} alt={detail.body || 'Photo'} />{/if}
+      {#if detail.kind === 'prayer'}<span class="prayer-tag">{@html icon('pray')}Prayer</span>{/if}
       {#if textOf(detail)}<p class="detail-text" class:q={detail.kind === 'question'}>{@html richText(textOf(detail))}</p>{/if}
       {@html versesHtml(textOf(detail), { max: 6, compact: false })}
       {#if safeUrl(detail.url)}<a class="detail-link" href={safeUrl(detail.url)} target="_blank" rel="noopener noreferrer">{@html icon('link')}Open link</a>{/if}
@@ -503,10 +511,11 @@
 {#if composer}
   <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) composer = null; }}>
     <div class="sheet tall" role="dialog" aria-label="New note">
-      <h2>{composer.kind === 'question' ? 'New question' : composer.kind === 'sketch' ? 'New sketch' : composer.kind === 'image' ? 'New photo' : 'New note'}</h2>
+      <h2>{composer.kind === 'question' ? 'New question' : composer.kind === 'sketch' ? 'New sketch' : composer.kind === 'image' ? 'New photo' : composer.kind === 'prayer' ? 'New prayer' : 'New note'}</h2>
       <div class="kind-toggle wide">
         <button aria-pressed={composer.kind === 'thought'} onclick={() => setKind('thought')}>Note</button>
         <button aria-pressed={composer.kind === 'question'} onclick={() => setKind('question')}>Question</button>
+        <button aria-pressed={composer.kind === 'prayer'} onclick={() => setKind('prayer')}>Prayer</button>
         <button aria-pressed={composer.kind === 'sketch'} onclick={() => setKind('sketch')}>Sketch</button>
         <button aria-pressed={composer.kind === 'image'} onclick={() => setKind('image')}>Photo</button>
       </div>
@@ -527,7 +536,7 @@
           {#if imageData}<img class="upload-preview" alt="" src={imageData} />{/if}
           {#if imageErr}<p class="err">{imageErr}</p>{/if}
         {/if}
-        <textarea name="body" maxlength="4000" required={composer.kind === 'thought' || composer.kind === 'question'} placeholder={composer.kind === 'question' ? 'A question for the circle…' : composer.kind === 'thought' ? 'Share a thought… mention a verse like Romans 12:18' : 'Add a caption (optional)'}></textarea>
+        <textarea name="body" maxlength="4000" required={['thought', 'question', 'prayer'].includes(composer.kind)} placeholder={composer.kind === 'question' ? 'A question for the circle…' : composer.kind === 'prayer' ? 'A prayer to hold together…' : composer.kind === 'thought' ? 'Share a thought… mention a verse like Romans 12:18' : 'Add a caption (optional)'}></textarea>
         <p class="err">{err}</p>
         <div class="sheet-actions">
           <button type="button" class="btn ghost" onclick={() => (composer = null)}>Cancel</button>
@@ -598,6 +607,12 @@
         <input name="name" required maxlength="30" value={member(identity.id)?.name && member(identity.id)?.name !== 'You' ? member(identity.id).name : ''} autocomplete="given-name" />
         <div class="field-label">Figure</div>
         {@render figurePicker(profilePersona, (p) => (profilePersona = p))}
+        <div class="field-label">At the table <span class="opt">Optional</span></div>
+        <div class="tag-pick" role="radiogroup" aria-label="How you join">
+          <button type="button" role="radio" aria-checked={profileTag === ''} onclick={() => (profileTag = '')}>Member</button>
+          <button type="button" role="radio" aria-checked={profileTag === 'guest'} onclick={() => (profileTag = 'guest')}>Guest</button>
+          <button type="button" role="radio" aria-checked={profileTag === 'speaker'} onclick={() => (profileTag = 'speaker')}>Speaker</button>
+        </div>
         <p class="err">{err}</p>
         <div class="sheet-actions"><button type="button" class="btn ghost" onclick={() => (profile = false)}>Cancel</button><button type="submit" class="btn primary">Save</button></div>
       </form>
@@ -612,7 +627,7 @@
       <h2>People · {members.length}</h2>
       <div class="people">
         {#each members as m (m.id)}
-          <div class="person">{@html avatarSvg(m.persona, 38)}<div><b>{nameOf(m.id)}</b><span class="psub">{PERSONA_NAMES[m.persona]}{#if m.sample} · sample{/if}</span></div></div>
+          <div class="person">{@html avatarSvg(m.persona, 38)}<div><b>{nameOf(m.id)}</b>{@render memberBadge(m.id)}<span class="psub">{PERSONA_NAMES[m.persona]}{#if m.sample} · sample{/if}</span></div></div>
         {/each}
       </div>
       <div class="sheet-actions"><button class="btn ghost" onclick={() => { people = false; invite = true; }}>{@html icon('invite')}Invite</button></div>
