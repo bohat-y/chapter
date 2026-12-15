@@ -349,12 +349,12 @@
         <aside class="topic-side" class:collapsed={!sideOpen} aria-label="Gatherings">
           {#if sideOpen}
             <div class="side-head">
-              <span class="side-h">{@html icon('calendar')}Gatherings</span>
               <button class="side-toggle" aria-label="Collapse gatherings" aria-expanded="true" title="Collapse" onclick={() => (sideOpen = false)}>{@html icon('panel')}</button>
+              <span class="side-h">Gatherings</span>
             </div>
             {#each sideTopics as t (t.id)}
               <button class="side-topic" class:on={t.id === topic.id} onclick={() => { selectedTopicId = t.id; mode = 'now'; qIndex = 0; }}>
-                {@html icon(t.id === topic.id ? 'heart' : 'note')}<span class="side-title">{t.title}</span><span class="side-date">{relativeDay(dayOf(t))}</span>
+                {@html icon(t.id === topic.id ? 'heart' : 'note')}<span class="side-body"><span class="side-title">{t.title}</span><span class="side-date">{relativeDay(dayOf(t))}</span></span>
               </button>
             {/each}
           {:else}
@@ -553,7 +553,7 @@
     <div class="sheet" role="dialog" aria-label="Edit">
       <h2>Edit</h2>
       <form onsubmit={(e) => { e.preventDefault(); saveEdit(e.currentTarget); }}>
-        <textarea name="body" maxlength="4000" required={['thought', 'question'].includes(editing.kind)}>{editing.body}</textarea>
+        <textarea name="body" maxlength="4000" required={['thought', 'question', 'prayer'].includes(editing.kind)}>{editing.body}</textarea>
         <p class="err">{err}</p>
         <div class="sheet-actions"><button type="button" class="btn ghost" onclick={() => (editing = null)}>Cancel</button><button type="submit" class="btn primary">Save</button></div>
       </form>

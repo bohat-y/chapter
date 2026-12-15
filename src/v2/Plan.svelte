@@ -102,8 +102,8 @@
       <span class="plan-sec">Saved for later</span>
       {#each ideas as idea (idea.id)}
         <div class="plan-row idea">
-          <span class="pr-title">{trunc(idea.title, 60)}</span>
-          <button class="chip" onclick={() => openNew(idea)}>{@html icon('calendar')}Schedule</button>
+          <span class="pr-title">{trunc(idea.title, 70)}</span>
+          <button class="icon-btn sm" aria-label="Schedule this topic" title="Schedule" onclick={() => openNew(idea)}>{@html icon('calendar')}</button>
           <button class="icon-btn sm" aria-label="Remove idea" onclick={() => removeIdea(idea.id)}>{@html icon('close')}</button>
         </div>
       {/each}

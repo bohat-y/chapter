@@ -16,10 +16,12 @@
     <p>Groups that chose to show their city and topic. Names and notes stay private.</p>
   </div>
 
-  <div class="world-globe">
-    <Globe size={320} />
+  <div class="world-mid">
+    <div class="world-globe">
+      <Globe size={340} />
+    </div>
+    <p class="world-hint">Drag to spin</p>
   </div>
-  <p class="world-hint">Drag to spin</p>
 
   <label class="world-toggle">
     <div class="wt-body">

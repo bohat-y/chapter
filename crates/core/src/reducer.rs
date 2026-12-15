@@ -555,6 +555,7 @@ pub fn apply_command(
                 let mut n = new_note(&uuid(), &identity.id, &kind, &body, now);
                 if let Some(qid) = get_str(command, "questionId") {
                     let found = kind != "question"
+                        && kind != "prayer"
                         && state.topics[ti]
                             .notes
                             .iter()

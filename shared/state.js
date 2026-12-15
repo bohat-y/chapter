@@ -132,7 +132,7 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
         const kind = ['thought', 'question', 'sketch', 'reference', 'image', 'prayer'].includes(command.kind) ? command.kind : 'thought';
         const n = { id: uuid(), authorId: identity.id, kind, body: text(command.body, 4000, !['sketch', 'reference', 'image'].includes(kind)), createdAt: now, revision: 1, reactions: { heart: [], question: [], light: [] }, replies: [] };
         // A note can answer one of this gathering's questions.
-        if (command.questionId) { if (kind === 'question' || !t.notes.some(q => q.id === command.questionId && q.kind === 'question' && !q.deleted)) fail('That question could not be found.'); n.questionId = command.questionId; }
+        if (command.questionId) { if (kind === 'question' || kind === 'prayer' || !t.notes.some(q => q.id === command.questionId && q.kind === 'question' && !q.deleted)) fail('That question could not be found.'); n.questionId = command.questionId; }
         // New notes always arrive at the top, preserving the existing relative order.
         const placed = t.notes.filter(x => !x.deleted && x.kind !== 'question' && Number.isInteger(x.order));
         if (kind !== 'question' && placed.length) n.order = Math.min(...placed.map(x => x.order)) - 1;
