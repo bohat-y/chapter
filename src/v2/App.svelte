@@ -305,7 +305,7 @@
 {#snippet figurePicker(selected, pick)}
   <div class="figure-picker" role="radiogroup" aria-label="Figure">
     {#each PERSONAS as p}
-      <button type="button" class="figure-option" role="radio" aria-pressed={p === selected} aria-checked={p === selected} onclick={() => pick(p)}>
+      <button type="button" class="figure-option" role="radio" aria-checked={p === selected} onclick={() => pick(p)}>
         {@html figureSvg(p)}<span>{PERSONA_NAMES[p].split(' ').at(-1)}</span>
       </button>
     {/each}
@@ -385,15 +385,15 @@
           <div class="filter-banner"><span>Showing {nameOf(selectedMember)}’s notes</span><button class="chip" onclick={() => (selectedMember = null)}>{@html icon('close')}Everyone</button></div>
         {/if}
         <div class="segment" role="tablist">
-          <button role="tab" aria-pressed={mode === 'now'} onclick={() => (mode = 'now')}>{@html icon('clock')}Now</button>
-          <button role="tab" aria-pressed={mode === 'notes'} onclick={() => (mode = 'notes')}>{@html icon('note')}Notes{#if notes.length} · {notes.length}{/if}</button>
+          <button role="tab" aria-selected={mode === 'now'} onclick={() => (mode = 'now')}>{@html icon('clock')}Now</button>
+          <button role="tab" aria-selected={mode === 'notes'} onclick={() => (mode = 'notes')}>{@html icon('note')}Notes{#if notes.length} · {notes.length}{/if}</button>
         </div>
 
         <div class="scroll" class:wide bind:this={scrollEl}>
           {#if mode === 'now' || wide}
             {#if current}
               {#key current.id}
-              <section class="now-card" in:fly={{ y: 12, duration: reduceMotion ? 0 : 240 }} onclick={() => openDetail(current.id)}>
+              <section class="now-card" role="button" tabindex="0" in:fly={{ y: 12, duration: reduceMotion ? 0 : 240 }} onclick={() => openDetail(current.id)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(current.id); } }}>
                 <div class="now-head">
                   <span class="now-kicker">{@html icon('question')}Question {qIndex + 1} of {questions.length}</span>
                   {#if questions.length > 1}<span class="now-dots" aria-hidden="true">{#each questions as _, i}<i class:on={i === qIndex}></i>{/each}</span>{/if}
@@ -419,7 +419,7 @@
             <div class="note-feed">
             {#each notes as note (note.id)}
               {@const q = note.questionId && visible.find((x) => x.id === note.questionId)}
-              <article class="note" onclick={() => openDetail(note.id)}>
+              <article class="note" role="button" tabindex="0" onclick={() => openDetail(note.id)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(note.id); } }}>
                 <div class="note-head">
                   {@html avatarSvg(member(note.authorId)?.persona || 'lewis', 30)}
                   <b>{nameOf(note.authorId)}</b><time>{time(note.createdAt)}</time>

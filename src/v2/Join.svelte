@@ -162,7 +162,7 @@
         <div class="field-label">Your figure</div>
         <div class="figure-picker" role="radiogroup" aria-label="Your figure">
           {#each PERSONAS as p}
-            <button type="button" class="figure-option" role="radio" aria-pressed={p === persona} aria-checked={p === persona} onclick={() => (persona = p)}>
+            <button type="button" class="figure-option" role="radio" aria-checked={p === persona} onclick={() => (persona = p)}>
               {@html figureSvg(p)}<span>{PERSONA_NAMES[p].split(' ').at(-1)}</span>
             </button>
           {/each}

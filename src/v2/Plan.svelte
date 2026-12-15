@@ -87,14 +87,14 @@
   </header>
 
   <div class="segment plan-seg" role="tablist">
-    <button role="tab" aria-pressed={tab === 'upcoming'} onclick={() => (tab = 'upcoming')}>Upcoming</button>
-    <button role="tab" aria-pressed={tab === 'past'} onclick={() => (tab = 'past')}>Past</button>
+    <button role="tab" aria-selected={tab === 'upcoming'} onclick={() => (tab = 'upcoming')}>Upcoming</button>
+    <button role="tab" aria-selected={tab === 'past'} onclick={() => (tab = 'past')}>Past</button>
   </div>
 
   <div class="plan-scroll">
     {#if tab === 'upcoming'}
       {#if next}
-        <div class="hero" onclick={() => onOpen(next.id)}>
+        <div class="hero" role="button" tabindex="0" onclick={() => onOpen(next.id)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(next.id); } }}>
           <div class="date-block big"><span>{weekday(next)}</span><b>{dayNum(next)}</b></div>
           <div class="hero-body">
             <span class="eyebrow">{relativeDay(dayOf(next))}</span>
