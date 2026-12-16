@@ -28,6 +28,39 @@ export function richText(text) {
   }
   return out + esc(text.slice(i));
 }
+// Note text with verse references AND a reader's colour highlights marked up.
+// References stay a single clickable unit; a highlight that touches a reference
+// tints the whole reference rather than splitting the button.
+export function richTextMarked(text, highlights = []) {
+  text = String(text ?? '');
+  const hls = (highlights || []).filter((h) => Number.isFinite(h.start) && Number.isFinite(h.end) && h.end > h.start);
+  if (!hls.length) return richText(text);
+  const refs = findReferences(text);
+  const refAt = (i) => refs.find((r) => r.index === i);
+  const colorAt = (i) => { for (const h of hls) if (i >= h.start && i < h.end) return h.color; return null; };
+  const refStarts = new Set(refs.map((r) => r.index));
+  let out = '', pos = 0, open = null;
+  const mark = (c) => { if (open !== c) { if (open) out += '</mark>'; if (c) out += `<mark class="nhl nhl-${c}">`; open = c; } };
+  while (pos < text.length) {
+    const r = refAt(pos);
+    if (r) {
+      let c = null;
+      for (let k = r.index; k < r.index + r.length; k++) { const cc = colorAt(k); if (cc) { c = cc; break; } }
+      mark(c);
+      out += `<button type="button" class="verse-ref" data-action="open-verse" data-ref="${refKey(r)}">${esc(r.text)}</button>`;
+      pos = r.index + r.length;
+    } else {
+      const c = colorAt(pos);
+      mark(c);
+      let end = pos + 1;
+      while (end < text.length && colorAt(end) === c && !refStarts.has(end)) end++;
+      out += esc(text.slice(pos, end));
+      pos = end;
+    }
+  }
+  mark(null);
+  return out;
+}
 export function versesHtml(text, { max = 3, compact = true } = {}) {
   const seen = new Set(),
     refs = findReferences(text)

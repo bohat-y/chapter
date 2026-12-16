@@ -3,7 +3,7 @@
   import { renderSVG } from 'uqr';
   import { icon } from './icons.js';
   import { figureSvg, avatarSvg, PERSONA_NAMES } from '../figures.js';
-  import { richText, versesHtml, hydrateVerses, trunc, textOf } from '../content.js';
+  import { richText, richTextMarked, versesHtml, hydrateVerses, trunc, textOf } from '../content.js';
   import { drawingSvg, createDrawing } from '../drawing.js';
   import { resizeImage } from '../image.js';
   import { relativeDay, dayOf, time, localDay } from '../calendar.js';
@@ -338,6 +338,54 @@
   }
   $effect(() => { void highlights; void notes.length; void detailId; void mode; void qIndex; void topic?.id; requestAnimationFrame(applyHighlights); });
 
+  // Colour-highlight any text inside your own notes (kept on this device). Select
+  // text in an opened note, then pick a colour from the little toolbar.
+  let noteHl = $state(storage.get('chapter.notehl.' + room, {}));
+  const noteHighlights = (id) => noteHl[id] || [];
+  function addNoteHl(id, start, end, color) {
+    const list = (noteHl[id] || []).filter((h) => h.end <= start || h.start >= end); // replace any overlap
+    if (color) list.push({ start, end, color });
+    noteHl = { ...noteHl, [id]: list };
+    try { storage.set('chapter.notehl.' + room, noteHl); } catch (e) {}
+  }
+  let hlSel = $state(null); // { noteId, start, end, x, y }
+  const HL_COLORS = ['gold', 'rose', 'sky', 'sage'];
+  // Plain-text offset of a (node, offset) position within root — works whether the
+  // position lands in a text node or on an element boundary (e.g. select-all).
+  function textOffset(root, node, offset) {
+    const r = document.createRange();
+    r.setStart(root, 0);
+    r.setEnd(node, offset);
+    return r.toString().length;
+  }
+  function onBodySelect() {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) { hlSel = null; return; }
+    const range = sel.getRangeAt(0);
+    const anchor = range.commonAncestorContainer;
+    const el = anchor.nodeType === 3 ? anchor.parentElement : anchor;
+    const body = el?.closest?.('[data-hlbody]');
+    if (!body || !body.contains(range.endContainer)) { hlSel = null; return; }
+    let start = textOffset(body, range.startContainer, range.startOffset);
+    let end = textOffset(body, range.endContainer, range.endOffset);
+    if (start > end) [start, end] = [end, start];
+    if (end - start < 1) { hlSel = null; return; }
+    const r = range.getBoundingClientRect();
+    hlSel = { noteId: body.dataset.hlbody, start, end, x: r.left + r.width / 2, y: r.top };
+  }
+  $effect(() => {
+    const up = () => setTimeout(onBodySelect, 0);
+    document.addEventListener('mouseup', up);
+    document.addEventListener('touchend', up);
+    return () => { document.removeEventListener('mouseup', up); document.removeEventListener('touchend', up); };
+  });
+  function applyHlColor(color) {
+    if (hlSel) addNoteHl(hlSel.noteId, hlSel.start, hlSel.end, color);
+    try { window.getSelection()?.removeAllRanges(); } catch (e) {}
+    hlSel = null;
+  }
+  $effect(() => { void detailId; hlSel = null; }); // close the toolbar when the note closes
+
   // Escape closes the top-most overlay (not the blocking join/welcome).
   $effect(() => {
     const h = (e) => {
@@ -586,7 +634,7 @@
     {#if q}<button class="answering" onclick={(e) => { e.stopPropagation(); mode = 'now'; qIndex = questions.findIndex((x) => x.id === q.id); }}>{@html icon('question')}<span>{trunc(q.body, 60)}</span></button>{/if}
     {#if note.drawing}<div class="note-sketch">{@html drawingSvg(note.drawing, note.sketchLabels)}</div>{/if}
     {#if note.image}<img class="note-img" src={note.image} alt={note.body || 'Photo'} />{/if}
-    {#if textOf(note)}<p class="note-body">{@html richText(textOf(note))}</p>{/if}
+    {#if textOf(note)}<p class="note-body">{@html richTextMarked(textOf(note), noteHighlights(note.id))}</p>{/if}
     {@html versesHtml(textOf(note), { max: 3 })}
     <div class="note-foot">
       {@render reaction(note, 'heart')}{@render reaction(note, 'light')}
@@ -728,6 +776,16 @@
   </div>
 {/if}
 
+<!-- Highlight toolbar: appears over a text selection inside an opened note -->
+{#if hlSel}
+  <div class="hl-bar" style="left:{hlSel.x}px; top:{hlSel.y}px" role="toolbar" aria-label="Highlight colour">
+    {#each HL_COLORS as c}
+      <button type="button" class="hl-dot hc-{c}" aria-label="Highlight {c}" onpointerdown={(e) => { e.preventDefault(); applyHlColor(c); }}></button>
+    {/each}
+    <button type="button" class="hl-dot hl-clear" aria-label="Remove highlight" onpointerdown={(e) => { e.preventDefault(); applyHlColor(''); }}>{@html icon('close')}</button>
+  </div>
+{/if}
+
 <!-- Verse preview: hover (desktop) / long-press or right-click (touch) -->
 {#if preview}
   <VersePopover
@@ -764,7 +822,7 @@
       {#if detail.drawing}<div class="note-sketch">{@html drawingSvg(detail.drawing, detail.sketchLabels)}</div>{/if}
       {#if detail.image}<img class="note-img" src={detail.image} alt={detail.body || 'Photo'} />{/if}
       {#if detail.kind === 'prayer'}<span class="prayer-tag">{@html icon('pray')}Prayer</span>{/if}
-      {#if textOf(detail)}<p class="detail-text" class:q={detail.kind === 'question'}>{@html richText(textOf(detail))}</p>{/if}
+      {#if textOf(detail)}<p class="detail-text" class:q={detail.kind === 'question'} data-hlbody={detail.id}>{@html richTextMarked(textOf(detail), noteHighlights(detail.id))}</p>{/if}
       {@html versesHtml(textOf(detail), { max: 6, compact: false })}
       {#if safeUrl(detail.url)}<a class="detail-link" href={safeUrl(detail.url)} target="_blank" rel="noopener noreferrer">{@html icon('link')}Open link</a>{/if}
       <div class="detail-reactions">{@render reaction(detail, 'heart', true)}{@render reaction(detail, 'light', true)}{@render reaction(detail, 'question', true)}</div>
