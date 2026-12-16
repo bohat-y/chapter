@@ -3,11 +3,13 @@
   import { icon } from './icons.js';
   import { trunc } from '../content.js';
   import { dayOf, localDay, parseDay } from '../calendar.js';
+  import Scan from './Scan.svelte';
 
   let { stateStore, actions, onBack, onOpen } = $props();
 
   const n = $derived($stateStore);
-  let gathering = $state(null); // null | { themeId, title }
+  let gathering = $state(null); // null | { themeId, title, questions? }
+  let scanning = $state(false);
   let err = $state('');
 
   const topics = $derived.by(() =>
@@ -59,6 +61,10 @@
         if (created) await actions.command({ type: 'update-topic', topicId: created.id, ...fields });
       } else {
         await actions.command({ type: 'create-topic', ...fields, weeks: +f.get('weeks') || 1 });
+        if (gathering.questions?.length) {
+          const created = get(stateStore).topics.filter((t) => !t.deleted).at(-1);
+          if (created) for (const q of gathering.questions) await actions.command({ type: 'add-note', topicId: created.id, kind: 'question', body: q });
+        }
       }
       gathering = null;
     } catch (e) {
@@ -66,6 +72,7 @@
     }
   }
   const removeIdea = (id) => actions.command({ type: 'delete-theme', themeId: id }).catch((e) => (err = e.message));
+  function onScanned(qs) { scanning = false; gathering = { themeId: null, title: '', questions: qs }; }
 </script>
 
 <div class="plan">
@@ -76,6 +83,8 @@
   </header>
 
   <div class="plan-scroll">
+    <button class="plan-scan" onclick={() => (scanning = true)}>{@html icon('image')}<span class="ps-body"><b>Scan a question sheet</b><span>Start a gathering from a photo</span></span>{@html icon('right')}</button>
+
     {#if todayT}
       <button class="plan-today" onclick={() => onOpen(todayT.id)}>
         <span class="pt-eyebrow">Today</span>
@@ -122,10 +131,15 @@
   </div>
 </div>
 
+{#if scanning}
+  <Scan title="Scan a question sheet" cta="Continue" onCancel={() => (scanning = false)} onConfirm={onScanned} />
+{/if}
+
 {#if gathering}
   <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) gathering = null; }}>
     <div class="sheet tall" role="dialog" aria-label="New gathering">
       <h2>{gathering.themeId ? 'Schedule gathering' : 'New gathering'}</h2>
+      {#if gathering.questions?.length}<p class="scan-note">{@html icon('check')}{gathering.questions.length} question{gathering.questions.length === 1 ? '' : 's'} from your sheet will be added once you set a date.</p>{/if}
       <form onsubmit={(e) => { e.preventDefault(); createGathering(e.currentTarget); }}>
         <div class="field-label">Title</div>
         <input name="title" required maxlength="100" value={gathering.title} placeholder="e.g. Hope in hard seasons" />

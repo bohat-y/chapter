@@ -13,6 +13,7 @@
   import Join from './Join.svelte';
   import World from './World.svelte';
   import Present from './Present.svelte';
+  import Scan from './Scan.svelte';
   import { fly } from 'svelte/transition';
 
   let { stateStore, connectionStore, joinedStore, gestureStore, identity, actions } = $props();
@@ -45,6 +46,7 @@
   let profile = $state(false);
   let profilePersona = $state('lewis');
   let profileTag = $state('');
+  let scanning = $state(false);
   let people = $state(false);
   let versionSheet = $state(false);
   let rename = $state(false);
@@ -244,6 +246,15 @@
       Object.assign(identity, { name, persona: profilePersona });
       storage.set('chapter.identity', identity);
       profile = false;
+    } catch (e) { err = e.message; }
+  }
+  async function addScanned(qs) {
+    try {
+      for (const q of qs) await actions.command({ type: 'add-note', topicId: topic.id, kind: 'question', body: q });
+      scanning = false;
+      mode = 'now';
+      qIndex = 0;
+      toastMsg(`Added ${qs.length} question${qs.length === 1 ? '' : 's'} to this gathering`);
     } catch (e) { err = e.message; }
   }
   async function saveRename(form) {
@@ -572,6 +583,11 @@
   </div>
 {/if}
 
+<!-- Scan a question sheet -->
+{#if scanning}
+  <Scan onCancel={() => (scanning = false)} onConfirm={addScanned} />
+{/if}
+
 <!-- Circle menu -->
 {#if menu}
   <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) menu = false; }}>
@@ -585,6 +601,7 @@
         <button onclick={() => { menu = false; view = 'plan'; }}>{@html icon('calendar')}<span class="mi-body"><b>Plan</b><span>Schedule meetings · past topics</span></span></button>
         <button onclick={() => { menu = false; view = 'present'; }}>{@html icon('present')}<span class="mi-body"><b>Present</b><span>Put this gathering on a screen</span></span></button>
         <button onclick={() => { menu = false; view = 'world'; }}>{@html icon('map')}<span class="mi-body"><b>Map</b><span>Find circles around the world</span></span></button>
+        <button onclick={() => { menu = false; scanning = true; }}>{@html icon('image')}<span class="mi-body"><b>Scan a sheet</b><span>Pull questions from a photo into this gathering</span></span></button>
         <span class="menu-section">This circle</span>
         <button onclick={() => { menu = false; people = true; }}>{@html icon('people')}People · {members.length}</button>
         <button onclick={openProfile}>{@html avatarSvg(member(identity.id)?.persona || 'lewis', 24)}Your name &amp; figure</button>

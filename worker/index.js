@@ -1,12 +1,14 @@
 import { feedPath } from './feed.js';
 export { CouncilRoom } from './room.js';
 import { json, roomPattern, failure } from './protocol.js';
+import { handleScan } from './scan.js';
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/api/health')
       return json({ ok: true, transport: 'websocket', storage: 'durable-object' });
+    if (url.pathname === '/api/scan') return handleScan(request, env);
     const feed = url.pathname.match(feedPath);
     const match = url.pathname.match(roomPattern);
     if (feed || match) {

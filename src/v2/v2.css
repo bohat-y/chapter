@@ -477,3 +477,25 @@ figcaption { display: flex; align-items: center; gap: 8px; margin-top: 6px; font
 .tag-pick { display: flex; gap: 8px; }
 .tag-pick button { flex: 1; min-height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); }
 .tag-pick button[aria-checked='true'] { border-color: var(--ink); color: var(--ink); }
+
+/* Scan a question sheet (photo -> questions) */
+.image-upload.big { min-height: 120px; flex-direction: column; gap: 8px; font-size: 15px; border-style: dashed; }
+.image-upload.big .icon { width: 26px; height: 26px; }
+.scan-intro { font-size: 13.5px; line-height: 1.5; color: var(--muted); margin: 0 0 12px; }
+.scan-reading { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 32px 0; text-align: center; color: var(--ink); }
+.scan-reading b { font-size: 16px; }
+.scan-reading span:last-child { font-size: 13px; color: var(--muted); }
+.scan-spin { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #efe7d5; color: var(--wine); margin-bottom: 4px; animation: breathe 1.4s ease-in-out infinite; }
+.scan-spin .icon { width: 22px; height: 22px; }
+.scan-list { display: flex; flex-direction: column; gap: 8px; max-height: 46dvh; overflow-y: auto; margin-bottom: 8px; }
+.scan-row { display: flex; align-items: flex-start; gap: 8px; }
+.scan-row textarea { flex: 1; min-height: 46px; resize: vertical; padding: 10px 12px; border-radius: 12px; border: 1.5px solid #ddd0b4; background: var(--card); font: inherit; font-size: 15px; line-height: 1.4; box-sizing: border-box; }
+.scan-row .icon-btn.sm { margin-top: 4px; }
+.scan-note { display: flex; align-items: flex-start; gap: 7px; font-size: 13px; line-height: 1.45; color: var(--ink); background: #eef1e7; border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; }
+.scan-note .icon { width: 16px; height: 16px; color: #4e5a3b; flex: none; margin-top: 1px; }
+.plan-scan { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px 16px; border-radius: 16px; border: 1.5px dashed #c9bb9c; background: var(--card); margin-bottom: 14px; }
+.plan-scan > .icon { width: 22px; height: 22px; color: var(--wine); flex: none; }
+.plan-scan .ps-body { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.plan-scan .ps-body b { font-size: 15px; color: var(--ink); }
+.plan-scan .ps-body span { font-size: 12.5px; color: var(--muted); }
+.plan-scan > .icon:last-child { width: 18px; height: 18px; color: var(--muted); }
