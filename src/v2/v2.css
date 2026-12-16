@@ -515,3 +515,10 @@ figcaption { display: flex; align-items: center; gap: 8px; margin-top: 6px; font
 .suggest-row .chip { flex: 1; justify-content: flex-start; background: var(--card); border: 1px solid #e0d4ba; color: var(--ink); font-family: var(--serif); font-size: 15px; }
 .suggest-row .chip .icon { width: 15px; height: 15px; color: var(--wine); }
 .suggest-row .text-btn { flex: none; }
+
+/* Add-to-calendar buttons on Plan gatherings */
+.pr-title { flex: 1; min-width: 0; }
+.plan-next .pn-cal { flex: none; }
+.pr-cal { flex: none; align-self: center; }
+.pr-cal .icon { width: 18px; height: 18px; color: var(--muted); }
+.pr-cal:hover .icon { color: var(--ink); }

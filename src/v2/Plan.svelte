@@ -76,6 +76,38 @@
   }
   const removeIdea = (id) => actions.command({ type: 'delete-theme', themeId: id }).catch((e) => (err = e.message));
   function onScanned(qs) { scanning = false; gathering = { themeId: null, title: '', questions: qs }; }
+
+  // Add a gathering to the person's own calendar with a 1-hour-before reminder (works with Apple/Google/Outlook).
+  const pad = (x) => String(x).padStart(2, '0');
+  const icsEsc = (s) => String(s).replace(/([,;\\])/g, '\\$1').replace(/\r?\n/g, '\\n');
+  function stamp(d, mins = 0) {
+    const t = new Date(d.getTime() + mins * 60000);
+    return `${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}T${pad(t.getHours())}${pad(t.getMinutes())}00`;
+  }
+  function addToCalendar(t) {
+    const date = dayOf(t);
+    if (!date) return;
+    const [y, mo, d] = date.split('-').map(Number);
+    const [hh, mm] = (t.time || '19:00').split(':').map(Number);
+    const start = new Date(y, mo - 1, d, hh || 19, mm || 0);
+    const desc = [t.reading ? `Reading: ${t.reading}` : '', 'A Chapter gathering.'].filter(Boolean).join('\n');
+    const lines = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Chapter//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+      `UID:${t.id}@chapter`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(start, 90)}`,
+      `SUMMARY:${icsEsc(`${n?.name || 'Our circle'}: ${t.title}`)}`,
+      t.place ? `LOCATION:${icsEsc(t.place)}` : '', `DESCRIPTION:${icsEsc(desc)}`,
+      'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(`${t.title} starts in 1 hour`)}`, 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR',
+    ].filter(Boolean);
+    const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(t.title || 'gathering').replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-|-$/g, '') || 'gathering'}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
 </script>
 
 <div class="plan">
@@ -97,16 +129,20 @@
     {/if}
 
     {#if nextT}
-      <button class="plan-next" onclick={() => onOpen(nextT.id)}>
+      <div class="plan-next" role="button" tabindex="0" onclick={() => onOpen(nextT.id)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(nextT.id); } }}>
         <span class="pn-body"><span class="pn-eyebrow">Next · {dateLabel(nextT)}</span><span class="pn-title">{nextT.title}</span></span>
-        {@html icon('calendar')}
-      </button>
+        <button class="icon-btn pn-cal" aria-label="Add to calendar with a reminder" title="Add to calendar" onclick={(e) => { e.stopPropagation(); addToCalendar(nextT); }}>{@html icon('calendar')}</button>
+      </div>
     {/if}
 
     {#if laterT.length}
       <span class="plan-sec">Coming up</span>
       {#each laterT as t (t.id)}
-        <button class="plan-row" onclick={() => onOpen(t.id)}><span class="pr-title">{t.title}</span><span class="pr-date">{dateLabel(t)}</span></button>
+        <div class="plan-row" role="button" tabindex="0" onclick={() => onOpen(t.id)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(t.id); } }}>
+          <span class="pr-title">{t.title}</span>
+          <button class="icon-btn sm pr-cal" aria-label="Add to calendar with a reminder" title="Add to calendar" onclick={(e) => { e.stopPropagation(); addToCalendar(t); }}>{@html icon('calendar')}</button>
+          <span class="pr-date">{dateLabel(t)}</span>
+        </div>
       {/each}
     {/if}
 
