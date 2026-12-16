@@ -8,18 +8,20 @@ const GATEWAY = 'chapter-ai';
 // Ordered: primary first, then fallbacks. `shape` picks the input format for the model.
 //  - 'image':    { prompt, image: number[] }            (llama-3.2-vision)
 //  - 'messages': chat messages with an image_url part   (llama-4 scout, gemma, most multimodal)
+// Gemma reads real (incl. handwritten/children's) sheets far better in testing, so it leads; the rest are fallbacks.
 const MODELS = [
-  { id: '@cf/meta/llama-3.2-11b-vision-instruct', shape: 'image' },
-  { id: '@cf/meta/llama-4-scout-17b-16e-instruct', shape: 'messages' },
   { id: '@cf/google/gemma-4-26b-a4b-it', shape: 'messages' },
+  { id: '@cf/meta/llama-4-scout-17b-16e-instruct', shape: 'messages' },
+  { id: '@cf/meta/llama-3.2-11b-vision-instruct', shape: 'image' },
 ];
+export const SCAN_MODEL_IDS = MODELS.map((m) => m.id);
 
 const PROMPT =
-  "This image is a small discussion group's question sheet for a Bible or topic study. It may be handwritten. " +
-  'Read it and extract each distinct discussion QUESTION or prompt, exactly as written (fix only obvious spelling). ' +
-  'Ignore titles, dates, page numbers, names, and any scripture reference that is not itself a question. ' +
-  'Return ONLY a JSON array of strings — one question per element, in the order they appear, no commentary. ' +
-  'If there are no questions, return [].';
+  "This image is a page from a small group's study or workbook (it may be handwritten, and may be a children's or adult's sheet). " +
+  'Extract each distinct DISCUSSION POINT — a question, a statement, a true/false or fill-in item, or any prompt the group would talk about or reflect on — exactly as written (fix only obvious spelling/OCR slips). ' +
+  'Ignore the page title, instructions (like “True or False?”), page numbers, names/credits, captions, and song lyrics. ' +
+  'Return ONLY a JSON array of strings — one point per element, in the order they appear, no commentary. ' +
+  'If there are none, return [].';
 
 export async function handleScan(request, env) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
@@ -52,10 +54,13 @@ export async function handleScan(request, env) {
     bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   } catch { return json({ error: 'Could not read that image.' }, 400); }
-  let imageArr = null; // only the 'image'-shape model needs the byte array; build it lazily
+  // Debug: a specific model (from the allow-list) runs alone, so you can compare them. Otherwise the fallback chain.
+  const picked = typeof body?.model === 'string' && MODELS.find((m) => m.id === body.model);
+  const chain = picked ? [picked] : MODELS;
 
+  let imageArr = null; // only the 'image'-shape model needs the byte array; build it lazily
   let anySucceeded = false;
-  for (const model of MODELS) {
+  for (const model of chain) {
     const input =
       model.shape === 'image'
         ? { prompt: PROMPT, image: (imageArr ??= [...bytes]), max_tokens: 1024, temperature: 0.2 }
@@ -106,7 +111,8 @@ function clean(arr, strict) {
     let s = raw.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/^["'“”]+|["'“”]+$/g, '').trim();
     if (!s || s.length < 4 || s.length > 300) continue;
     if (!/[a-z]/i.test(s)) continue; // skip stray punctuation/line noise
-    if (strict && !/\?\s*$/.test(s) && !QUESTIONY.test(s)) continue; // drop chatty prose in the fallback path
+    // In the no-JSON fallback, keep questions AND statements/points — drop only short chatter.
+    if (strict && !/[.?!]\s*$/.test(s) && s.split(/\s+/).length < 3 && !QUESTIONY.test(s)) continue;
     const key = s.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
