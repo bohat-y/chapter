@@ -8,7 +8,7 @@
   import { resizeImage } from '../image.js';
   import { relativeDay, dayOf, time, localDay } from '../calendar.js';
   import { room, storage } from '../session.js';
-  import { parseKey, label, VERSIONS, preferredVersion, setPreferredVersion } from '../bible.js';
+  import { parseKey, label, refKey, findReferences, passage as loadPassage, VERSIONS, preferredVersion, setPreferredVersion } from '../bible.js';
   import Plan from './Plan.svelte';
   import Join from './Join.svelte';
   import World from './World.svelte';
@@ -47,6 +47,9 @@
   let profilePersona = $state('lewis');
   let profileTag = $state('');
   let scanning = $state(false);
+  let suggesting = $state(false);
+  let suggested = $state(null); // { forId, refs: [] }
+  let suggestErr = $state('');
   let people = $state(false);
   let versionSheet = $state(false);
   let rename = $state(false);
@@ -189,7 +192,7 @@
       setTimeout(() => { if (lastPop && lastPop.n === n) lastPop = null; }, 450);
     }
   }
-  const openDetail = (id) => { err = ''; detailId = id; };
+  const openDetail = (id) => { err = ''; suggestErr = ''; suggested = null; detailId = id; };
   async function reply(form) {
     const body = String(new FormData(form).get('body') || '').trim();
     if (!body) return;
@@ -256,6 +259,32 @@
       qIndex = 0;
       toastMsg(`Added ${qs.length} question${qs.length === 1 ? '' : 's'} to this gathering`);
     } catch (e) { err = e.message; }
+  }
+  async function suggestVerses(q) {
+    suggestErr = '';
+    suggesting = true;
+    suggested = null;
+    try {
+      const res = await fetch('/api/suggest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: textOf(q) }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not suggest verses.');
+      const refs = findReferences(data.text || '').slice(0, 6);
+      // Keep only references that actually resolve to real passages (filters any hallucinations).
+      const checked = await Promise.all(refs.map((r) => loadPassage(r).then(() => r).catch(() => null)));
+      const valid = checked.filter(Boolean).slice(0, 4);
+      suggested = { forId: q.id, refs: valid };
+      if (!valid.length) suggestErr = 'No clear verses found — try rephrasing the question.';
+    } catch (e) {
+      suggestErr = e.message;
+    } finally {
+      suggesting = false;
+    }
+  }
+  async function addSuggested(r) {
+    try {
+      await actions.command({ type: 'add-note', topicId: topic.id, kind: 'thought', body: label(r), questionId: detail?.id });
+      toastMsg(`Added ${label(r)}`);
+    } catch (e) { suggestErr = e.message; }
   }
   async function saveRename(form) {
     const name = String(new FormData(form).get('name') || '').trim();
@@ -490,13 +519,30 @@
       <div class="detail-reactions">{@render reaction(detail, 'heart', true)}{@render reaction(detail, 'light', true)}{@render reaction(detail, 'question', true)}</div>
       {#if likers.length}<p class="likers">Liked by {likers.join(', ')}</p>{/if}
       <div class="detail-tools">
-        {#if detail.kind === 'question'}<button class="text-btn" onclick={() => { const qid = detail.id; detailId = null; openComposer('thought', qid); }}>{@html icon('note')}Answer this</button>{/if}
+        {#if detail.kind === 'question'}<button class="text-btn" onclick={() => { const qid = detail.id; detailId = null; openComposer('thought', qid); }}>{@html icon('note')}Answer this</button>
+        <button class="text-btn" onclick={() => suggestVerses(detail)}>{@html icon('book')}Suggest verses</button>{/if}
         <button class="text-btn" onclick={() => saveIdea(detail)}>{@html icon('idea')}Save as topic idea</button>
         <button class="text-btn" onclick={() => copyNote(detail)}>{@html icon('copy')}Copy text</button>
         {#if own}<button class="text-btn" onclick={() => { editing = detail; detailId = null; }}>{@html icon('edit')}Edit</button>
         <button class="text-btn" onclick={() => openHistory(detail)}>{@html icon('clock')}Edit history</button>
         <button class="text-btn danger" onclick={() => del(detail)}>{@html icon('trash')}Delete</button>{/if}
       </div>
+
+      {#if detail.kind === 'question' && (suggesting || suggestErr || (suggested && suggested.forId === detail.id))}
+        <div class="suggest-box">
+          <span class="suggest-h">{@html icon('book')}Suggested verses</span>
+          {#if suggesting}<p class="suggest-loading">Finding verses that speak to this…</p>{/if}
+          {#if suggestErr}<p class="err">{suggestErr}</p>{/if}
+          {#if suggested && suggested.forId === detail.id}
+            {#each suggested.refs as r (refKey(r))}
+              <div class="suggest-row">
+                <button class="chip" data-action="open-verse" data-ref={refKey(r)}>{@html icon('book')}{label(r)}</button>
+                <button class="text-btn" onclick={() => addSuggested(r)}>{@html icon('plus')}Add</button>
+              </div>
+            {/each}
+          {/if}
+        </div>
+      {/if}
 
       {#if detail.kind === 'question' && detailAnswers.length}
         <section class="thread"><h3>Answers · {detailAnswers.length}</h3>
