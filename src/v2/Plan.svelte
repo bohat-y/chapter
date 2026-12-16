@@ -122,46 +122,55 @@
 
     {#if todayT}
       <button class="plan-today" onclick={() => onOpen(todayT.id)}>
-        <span class="pt-eyebrow">Today</span>
+        <span class="pt-eyebrow">{@html icon('clock')}Today</span>
         <span class="pt-title">{todayT.title}</span>
         <span class="pt-meta">{countLabel(todayT)}</span>
       </button>
     {/if}
 
     {#if nextT}
+      <span class="plan-sec">Up next</span>
       <div class="plan-next" role="button" tabindex="0" onclick={() => onOpen(nextT.id)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(nextT.id); } }}>
-        <span class="pn-body"><span class="pn-eyebrow">Next · {dateLabel(nextT)}</span><span class="pn-title">{nextT.title}</span></span>
+        {@render dateChip(nextT)}
+        <span class="pn-body"><span class="pn-title">{nextT.title}</span><span class="pn-sub">{dateLabel(nextT)}{#if nextT.time} · {nextT.time}{/if}{#if nextT.place} · {nextT.place}{/if}</span></span>
         <button class="icon-btn pn-cal" aria-label="Add to calendar with a reminder" title="Add to calendar" onclick={(e) => { e.stopPropagation(); addToCalendar(nextT); }}>{@html icon('calendar')}</button>
       </div>
     {/if}
 
     {#if laterT.length}
-      <span class="plan-sec">Coming up</span>
-      {#each laterT as t (t.id)}
-        <div class="plan-row" role="button" tabindex="0" onclick={() => onOpen(t.id)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(t.id); } }}>
-          <span class="pr-title">{t.title}</span>
-          <button class="icon-btn sm pr-cal" aria-label="Add to calendar with a reminder" title="Add to calendar" onclick={(e) => { e.stopPropagation(); addToCalendar(t); }}>{@html icon('calendar')}</button>
-          <span class="pr-date">{dateLabel(t)}</span>
-        </div>
-      {/each}
+      <span class="plan-sec">Later</span>
+      <div class="plan-list">
+        {#each laterT as t (t.id)}
+          <div class="plan-row" role="button" tabindex="0" onclick={() => onOpen(t.id)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(t.id); } }}>
+            {@render dateChip(t)}
+            <span class="pr-title">{t.title}</span>
+            <button class="icon-btn sm pr-cal" aria-label="Add to calendar with a reminder" title="Add to calendar" onclick={(e) => { e.stopPropagation(); addToCalendar(t); }}>{@html icon('calendar')}</button>
+          </div>
+        {/each}
+      </div>
     {/if}
 
     {#if ideas.length}
-      <span class="plan-sec">Saved for later</span>
-      {#each ideas as idea (idea.id)}
-        <div class="plan-row idea">
-          <span class="pr-title">{trunc(idea.title, 70)}</span>
-          <button class="icon-btn sm" aria-label="Schedule this topic" title="Schedule" onclick={() => openNew(idea)}>{@html icon('calendar')}</button>
-          <button class="icon-btn sm" aria-label="Remove idea" onclick={() => removeIdea(idea.id)}>{@html icon('close')}</button>
-        </div>
-      {/each}
+      <span class="plan-sec">Ideas · saved for later</span>
+      <div class="plan-list">
+        {#each ideas as idea (idea.id)}
+          <div class="plan-idea">
+            <span class="pi-mark">{@html icon('star')}</span>
+            <span class="pr-title">{trunc(idea.title, 70)}</span>
+            <button class="pi-sched" onclick={() => openNew(idea)}>{@html icon('calendar')}Schedule</button>
+            <button class="icon-btn sm" aria-label="Remove idea" onclick={() => removeIdea(idea.id)}>{@html icon('close')}</button>
+          </div>
+        {/each}
+      </div>
     {/if}
 
     {#if past.length}
       <span class="plan-sec">Earlier</span>
-      {#each past as t (t.id)}
-        <button class="plan-row" onclick={() => onOpen(t.id)}><span class="pr-title">{t.title}</span><span class="pr-date">{shortDate(t)}</span></button>
-      {/each}
+      <div class="plan-list past">
+        {#each past as t (t.id)}
+          <button class="plan-row" onclick={() => onOpen(t.id)}><span class="pr-title">{t.title}</span><span class="pr-date">{shortDate(t)}</span></button>
+        {/each}
+      </div>
     {/if}
 
     {#if !todayT && !nextT && !laterT.length && !past.length && !ideas.length}
@@ -169,6 +178,11 @@
     {/if}
   </div>
 </div>
+
+{#snippet dateChip(t)}
+  {@const d = parseDay(dayOf(t))}
+  <span class="date-chip"><span class="dc-mon">{d.toLocaleDateString(undefined, { month: 'short' })}</span><span class="dc-day">{d.getDate()}</span></span>
+{/snippet}
 
 {#if scanning}
   <Scan title="Scan a sheet" cta="Continue" destination="Starting a new gathering" onCancel={() => (scanning = false)} onConfirm={onScanned} />
