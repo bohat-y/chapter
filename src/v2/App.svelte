@@ -18,9 +18,10 @@
 
   let { stateStore, connectionStore, joinedStore, gestureStore, identity, actions } = $props();
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let wide = $state(typeof window !== 'undefined' && window.innerWidth >= 1024);
+  let vw = $state(typeof window !== 'undefined' ? window.innerWidth : 1280);
+  const wide = $derived(vw >= 1024);
   $effect(() => {
-    const onR = () => (wide = window.innerWidth >= 1024);
+    const onR = () => (vw = window.innerWidth);
     window.addEventListener('resize', onR);
     return () => window.removeEventListener('resize', onR);
   });
@@ -55,11 +56,17 @@
   // (so the feed can still scroll); press-and-move on a mouse. The reducer stores
   // a normalized column (0–1) plus reading order, so placements survive 2/3-col screens.
   const validColumn = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
-  let drag = $state(null); // { id, w, h, gx, gy, x, y } while a card is lifted
+  // `drag` is set once at lift and never reassigned while moving, so the board does
+  // not re-render on every pointer event; the ghost follows the pointer by writing
+  // its transform straight to the DOM in a rAF, and the drop markers (dropCol /
+  // dropBefore) change only when they actually cross a boundary.
+  let drag = $state(null); // { id, w, h, gx, gy, x0, y0 } while a card is lifted
   let dropCol = $state(null); // target column index
   let dropBefore = $state(null); // note id to drop before, '' = end of column
+  let ghostEl = $state(null); // the floating card, positioned directly
   let press = null; // { id, el, x, y, pid, touch } pending press before lift
   let justDragged = false; // suppresses the click that follows a drag
+  let ptr = { x: 0, y: 0 }, raf = 0;
 
   function cardDown(e, id) {
     if (e.button != null && e.button > 0) return;
@@ -75,14 +82,26 @@
   function startLift(cx, cy) {
     if (!press) return;
     const r = press.el.getBoundingClientRect();
-    drag = { id: press.id, w: r.width, h: r.height, gx: cx - r.left, gy: cy - r.top, x: cx, y: cy };
+    drag = { id: press.id, w: r.width, h: r.height, gx: cx - r.left, gy: cy - r.top, x0: cx, y0: cy };
+    ptr = { x: cx, y: cy };
     dropCol = colOf(press.id);
     dropBefore = '';
     if (navigator.vibrate) try { navigator.vibrate(8); } catch (err) {}
     updateDrop(cx, cy);
   }
+  function tick() {
+    raf = 0;
+    if (!drag) return;
+    if (ghostEl) ghostEl.style.transform = `translate3d(${ptr.x - drag.gx}px, ${ptr.y - drag.gy}px, 0)`;
+    updateDrop(ptr.x, ptr.y);
+  }
   function onPointerMove(e) {
-    if (drag) { drag = { ...drag, x: e.clientX, y: e.clientY }; updateDrop(e.clientX, e.clientY); e.preventDefault(); return; }
+    if (drag) {
+      ptr = { x: e.clientX, y: e.clientY };
+      if (!raf) raf = requestAnimationFrame(tick);
+      e.preventDefault();
+      return;
+    }
     if (!press) return;
     const dx = e.clientX - press.x, dy = e.clientY - press.y, far = Math.abs(dx) > 8 || Math.abs(dy) > 8;
     if (press.touch) { if (far) { clearTimeout(press.timer); endPress(); } }           // let the feed scroll
@@ -95,31 +114,38 @@
     window.removeEventListener('pointerup', onPointerUp);
     window.removeEventListener('pointercancel', onPointerUp);
   }
+  // Only reassign the reactive markers when the target slot actually changes.
   function updateDrop(cx, cy) {
     const cols = [...document.querySelectorAll('.note-col')];
     if (!cols.length) return;
     let col = cols[0], ci = 0;
-    cols.forEach((el, i) => { const r = el.getBoundingClientRect(); if (cx >= r.left - 8) { col = el; ci = i; } });
-    dropCol = ci;
+    cols.forEach((el, i) => { if (cx >= el.getBoundingClientRect().left - 8) { col = el; ci = i; } });
     let before = '';
     for (const el of col.querySelectorAll('.note[data-note]')) {
       if (el.dataset.note === drag.id) continue;
       const r = el.getBoundingClientRect();
       if (cy < r.top + r.height / 2) { before = el.dataset.note; break; }
     }
-    dropBefore = before;
+    if (ci !== dropCol) dropCol = ci;
+    if (before !== dropBefore) dropBefore = before;
   }
   async function cardUp() {
     if (press?.timer) clearTimeout(press.timer);
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
     if (!drag) { endPress(); return; }
-    const id = drag.id, before = dropBefore, count = boardCols, column = count > 1 ? dropCol / (count - 1) : 0;
+    const id = drag.id, before = dropBefore, count = boardCols;
     drag = null; dropCol = null; dropBefore = null; endPress();
     justDragged = true; setTimeout(() => (justDragged = false), 0);
-    // First spatial move freezes the current layout so nothing jumps.
-    const placements = (topic?.noteColumns ? [] : notes.map((x) => ({ id: x.id, column: colOf(x.id) / (count - 1) })));
-    try {
-      await actions.command({ type: 'move-note', topicId: topic.id, noteId: id, column, columnCount: count, beforeId: before === '' ? null : before, placements });
-    } catch (err) { toastMsg('That spot just changed — try again.'); }
+    const cmd = { type: 'move-note', topicId: topic.id, noteId: id, beforeId: before === '' ? null : before };
+    // A single column (phone) is a plain reorder; 2–3 columns carry a placement.
+    // Pin any not-yet-placed note to where it currently sits so nothing jumps.
+    if (count > 1) {
+      cmd.column = dropCol / (count - 1);
+      cmd.columnCount = count;
+      cmd.placements = notes.filter((x) => !validColumn(x.column)).map((x) => ({ id: x.id, column: colOf(x.id) / (count - 1) }));
+    }
+    try { await actions.command(cmd); }
+    catch (err) { toastMsg('That spot just changed — try again.'); }
   }
   let people = $state(false);
   let versionSheet = $state(false);
@@ -162,7 +188,9 @@
   const notes = $derived(orderedNotes(topic?.notes || []).filter((x) => !selectedMember || x.authorId === selectedMember));
   // Notes live on a column board. A placed note keeps its normalized column; an
   // unplaced one is spread left-to-right so the board stays balanced until moved.
-  const boardCols = $derived(topic?.noteColumns || (wide ? 3 : 2));
+  // The column count adapts to the screen — 3 on desktop, 2 on a tablet, 1 on a
+  // phone — rather than freezing to whatever width a note was last placed on.
+  const boardCols = $derived(vw >= 1024 ? 3 : vw >= 680 ? 2 : 1);
   const colAssign = $derived.by(() => {
     const cols = boardCols, map = new Map();
     let fill = 0;
@@ -621,10 +649,10 @@
   </div>
 {/if}
 
-<!-- The lifted note card, following the pointer -->
+<!-- The lifted note card, following the pointer (positioned straight from the DOM) -->
 {#if drag}
   {@const gnote = notes.find((x) => x.id === drag.id)}
-  {#if gnote}<div class="note-ghost" style="left:{drag.x - drag.gx}px; top:{drag.y - drag.gy}px; width:{drag.w}px">{@render noteCard(gnote, true)}</div>{/if}
+  {#if gnote}<div class="note-ghost" bind:this={ghostEl} style="width:{drag.w}px; transform: translate3d({drag.x0 - drag.gx}px, {drag.y0 - drag.gy}px, 0)">{@render noteCard(gnote, true)}</div>{/if}
 {/if}
 
 <!-- Note / question detail -->
