@@ -403,7 +403,7 @@
 {:else if view === 'world'}
   <World circleName={n.name} onBack={() => (view = 'room')} />
 {:else if view === 'present'}
-  <Present circleName={n.name} topicTitle={topic.title} {current} {qIndex} qCount={questions.length} {members} {nameOf} shareLink={shareLink} onExit={() => (view = 'room')} />
+  <Present circleName={n.name} topicTitle={topic.title} {current} {qIndex} qCount={questions.length} {members} {nameOf} shareLink={shareLink} onExit={() => (view = 'room')} onPrev={() => (qIndex = Math.max(0, qIndex - 1))} onNext={() => (qIndex = Math.min(questions.length - 1, qIndex + 1))} />
 {:else}
   <div class="app" class:wide>
     <header class="topbar" class:wide>

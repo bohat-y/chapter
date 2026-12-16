@@ -3,7 +3,17 @@
   import { figureSvg } from '../figures.js';
   import { renderSVG } from 'uqr';
 
-  let { circleName = 'Our circle', topicTitle = '', current = null, qIndex = 0, qCount = 0, members = [], nameOf = (id) => id, shareLink = '', onExit } = $props();
+  let { circleName = 'Our circle', topicTitle = '', current = null, qIndex = 0, qCount = 0, members = [], nameOf = (id) => id, shareLink = '', onExit, onPrev, onNext } = $props();
+
+  $effect(() => {
+    const h = (e) => {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); onPrev?.(); }
+      else if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); onNext?.(); }
+      else if (e.key === 'Escape') onExit?.();
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  });
 
   const author = $derived(current ? nameOf(current.authorId) : '');
   const hearts = $derived(current?.reactions?.heart?.length || 0);
@@ -36,6 +46,14 @@
       <span class="present-kicker">Question {qIndex + 1} of {qCount}</span>
       <p class="present-q">{current.body}</p>
       <span class="present-asked">Asked by {author}{#if hearts} · {hearts} {hearts === 1 ? 'person loves' : 'people love'} this{/if}</span>
+      {#if qCount > 1}
+        <div class="present-nav">
+          <button class="present-navbtn" aria-label="Previous question" disabled={qIndex === 0} onclick={() => onPrev?.()}>{@html icon('left')}</button>
+          <span class="present-dots" aria-hidden="true">{#each Array(qCount) as _, i}<i class:on={i === qIndex}></i>{/each}</span>
+          <button class="present-navbtn next" aria-label="Next question" disabled={qIndex >= qCount - 1} onclick={() => onNext?.()}>{@html icon('right')}</button>
+        </div>
+        <span class="present-hint">Use ← → (or tap) to move through questions</span>
+      {/if}
     {:else}
       <p class="present-q">A little room for conversation.</p>
       <span class="present-asked">Add a question to focus the circle.</span>

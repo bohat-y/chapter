@@ -3,31 +3,31 @@
 
   let { title = 'Scan a sheet', cta = 'Add points', destination = '', onCancel, onConfirm } = $props();
 
-  // Debug: force a specific vision model. '' = auto (server's best-first fallback chain).
-  const MODELS = [
-    { id: '', label: 'Auto — best available' },
-    { id: '@cf/google/gemma-4-26b-a4b-it', label: 'Gemma 4 26B (best)' },
+  // Client drives the chain so progress is real (we know which model/file we're on).
+  const AUTO = [
+    { id: '@cf/google/gemma-4-26b-a4b-it', label: 'Gemma' },
     { id: '@cf/meta/llama-4-scout-17b-16e-instruct', label: 'Llama 4 Scout' },
     { id: '@cf/meta/llama-3.2-11b-vision-instruct', label: 'Llama 3.2 Vision' },
   ];
-  let model = $state('');
+  const PICKS = [{ id: '', label: 'Auto' }, ...AUTO.map((m) => ({ id: m.id, label: m.label }))];
+  const labelFor = (id) => AUTO.find((m) => m.id === id)?.label || 'AI';
 
+  let model = $state('');
   let phase = $state('pick'); // pick | reading | review
   let err = $state('');
   let note = $state('');
   let items = $state([]);
   let imageUrl = $state('');
-  let reassure = $state('');
+  let stageText = $state('');
   let progress = $state(0);
   let controller = null;
-  let rTick = null;
-  let pTick = null;
+  let creep = null;
   const rid = () => Math.random().toString(36).slice(2);
-  const MESSAGES = ['Reading your sheet…', 'Still reading — handwriting takes a moment…', 'Almost there…'];
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function resize(file) {
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('Choose a PNG, JPEG or WebP photo.');
-    if (file.size > 15 * 1024 * 1024) throw new Error('That photo is too large.');
+    if (file.size > 15 * 1024 * 1024) throw new Error('One of those photos is too large.');
     const bmp = await createImageBitmap(file);
     const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas');
@@ -41,55 +41,75 @@
     return c.toDataURL('image/jpeg', 0.85);
   }
 
-  function startTimers() {
-    let i = 0;
-    reassure = MESSAGES[0];
-    rTick = setInterval(() => { i = Math.min(i + 1, MESSAGES.length - 1); reassure = MESSAGES[i]; }, 4500);
-    progress = 0.06;
-    pTick = setInterval(() => { progress = Math.min(0.93, progress + (0.93 - progress) * 0.09 + 0.008); }, 350);
+  // Gently ease the bar toward the next real milestone so it moves during a call, but never passes it.
+  function creepTo(target) {
+    clearInterval(creep);
+    creep = setInterval(() => { progress = Math.min(target - 0.005, progress + (target - progress) * 0.1 + 0.003); }, 280);
   }
-  function stopTimers() { clearInterval(rTick); clearInterval(pTick); rTick = pTick = null; }
+  const creepStop = () => clearInterval(creep);
 
-  async function pick(e) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  async function scanOne(image, modelId, signal) {
+    const res = await fetch('/api/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image, model: modelId }), signal });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not read the sheet.');
+    return data.questions || [];
+  }
+
+  async function process(list) {
+    const files = [...list].filter(Boolean).slice(0, 8);
+    if (!files.length) return;
     err = '';
-    try { imageUrl = await resize(file); } catch (ex) { err = ex.message; return; }
+    items = [];
+    progress = 0;
     phase = 'reading';
-    startTimers();
+    const chain = model ? [model] : AUTO.map((m) => m.id);
     controller = new AbortController();
+    const all = [];
     try {
-      const res = await fetch('/api/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image: imageUrl, model: model || undefined }), signal: controller.signal });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Could not read the sheet.');
+      for (let fi = 0; fi < files.length; fi++) {
+        imageUrl = await resize(files[fi]);
+        let got = [];
+        for (let mi = 0; mi < chain.length; mi++) {
+          const base = (fi + mi / chain.length) / files.length;
+          const next = (fi + (mi + 1) / chain.length) / files.length;
+          progress = Math.max(progress, base);
+          stageText = `${files.length > 1 ? `Sheet ${fi + 1} of ${files.length} · ` : ''}reading with ${labelFor(chain[mi])}…`;
+          creepTo(next);
+          got = await scanOne(imageUrl, chain[mi], controller.signal);
+          creepStop();
+          progress = next;
+          if (got.length) break;
+        }
+        all.push(...got);
+      }
       progress = 1;
-      note = data.note || '';
-      items = (data.questions || []).map((t) => ({ id: rid(), text: t }));
-      if (!items.length) items = [{ id: rid(), text: '' }];
-      await new Promise((r) => setTimeout(r, 250)); // let the bar finish
+      const seen = new Set();
+      const merged = [];
+      for (const t of all) { const k = t.trim().toLowerCase(); if (k && !seen.has(k)) { seen.add(k); merged.push(t); } }
+      note = merged.length ? '' : 'No points found — add them by hand below.';
+      items = (merged.length ? merged : ['']).map((t) => ({ id: rid(), text: t }));
+      await wait(220);
       phase = 'review';
     } catch (ex) {
       if (ex?.name !== 'AbortError') err = ex.message || 'Could not read the sheet.';
       phase = 'pick';
     } finally {
-      stopTimers();
+      creepStop();
     }
   }
 
-  function cancelReading() { controller?.abort(); stopTimers(); phase = 'pick'; }
+  const onInput = (e) => { const f = [...e.target.files]; e.target.value = ''; process(f); };
+  function cancelReading() { controller?.abort(); creepStop(); phase = 'pick'; }
   function retake() { items = []; note = ''; err = ''; imageUrl = ''; phase = 'pick'; }
 
   const addRow = () => (items = [...items, { id: rid(), text: '' }]);
   const removeRow = (id) => (items = items.filter((q) => q.id !== id));
   const liveCount = $derived(items.filter((q) => q.text.trim()).length);
-
   function confirm() {
     const out = items.map((q) => q.text.trim()).filter(Boolean);
     if (!out.length) { err = 'Add at least one point first.'; return; }
     onConfirm(out);
   }
-
   function autogrow(node) {
     const fit = () => { node.style.height = 'auto'; node.style.height = node.scrollHeight + 3 + 'px'; };
     fit();
@@ -113,7 +133,7 @@
         <div class="scan-badge">{@html icon('search')}{Math.round(progress * 100)}%</div>
       </div>
       <div class="scan-prog"><div class="scan-prog-fill" style="width: {Math.round(progress * 100)}%"></div></div>
-      <p class="scan-reading-copy"><b>{reassure}</b><span>Usually a few seconds</span></p>
+      <p class="scan-reading-copy"><b>{stageText || 'Reading…'}</b><span>Nothing is saved until you confirm</span></p>
       <div class="sheet-actions"><button type="button" class="btn ghost" onclick={cancelReading}>Cancel</button></div>
     {:else if phase === 'review'}
       {#if destination}<p class="scan-dest">{@html icon('check')}{destination}</p>{/if}
@@ -128,7 +148,7 @@
       </div>
       <div class="scan-sub">
         <button class="text-btn" onclick={addRow}>{@html icon('plus')}Add a point</button>
-        <button class="text-btn" onclick={retake}>{@html icon('image')}Different photo</button>
+        <button class="text-btn" onclick={retake}>{@html icon('image')}Scan again</button>
       </div>
       {#if err}<p class="err">{err}</p>{/if}
       <div class="sheet-actions">
@@ -137,10 +157,18 @@
       </div>
     {:else}
       {#if destination}<p class="scan-dest">{@html icon('check')}{destination}</p>{/if}
-      <p class="scan-intro">Take a clear, flat photo of your sheet — questions, statements or discussion points, printed or handwritten. You’ll review everything before anything is saved.</p>
+      <p class="scan-intro">Snap or upload your sheet — questions, statements or discussion points, printed or handwritten. Multiple pages are fine. You’ll review everything before anything is saved.</p>
       {#if err}<p class="err">{err}</p>{/if}
-      <label class="image-upload big">{@html icon('image')}<span>Choose or take a photo</span><input type="file" accept="image/png,image/jpeg,image/webp" capture="environment" onchange={pick} /></label>
-      <label class="scan-model"><span>AI model</span><select bind:value={model}>{#each MODELS as m}<option value={m.id}>{m.label}</option>{/each}</select></label>
+      <div class="scan-pick">
+        <label class="scan-pick-btn primary">{@html icon('image')}<span>Take a photo</span><input type="file" accept="image/*" capture="environment" onchange={onInput} /></label>
+        <label class="scan-pick-btn">{@html icon('plus')}<span>Choose photos</span><input type="file" accept="image/png,image/jpeg,image/webp" multiple onchange={onInput} /></label>
+      </div>
+      <div class="scan-models" role="radiogroup" aria-label="AI model (debug)">
+        <span class="scan-models-label">Model</span>
+        {#each PICKS as m}
+          <button type="button" class="scan-model-pill" role="radio" aria-checked={model === m.id} onclick={() => (model = m.id)}>{m.label}</button>
+        {/each}
+      </div>
       <div class="sheet-actions"><button type="button" class="btn ghost" onclick={onCancel}>Cancel</button></div>
     {/if}
   </div>
