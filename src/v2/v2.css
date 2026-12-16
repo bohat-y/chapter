@@ -352,11 +352,16 @@ figcaption { display: flex; align-items: center; gap: 8px; margin-top: 6px; font
   .sheet, .join-sheet, .toast { animation: none !important; }
 }
 
-/* Desktop: notes flow into two columns */
-@media (min-width: 680px) {
-  .note-feed { column-count: 2; column-gap: 12px; }
-  .note-feed .note { break-inside: avoid; }
-}
+/* Notes live on a column board you drag cards around on. */
+.note-board { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 12px; align-items: start; }
+.note-col { display: flex; flex-direction: column; gap: 12px; min-height: 48px; border-radius: 16px; transition: background .14s ease, box-shadow .14s ease; }
+.note-board.dragging .note-col { background: #00000005; }
+.note-col.drop-target { background: color-mix(in srgb, var(--wine) 9%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--wine) 35%, transparent); }
+.note-board .note { margin-bottom: 0; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.note-board .note:active { cursor: grabbing; }
+.note-ph { border: 1.5px dashed color-mix(in srgb, var(--wine) 45%, #cbbf9f); border-radius: 16px; background: color-mix(in srgb, var(--wine) 5%, transparent); }
+.note-ghost { position: fixed; z-index: 120; pointer-events: none; transform: rotate(-1.4deg) scale(1.02); filter: drop-shadow(0 12px 22px rgba(40, 30, 20, .22)); opacity: .97; }
+.note-ghost .note { margin: 0; cursor: grabbing; box-shadow: 0 1px 0 #ece2ca; }
 
 /* Signs of life & micro-interactions */
 .fig-eyes { transform-box: fill-box; transform-origin: center; transition: transform .07s; }
@@ -465,8 +470,7 @@ figcaption { display: flex; align-items: center; gap: 8px; margin-top: 6px; font
 .room.wide .segment { display: none; }
 .room.wide .scroll { overflow: visible; padding: 8px 2px 20px; }
 .scroll.wide .now-card { min-height: 0; }
-.scroll.wide .note-feed { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
-.scroll.wide .note { margin-bottom: 0; }
+.scroll.wide .note-board { gap: 14px; }
 .notes-head { display: flex; align-items: center; justify-content: space-between; margin: 20px 2px 12px; }
 .notes-h { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--ink); }
 .notes-h .icon { width: 17px; height: 17px; }
@@ -556,13 +560,6 @@ figcaption { display: flex; align-items: center; gap: 8px; margin-top: 6px; font
 
 /* Drag-to-reorder notes (mobile feed) */
 .note-head time { margin-left: auto; }
-.note-grip { flex: none; width: 32px; height: 32px; margin: -4px -6px -4px 2px; border-radius: 8px; display: grid; place-items: center; color: #c3b797; cursor: grab; touch-action: none; }
-.note-grip:active { cursor: grabbing; }
-.note-grip:hover { color: var(--muted); background: #0000000a; }
-.note-grip .icon { width: 18px; height: 18px; }
-.note.drag-source { opacity: .5; }
-.note.drag-over { box-shadow: 0 -3px 0 0 var(--wine); }
-.scroll.wide .note-grip { display: none; }
 
 /* Presentation controls */
 .present-nav { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 8px; }

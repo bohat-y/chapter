@@ -51,34 +51,75 @@
   let suggested = $state(null); // { forId, refs: [] }
   let suggestErr = $state('');
   let composerBody = $state('');
-  // Drag-to-reorder notes (mobile feed)
-  let dragId = $state(null);
-  let dropBefore = $state(null); // note id to insert before, '' = end, null = not dragging
-  function gripDown(e, id) {
-    e.preventDefault();
-    e.stopPropagation();
-    dragId = id;
-    dropBefore = '';
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+  // Drag a note card itself into any column and position. Hold-to-lift on touch
+  // (so the feed can still scroll); press-and-move on a mouse. The reducer stores
+  // a normalized column (0–1) plus reading order, so placements survive 2/3-col screens.
+  const validColumn = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+  let drag = $state(null); // { id, w, h, gx, gy, x, y } while a card is lifted
+  let dropCol = $state(null); // target column index
+  let dropBefore = $state(null); // note id to drop before, '' = end of column
+  let press = null; // { id, el, x, y, pid, touch } pending press before lift
+  let justDragged = false; // suppresses the click that follows a drag
+
+  function cardDown(e, id) {
+    if (e.button != null && e.button > 0) return;
+    if (e.target.closest('button, a, input, textarea, .verse-ref, .version-tag')) return;
+    const touch = e.pointerType === 'touch';
+    press = { id, el: e.currentTarget, x: e.clientX, y: e.clientY, pid: e.pointerId, touch };
+    if (touch) press.timer = setTimeout(() => startLift(press.x, press.y), 240);
+    // Listen on the window: the card itself leaves the DOM once it's lifted.
+    window.addEventListener('pointermove', onPointerMove, { passive: false });
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
   }
-  function gripMove(e) {
-    if (!dragId) return;
-    const y = e.clientY;
+  function startLift(cx, cy) {
+    if (!press) return;
+    const r = press.el.getBoundingClientRect();
+    drag = { id: press.id, w: r.width, h: r.height, gx: cx - r.left, gy: cy - r.top, x: cx, y: cy };
+    dropCol = colOf(press.id);
+    dropBefore = '';
+    if (navigator.vibrate) try { navigator.vibrate(8); } catch (err) {}
+    updateDrop(cx, cy);
+  }
+  function onPointerMove(e) {
+    if (drag) { drag = { ...drag, x: e.clientX, y: e.clientY }; updateDrop(e.clientX, e.clientY); e.preventDefault(); return; }
+    if (!press) return;
+    const dx = e.clientX - press.x, dy = e.clientY - press.y, far = Math.abs(dx) > 8 || Math.abs(dy) > 8;
+    if (press.touch) { if (far) { clearTimeout(press.timer); endPress(); } }           // let the feed scroll
+    else if (far) startLift(e.clientX, e.clientY);                                      // mouse: lift at once
+  }
+  function onPointerUp() { cardUp(); }
+  function endPress() {
+    press = null;
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerUp);
+  }
+  function updateDrop(cx, cy) {
+    const cols = [...document.querySelectorAll('.note-col')];
+    if (!cols.length) return;
+    let col = cols[0], ci = 0;
+    cols.forEach((el, i) => { const r = el.getBoundingClientRect(); if (cx >= r.left - 8) { col = el; ci = i; } });
+    dropCol = ci;
     let before = '';
-    for (const el of document.querySelectorAll('.note-feed .note')) {
-      if (el.dataset.note === dragId) continue;
+    for (const el of col.querySelectorAll('.note[data-note]')) {
+      if (el.dataset.note === drag.id) continue;
       const r = el.getBoundingClientRect();
-      if (y < r.top + r.height / 2) { before = el.dataset.note; break; }
+      if (cy < r.top + r.height / 2) { before = el.dataset.note; break; }
     }
     dropBefore = before;
   }
-  async function gripUp() {
-    if (!dragId) return;
-    const id = dragId, before = dropBefore;
-    dragId = null;
-    dropBefore = null;
-    try { await actions.command({ type: 'move-note', topicId: topic.id, noteId: id, beforeId: before === '' ? null : before }); }
-    catch (e) { toastMsg('That position changed — try again.'); }
+  async function cardUp() {
+    if (press?.timer) clearTimeout(press.timer);
+    if (!drag) { endPress(); return; }
+    const id = drag.id, before = dropBefore, count = boardCols, column = count > 1 ? dropCol / (count - 1) : 0;
+    drag = null; dropCol = null; dropBefore = null; endPress();
+    justDragged = true; setTimeout(() => (justDragged = false), 0);
+    // First spatial move freezes the current layout so nothing jumps.
+    const placements = (topic?.noteColumns ? [] : notes.map((x) => ({ id: x.id, column: colOf(x.id) / (count - 1) })));
+    try {
+      await actions.command({ type: 'move-note', topicId: topic.id, noteId: id, column, columnCount: count, beforeId: before === '' ? null : before, placements });
+    } catch (err) { toastMsg('That spot just changed — try again.'); }
   }
   let people = $state(false);
   let versionSheet = $state(false);
@@ -119,6 +160,34 @@
   const visible = $derived((topic?.notes || []).filter((x) => !x.deleted));
   const questions = $derived(visible.filter((x) => x.kind === 'question' && (!selectedMember || x.authorId === selectedMember)));
   const notes = $derived(orderedNotes(topic?.notes || []).filter((x) => !selectedMember || x.authorId === selectedMember));
+  // Notes live on a column board. A placed note keeps its normalized column; an
+  // unplaced one is spread left-to-right so the board stays balanced until moved.
+  const boardCols = $derived(topic?.noteColumns || (wide ? 3 : 2));
+  const colAssign = $derived.by(() => {
+    const cols = boardCols, map = new Map();
+    let fill = 0;
+    for (const note of notes) {
+      const ci = validColumn(note.column) ? Math.round(note.column * (cols - 1)) : fill++ % cols;
+      map.set(note.id, Math.min(Math.max(ci, 0), cols - 1));
+    }
+    return map;
+  });
+  const colOf = (id) => colAssign.get(id) ?? 0;
+  const board = $derived.by(() => {
+    const cols = Array.from({ length: boardCols }, () => []);
+    for (const note of notes) cols[colOf(note.id)].push(note);
+    return cols;
+  });
+  // Board with the lifted card removed and a placeholder shown at the drop target.
+  const boardView = $derived.by(() => {
+    const cols = board.map((c) => c.filter((note) => !drag || note.id !== drag.id).map((note) => ({ note })));
+    if (drag && dropCol != null && cols[dropCol]) {
+      const col = cols[dropCol];
+      const idx = dropBefore === '' ? col.length : col.findIndex((x) => x.note.id === dropBefore);
+      col.splice(idx < 0 ? col.length : idx, 0, { ph: true });
+    }
+    return cols;
+  });
   const answers = $derived.by(() => {
     const m = new Map();
     for (const x of visible) if (x.questionId) m.set(x.questionId, (m.get(x.questionId) || 0) + 1);
@@ -396,6 +465,29 @@
   {#if mt}<span class="mtag mtag-{mt}">{mt === 'speaker' ? 'Speaker' : 'Guest'}</span>{/if}
 {/snippet}
 
+{#snippet noteCard(note, ghost = false)}
+  {@const q = note.questionId && visible.find((x) => x.id === note.questionId)}
+  <article class="note" class:prayer={note.kind === 'prayer'} class:lifted={!ghost && drag?.id === note.id} class:ghost data-note={note.id} role="button" tabindex="0"
+    onpointerdown={ghost ? undefined : (e) => cardDown(e, note.id)}
+    onclick={ghost ? undefined : () => { if (!justDragged) openDetail(note.id); }}
+    onkeydown={ghost ? undefined : (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(note.id); } }}>
+    <div class="note-head">
+      {@html avatarSvg(member(note.authorId)?.persona || 'lewis', 30)}
+      <b>{nameOf(note.authorId)}</b>{@render memberBadge(note.authorId)}<time>{time(note.createdAt)}</time>
+    </div>
+    {#if note.kind === 'prayer'}<span class="prayer-tag">{@html icon('pray')}Prayer</span>{/if}
+    {#if q}<button class="answering" onclick={(e) => { e.stopPropagation(); mode = 'now'; qIndex = questions.findIndex((x) => x.id === q.id); }}>{@html icon('question')}<span>{trunc(q.body, 60)}</span></button>{/if}
+    {#if note.drawing}<div class="note-sketch">{@html drawingSvg(note.drawing, note.sketchLabels)}</div>{/if}
+    {#if note.image}<img class="note-img" src={note.image} alt={note.body || 'Photo'} />{/if}
+    {#if textOf(note)}<p class="note-body">{@html richText(textOf(note))}</p>{/if}
+    {@html versesHtml(textOf(note), { max: 3 })}
+    <div class="note-foot">
+      {@render reaction(note, 'heart')}{@render reaction(note, 'light')}
+      <button class="reply-link" onclick={(e) => { e.stopPropagation(); openDetail(note.id); }}>{@html icon('reply')}{#if note.replies?.length}{note.replies.length}{:else}Reply{/if}</button>
+    </div>
+  </article>
+{/snippet}
+
 {#if !n}
   <div class="loading">Opening the notebook<span>One moment…</span></div>
 {:else if view === 'plan'}
@@ -504,27 +596,18 @@
           {#if mode === 'notes' || wide}
             {#if wide}<div class="notes-head"><span class="notes-h">{@html icon('note')}Notes{#if notes.length} · {notes.length}{/if}</span><button class="btn ghost sm" onclick={() => openComposer('thought', current ? current.id : null)}>{@html icon('plus')}Add a note</button></div>{/if}
             {#if notes.length}
-            <div class="note-feed">
-            {#each notes as note (note.id)}
-              {@const q = note.questionId && visible.find((x) => x.id === note.questionId)}
-              <article class="note" class:prayer={note.kind === 'prayer'} class:drag-source={note.id === dragId} class:drag-over={note.id === dropBefore} data-note={note.id} role="button" tabindex="0" onclick={() => openDetail(note.id)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(note.id); } }}>
-                <div class="note-head">
-                  {@html avatarSvg(member(note.authorId)?.persona || 'lewis', 30)}
-                  <b>{nameOf(note.authorId)}</b>{@render memberBadge(note.authorId)}<time>{time(note.createdAt)}</time>
-                  <button class="note-grip" aria-label="Drag to reorder" title="Drag to reorder" onpointerdown={(e) => gripDown(e, note.id)} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp} onclick={(e) => e.stopPropagation()}>{@html icon('grip')}</button>
+            <div class="note-board" class:dragging={drag} style="--cols:{boardCols}">
+              {#each boardView as col, ci}
+                <div class="note-col" class:drop-target={drag && ci === dropCol} data-col={ci}>
+                  {#each col as item (item.ph ? 'ph' : item.note.id)}
+                    {#if item.ph}
+                      <div class="note-ph" style="height:{drag.h}px"></div>
+                    {:else}
+                      {@render noteCard(item.note)}
+                    {/if}
+                  {/each}
                 </div>
-                {#if note.kind === 'prayer'}<span class="prayer-tag">{@html icon('pray')}Prayer</span>{/if}
-                {#if q}<button class="answering" onclick={(e) => { e.stopPropagation(); mode = 'now'; qIndex = questions.findIndex((x) => x.id === q.id); }}>{@html icon('question')}<span>{trunc(q.body, 60)}</span></button>{/if}
-                {#if note.drawing}<div class="note-sketch">{@html drawingSvg(note.drawing, note.sketchLabels)}</div>{/if}
-                {#if note.image}<img class="note-img" src={note.image} alt={note.body || 'Photo'} />{/if}
-                {#if textOf(note)}<p class="note-body">{@html richText(textOf(note))}</p>{/if}
-                {@html versesHtml(textOf(note), { max: 3 })}
-                <div class="note-foot">
-                  {@render reaction(note, 'heart')}{@render reaction(note, 'light')}
-                  <button class="reply-link" onclick={(e) => { e.stopPropagation(); openDetail(note.id); }}>{@html icon('reply')}{#if note.replies?.length}{note.replies.length}{:else}Reply{/if}</button>
-                </div>
-              </article>
-            {/each}
+              {/each}
             </div>
             {:else}
             <div class="empty">No notes yet. Mention a verse like <b>John 3:16</b> and its text appears with your note.</div>
@@ -536,6 +619,12 @@
       </div>
     </main>
   </div>
+{/if}
+
+<!-- The lifted note card, following the pointer -->
+{#if drag}
+  {@const gnote = notes.find((x) => x.id === drag.id)}
+  {#if gnote}<div class="note-ghost" style="left:{drag.x - drag.gx}px; top:{drag.y - drag.gy}px; width:{drag.w}px">{@render noteCard(gnote, true)}</div>{/if}
 {/if}
 
 <!-- Note / question detail -->
