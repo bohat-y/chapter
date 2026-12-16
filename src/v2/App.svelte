@@ -10,6 +10,7 @@
   import { room, storage } from '../session.js';
   import { parseKey, label, refKey, findReferences, passage as loadPassage, VERSIONS, preferredVersion, setPreferredVersion } from '../bible.js';
   import Plan from './Plan.svelte';
+  import VersePopover from './VersePopover.svelte';
   import Join from './Join.svelte';
   import World from './World.svelte';
   import Present from './Present.svelte';
@@ -247,24 +248,102 @@
   $effect(() => { void detailId; if (detailId) hydrateVerses(document); });
   $effect(() => { if (passage) hydrateVerses(document, passage.version || undefined); });
 
-  // Tapping a verse reference (rendered via {@html}) opens the passage.
+  // Tapping a verse reference (rendered via {@html}) opens the full passage.
+  let suppressVerseClick = false; // set by a long-press preview so the tap doesn't also open the reader
   $effect(() => {
     const h = (e) => {
       const b = e.target.closest?.('[data-action="open-verse"], [data-action="passage-version"]');
       if (!b) return;
       e.preventDefault();
       e.stopPropagation();
+      if (suppressVerseClick) { suppressVerseClick = false; return; }
       passage = b.dataset.action === 'passage-version' ? { key: b.dataset.ref, version: b.dataset.version } : { key: b.dataset.ref, version: null };
     };
     document.addEventListener('click', h, true);
     return () => document.removeEventListener('click', h, true);
   });
 
+  // Verse preview: hover on a pointer device, long-press or right-click on touch.
+  let preview = $state(null); // { key, cx, top, bottom }
+  let previewVersion = $state(null);
+  let previewOver = false; // pointer is over the popover (keep it open)
+  let previewTimer;
+  const previewFor = (el) => {
+    const key = el.dataset.ref;
+    if (!key) return;
+    const r = el.getBoundingClientRect();
+    preview = { key, cx: r.left + r.width / 2, top: r.top, bottom: r.bottom };
+    previewVersion = null;
+  };
+  const closePreviewSoon = () => { clearTimeout(previewTimer); previewTimer = setTimeout(() => { if (!previewOver) preview = null; }, 200); };
+  $effect(() => {
+    const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const over = (e) => {
+      if (e.pointerType === 'touch') return;
+      const el = e.target.closest?.('[data-action="open-verse"]');
+      if (!el) return;
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(() => previewFor(el), 150);
+    };
+    const out = (e) => {
+      if (e.pointerType === 'touch' || !e.target.closest?.('[data-action="open-verse"]')) return;
+      clearTimeout(previewTimer);
+      closePreviewSoon();
+    };
+    const ctx = (e) => {
+      const el = e.target.closest?.('[data-action="open-verse"]');
+      if (!el) return;
+      e.preventDefault();
+      previewFor(el);
+    };
+    let lpTimer, lpXY;
+    const down = (e) => {
+      if (preview && !e.target.closest?.('.vpop, [data-action="open-verse"]')) preview = null;
+      if (e.pointerType !== 'touch') return;
+      const el = e.target.closest?.('[data-action="open-verse"]');
+      if (!el) return;
+      lpXY = { x: e.clientX, y: e.clientY };
+      lpTimer = setTimeout(() => { suppressVerseClick = true; previewFor(el); }, 360);
+    };
+    const move = (e) => { if (lpTimer && lpXY && (Math.abs(e.clientX - lpXY.x) > 8 || Math.abs(e.clientY - lpXY.y) > 8)) { clearTimeout(lpTimer); lpTimer = null; } };
+    const up = () => { clearTimeout(lpTimer); lpTimer = null; };
+    if (fine) { document.addEventListener('pointerover', over); document.addEventListener('pointerout', out); }
+    document.addEventListener('contextmenu', ctx);
+    document.addEventListener('pointerdown', down);
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+    document.addEventListener('pointercancel', up);
+    return () => {
+      document.removeEventListener('pointerover', over); document.removeEventListener('pointerout', out);
+      document.removeEventListener('contextmenu', ctx); document.removeEventListener('pointerdown', down);
+      document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up);
+      document.removeEventListener('pointercancel', up); clearTimeout(previewTimer);
+    };
+  });
+
+  // A reader can tint a verse reference wherever it appears for them (kept on this device).
+  const hlKey = (k) => String(k).split('.').slice(0, 5).join('.');
+  let highlights = $state(storage.get('chapter.hl.' + room, {}));
+  function setHighlight(key, color) {
+    const k = hlKey(key), next = { ...highlights };
+    if (color) next[k] = color; else delete next[k];
+    highlights = next;
+    try { storage.set('chapter.hl.' + room, next); } catch (e) {}
+  }
+  function applyHighlights() {
+    for (const el of document.querySelectorAll('[data-action="open-verse"][data-ref]')) {
+      const c = highlights[hlKey(el.dataset.ref)];
+      if (c) el.dataset.hl = c; else el.removeAttribute('data-hl');
+    }
+  }
+  $effect(() => { void highlights; void notes.length; void detailId; void mode; void qIndex; void topic?.id; requestAnimationFrame(applyHighlights); });
+
   // Escape closes the top-most overlay (not the blocking join/welcome).
   $effect(() => {
     const h = (e) => {
       if (e.key !== 'Escape') return;
-      if (passage) passage = null;
+      if (preview) preview = null;
+      else if (passage) passage = null;
       else if (history) history = null;
       else if (editing) editing = null;
       else if (composer) composer = null;
@@ -647,6 +726,22 @@
       </div>
     </main>
   </div>
+{/if}
+
+<!-- Verse preview: hover (desktop) / long-press or right-click (touch) -->
+{#if preview}
+  <VersePopover
+    keyStr={preview.key}
+    anchor={preview}
+    version={previewVersion}
+    highlight={highlights[hlKey(preview.key)] || ''}
+    onVersion={(v) => (previewVersion = v)}
+    onHighlight={(c) => setHighlight(preview.key, c)}
+    onReadFull={() => { passage = { key: preview.key, version: previewVersion }; preview = null; }}
+    onEnter={() => { previewOver = true; clearTimeout(previewTimer); }}
+    onLeave={() => { previewOver = false; closePreviewSoon(); }}
+    onClose={() => (preview = null)}
+  />
 {/if}
 
 <!-- The lifted note card, following the pointer (positioned straight from the DOM) -->
