@@ -536,3 +536,18 @@ figcaption { display: flex; align-items: center; gap: 8px; margin-top: 6px; font
 .pr-cal { flex: none; align-self: center; }
 .pr-cal .icon { width: 18px; height: 18px; color: var(--muted); }
 .pr-cal:hover .icon { color: var(--ink); }
+
+/* Suggest verses inside the composer */
+.composer-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 4px; }
+.suggest-chip { background: var(--card); border: 1px solid #e0d4ba; color: var(--wine); font-family: var(--serif); font-size: 14px; }
+.suggest-chip .icon { width: 14px; height: 14px; }
+
+/* Drag-to-reorder notes (mobile feed) */
+.note-head time { margin-left: auto; }
+.note-grip { flex: none; width: 32px; height: 32px; margin: -4px -6px -4px 2px; border-radius: 8px; display: grid; place-items: center; color: #c3b797; cursor: grab; touch-action: none; }
+.note-grip:active { cursor: grabbing; }
+.note-grip:hover { color: var(--muted); background: #0000000a; }
+.note-grip .icon { width: 18px; height: 18px; }
+.note.drag-source { opacity: .5; }
+.note.drag-over { box-shadow: 0 -3px 0 0 var(--wine); }
+.scroll.wide .note-grip { display: none; }

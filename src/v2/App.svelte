@@ -50,6 +50,36 @@
   let suggesting = $state(false);
   let suggested = $state(null); // { forId, refs: [] }
   let suggestErr = $state('');
+  let composerBody = $state('');
+  // Drag-to-reorder notes (mobile feed)
+  let dragId = $state(null);
+  let dropBefore = $state(null); // note id to insert before, '' = end, null = not dragging
+  function gripDown(e, id) {
+    e.preventDefault();
+    e.stopPropagation();
+    dragId = id;
+    dropBefore = '';
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+  function gripMove(e) {
+    if (!dragId) return;
+    const y = e.clientY;
+    let before = '';
+    for (const el of document.querySelectorAll('.note-feed .note')) {
+      if (el.dataset.note === dragId) continue;
+      const r = el.getBoundingClientRect();
+      if (y < r.top + r.height / 2) { before = el.dataset.note; break; }
+    }
+    dropBefore = before;
+  }
+  async function gripUp() {
+    if (!dragId) return;
+    const id = dragId, before = dropBefore;
+    dragId = null;
+    dropBefore = null;
+    try { await actions.command({ type: 'move-note', topicId: topic.id, noteId: id, beforeId: before === '' ? null : before }); }
+    catch (e) { toastMsg('That position changed — try again.'); }
+  }
   let people = $state(false);
   let versionSheet = $state(false);
   let rename = $state(false);
@@ -164,7 +194,10 @@
   }
   $effect(() => {
     const g = gesture$;
-    if (g) animateFig(g.id, g.type);
+    if (!g) return;
+    animateFig(g.id, g.type);
+    // Quiet heads-up when someone else contributes (the figure also nods/writes).
+    if (g.id !== identity.id) toastMsg(`${nameOf(g.id)} ${g.type === 'nod' ? 'reacted' : 'added a note'}`);
   });
   $effect(() => {
     if (reduceMotion) return;
@@ -200,6 +233,7 @@
   }
   function openComposer(kind, questionId) {
     err = ''; imageData = ''; imageErr = ''; drawThick = false; drawColor = '#293d35';
+    composerBody = ''; suggestErr = ''; suggested = null;
     composer = { kind, questionId: questionId || null };
   }
   function setKind(k) { imageErr = ''; composer = { ...composer, kind: k, ...(['question', 'prayer'].includes(k) ? { questionId: null } : {}) }; }
@@ -217,7 +251,7 @@
   async function postComposer(e) {
     e.preventDefault();
     const kind = composer.kind;
-    const body = new FormData(e.currentTarget).get('body');
+    const body = composerBody;
     if (kind === 'image' && !imageData) { imageErr = 'Choose a photo first.'; return; }
     try {
       const fields = { type: 'add-note', topicId: topic.id, kind, body, ...(composer.questionId && kind !== 'question' ? { questionId: composer.questionId } : {}) };
@@ -260,20 +294,22 @@
       toastMsg(`Added ${qs.length} question${qs.length === 1 ? '' : 's'} to this gathering`);
     } catch (e) { err = e.message; }
   }
-  async function suggestVerses(q) {
+  async function suggestVerses(text, key) {
+    const q = (text || '').trim();
+    if (q.length < 5) { suggestErr = 'Write a little more first.'; suggested = { forId: key, refs: [] }; return; }
     suggestErr = '';
     suggesting = true;
     suggested = null;
     try {
-      const res = await fetch('/api/suggest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: textOf(q) }) });
+      const res = await fetch('/api/suggest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: q }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not suggest verses.');
       const refs = findReferences(data.text || '').slice(0, 6);
       // Keep only references that actually resolve to real passages (filters any hallucinations).
       const checked = await Promise.all(refs.map((r) => loadPassage(r).then(() => r).catch(() => null)));
       const valid = checked.filter(Boolean).slice(0, 4);
-      suggested = { forId: q.id, refs: valid };
-      if (!valid.length) suggestErr = 'No clear verses found — try rephrasing the question.';
+      suggested = { forId: key, refs: valid };
+      if (!valid.length) suggestErr = 'No clear verses found — try rephrasing.';
     } catch (e) {
       suggestErr = e.message;
     } finally {
@@ -286,6 +322,8 @@
       toastMsg(`Added ${label(r)}`);
     } catch (e) { suggestErr = e.message; }
   }
+  // In the composer, a suggested verse is dropped into the draft the host is writing.
+  function insertSuggested(r) { composerBody = (composerBody.trim() ? composerBody.trim() + ' ' : '') + label(r); }
   async function saveRename(form) {
     const name = String(new FormData(form).get('name') || '').trim();
     if (!name) return;
@@ -458,7 +496,7 @@
             {:else}
               <div class="now-empty">
                 <p>No questions yet — start with tonight’s sheet.</p>
-                <button class="btn primary" onclick={() => (scanning = true)}>{@html icon('image')}Scan a question sheet</button>
+                <button class="btn primary" onclick={() => (scanning = true)}>{@html icon('image')}Scan a sheet</button>
                 <button class="text-btn" onclick={() => openComposer('question', null)}>{@html icon('plus')}Write one by hand</button>
               </div>
             {/if}
@@ -469,10 +507,11 @@
             <div class="note-feed">
             {#each notes as note (note.id)}
               {@const q = note.questionId && visible.find((x) => x.id === note.questionId)}
-              <article class="note" class:prayer={note.kind === 'prayer'} role="button" tabindex="0" onclick={() => openDetail(note.id)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(note.id); } }}>
+              <article class="note" class:prayer={note.kind === 'prayer'} class:drag-source={note.id === dragId} class:drag-over={note.id === dropBefore} data-note={note.id} role="button" tabindex="0" onclick={() => openDetail(note.id)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(note.id); } }}>
                 <div class="note-head">
                   {@html avatarSvg(member(note.authorId)?.persona || 'lewis', 30)}
                   <b>{nameOf(note.authorId)}</b>{@render memberBadge(note.authorId)}<time>{time(note.createdAt)}</time>
+                  <button class="note-grip" aria-label="Drag to reorder" title="Drag to reorder" onpointerdown={(e) => gripDown(e, note.id)} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp} onclick={(e) => e.stopPropagation()}>{@html icon('grip')}</button>
                 </div>
                 {#if note.kind === 'prayer'}<span class="prayer-tag">{@html icon('pray')}Prayer</span>{/if}
                 {#if q}<button class="answering" onclick={(e) => { e.stopPropagation(); mode = 'now'; qIndex = questions.findIndex((x) => x.id === q.id); }}>{@html icon('question')}<span>{trunc(q.body, 60)}</span></button>{/if}
@@ -520,7 +559,7 @@
       {#if likers.length}<p class="likers">Liked by {likers.join(', ')}</p>{/if}
       <div class="detail-tools">
         {#if detail.kind === 'question'}<button class="text-btn" onclick={() => { const qid = detail.id; detailId = null; openComposer('thought', qid); }}>{@html icon('note')}Answer this</button>
-        <button class="text-btn" onclick={() => suggestVerses(detail)}>{@html icon('book')}Suggest verses</button>{/if}
+        <button class="text-btn" onclick={() => suggestVerses(textOf(detail), detail.id)}>{@html icon('book')}Suggest verses</button>{/if}
         <button class="text-btn" onclick={() => saveIdea(detail)}>{@html icon('idea')}Save as topic idea</button>
         <button class="text-btn" onclick={() => copyNote(detail)}>{@html icon('copy')}Copy text</button>
         {#if own}<button class="text-btn" onclick={() => { editing = detail; detailId = null; }}>{@html icon('edit')}Edit</button>
@@ -597,7 +636,18 @@
           {#if imageData}<img class="upload-preview" alt="" src={imageData} />{/if}
           {#if imageErr}<p class="err">{imageErr}</p>{/if}
         {/if}
-        <textarea name="body" maxlength="4000" required={['thought', 'question', 'prayer'].includes(composer.kind)} placeholder={composer.kind === 'question' ? 'A question for the circle…' : composer.kind === 'prayer' ? 'A prayer to hold together…' : composer.kind === 'thought' ? 'Share a thought… mention a verse like Romans 12:18' : 'Add a caption (optional)'}></textarea>
+        <textarea name="body" bind:value={composerBody} maxlength="4000" required={['thought', 'question', 'prayer'].includes(composer.kind)} placeholder={composer.kind === 'question' ? 'A question for the circle…' : composer.kind === 'prayer' ? 'A prayer to hold together…' : composer.kind === 'thought' ? 'Share a thought… mention a verse like Romans 12:18' : 'Add a caption (optional)'}></textarea>
+        {#if ['question', 'thought', 'prayer'].includes(composer.kind)}
+          <div class="composer-suggest">
+            <button type="button" class="text-btn" onclick={() => suggestVerses(composerBody, 'composer')} disabled={suggesting}>{@html icon('book')}{suggesting ? 'Finding verses…' : 'Suggest verses'}</button>
+            {#if suggested && suggested.forId === 'composer'}
+              {#each suggested.refs as r (refKey(r))}
+                <button type="button" class="chip suggest-chip" onclick={() => insertSuggested(r)} title="Add to your draft">{@html icon('plus')}{label(r)}</button>
+              {/each}
+            {/if}
+          </div>
+          {#if suggestErr && suggested?.forId === 'composer'}<p class="err">{suggestErr}</p>{/if}
+        {/if}
         <p class="err">{err}</p>
         <div class="sheet-actions">
           <button type="button" class="btn ghost" onclick={() => (composer = null)}>Cancel</button>
@@ -651,7 +701,7 @@
         <button onclick={() => { menu = false; view = 'plan'; }}>{@html icon('calendar')}<span class="mi-body"><b>Plan</b><span>Schedule meetings · past topics</span></span></button>
         <button onclick={() => { menu = false; view = 'present'; }}>{@html icon('present')}<span class="mi-body"><b>Present</b><span>Put this gathering on a screen</span></span></button>
         <button onclick={() => { menu = false; view = 'world'; }}>{@html icon('map')}<span class="mi-body"><b>Map</b><span>Find circles around the world</span></span></button>
-        <button onclick={() => { menu = false; scanning = true; }}>{@html icon('image')}<span class="mi-body"><b>Scan a sheet</b><span>Pull questions from a photo into this gathering</span></span></button>
+        <button onclick={() => { menu = false; scanning = true; }}>{@html icon('image')}<span class="mi-body"><b>Scan a sheet</b><span>Pull discussion points from a photo into this gathering</span></span></button>
         <span class="menu-section">This circle</span>
         <button onclick={() => { menu = false; people = true; }}>{@html icon('people')}People · {members.length}</button>
         <button onclick={openProfile}>{@html avatarSvg(member(identity.id)?.persona || 'lewis', 24)}Your name &amp; figure</button>

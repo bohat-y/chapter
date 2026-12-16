@@ -118,7 +118,7 @@
   </header>
 
   <div class="plan-scroll">
-    <button class="plan-scan" onclick={() => (scanning = true)}>{@html icon('image')}<span class="ps-body"><b>Scan a question sheet</b><span>Start a gathering from a photo</span></span>{@html icon('right')}</button>
+    <button class="plan-scan" onclick={() => (scanning = true)}>{@html icon('image')}<span class="ps-body"><b>Scan a sheet</b><span>Start a gathering from a photo</span></span>{@html icon('right')}</button>
 
     {#if todayT}
       <button class="plan-today" onclick={() => onOpen(todayT.id)}>
@@ -171,7 +171,7 @@
 </div>
 
 {#if scanning}
-  <Scan title="Scan a question sheet" cta="Continue" destination="Starting a new gathering" onCancel={() => (scanning = false)} onConfirm={onScanned} />
+  <Scan title="Scan a sheet" cta="Continue" destination="Starting a new gathering" onCancel={() => (scanning = false)} onConfirm={onScanned} />
 {/if}
 
 {#if gathering}
