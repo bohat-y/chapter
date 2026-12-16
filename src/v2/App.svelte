@@ -427,7 +427,11 @@
               </section>
               {/key}
             {:else}
-              <div class="now-empty">No questions yet. Add one to focus the conversation.</div>
+              <div class="now-empty">
+                <p>No questions yet — start with tonight’s sheet.</p>
+                <button class="btn primary" onclick={() => (scanning = true)}>{@html icon('image')}Scan a question sheet</button>
+                <button class="text-btn" onclick={() => openComposer('question', null)}>{@html icon('plus')}Write one by hand</button>
+              </div>
             {/if}
           {/if}
           {#if mode === 'notes' || wide}
@@ -585,7 +589,7 @@
 
 <!-- Scan a question sheet -->
 {#if scanning}
-  <Scan onCancel={() => (scanning = false)} onConfirm={addScanned} />
+  <Scan destination={topic ? `Adding to “${topic.title}”` : ''} onCancel={() => (scanning = false)} onConfirm={addScanned} />
 {/if}
 
 <!-- Circle menu -->

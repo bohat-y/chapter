@@ -60,9 +60,12 @@
         const created = get(stateStore).topics.filter((t) => !t.deleted).at(-1);
         if (created) await actions.command({ type: 'update-topic', topicId: created.id, ...fields });
       } else {
-        await actions.command({ type: 'create-topic', ...fields, weeks: +f.get('weeks') || 1 });
+        // A scanned sheet makes a single gathering; anchor to the topic we just created (not .at(-1), which breaks for series and races).
+        const weeks = gathering.questions?.length ? 1 : +f.get('weeks') || 1;
+        const beforeIds = new Set((get(stateStore)?.topics || []).map((t) => t.id));
+        await actions.command({ type: 'create-topic', ...fields, weeks });
         if (gathering.questions?.length) {
-          const created = get(stateStore).topics.filter((t) => !t.deleted).at(-1);
+          const created = (get(stateStore)?.topics || []).find((t) => !t.deleted && !beforeIds.has(t.id));
           if (created) for (const q of gathering.questions) await actions.command({ type: 'add-note', topicId: created.id, kind: 'question', body: q });
         }
       }
@@ -132,7 +135,7 @@
 </div>
 
 {#if scanning}
-  <Scan title="Scan a question sheet" cta="Continue" onCancel={() => (scanning = false)} onConfirm={onScanned} />
+  <Scan title="Scan a question sheet" cta="Continue" destination="Starting a new gathering" onCancel={() => (scanning = false)} onConfirm={onScanned} />
 {/if}
 
 {#if gathering}
@@ -151,7 +154,7 @@
         <input name="place" maxlength="80" placeholder="e.g. Leah's house" />
         <div class="field-label">Reading <span class="opt">Optional</span></div>
         <input name="reading" maxlength="120" placeholder="e.g. Romans 12" />
-        {#if !gathering.themeId}
+        {#if !gathering.themeId && !gathering.questions?.length}
           <div class="field-label">Repeat</div>
           <select name="weeks">
             <option value="1">Just once</option>

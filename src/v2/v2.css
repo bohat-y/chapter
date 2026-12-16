@@ -101,7 +101,10 @@ svg.icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-w
 .dots { display: flex; justify-content: center; gap: 6px; margin-top: 14px; }
 .dots i { width: 6px; height: 6px; border-radius: 50%; background: #d3c6ab; }
 .dots i.on { background: var(--wine); }
-.now-empty { text-align: center; color: var(--muted); padding: 40px 0; }
+.now-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; color: var(--muted); padding: 36px 16px; }
+.now-empty p { margin: 0 0 2px; }
+.now-empty .btn.primary { flex: none; min-height: 48px; padding: 0 20px; }
+.now-empty .btn.primary .icon { stroke: var(--paper); }
 
 /* Reactions */
 .reactions { display: flex; gap: 8px; }
@@ -489,7 +492,10 @@ figcaption { display: flex; align-items: center; gap: 8px; margin-top: 6px; font
 .scan-spin .icon { width: 22px; height: 22px; }
 .scan-list { display: flex; flex-direction: column; gap: 8px; max-height: 46dvh; overflow-y: auto; margin-bottom: 8px; }
 .scan-row { display: flex; align-items: flex-start; gap: 8px; }
-.scan-row textarea { flex: 1; min-height: 46px; resize: vertical; padding: 10px 12px; border-radius: 12px; border: 1.5px solid #ddd0b4; background: var(--card); font: inherit; font-size: 15px; line-height: 1.4; box-sizing: border-box; }
+.scan-row textarea { flex: 1; min-height: 44px; resize: none; overflow: hidden; padding: 10px 12px; border-radius: 12px; border: 1.5px solid #ddd0b4; background: var(--card); font: inherit; font-size: 15px; line-height: 1.4; box-sizing: border-box; }
+.scan-dest { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--ink); margin: 0 0 8px; }
+.scan-dest .icon { width: 15px; height: 15px; color: #4e5a3b; flex: none; }
+.scan-sub { display: flex; gap: 18px; margin-bottom: 4px; }
 .scan-row .icon-btn.sm { margin-top: 4px; }
 .scan-note { display: flex; align-items: flex-start; gap: 7px; font-size: 13px; line-height: 1.45; color: var(--ink); background: #eef1e7; border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; }
 .scan-note .icon { width: 16px; height: 16px; color: #4e5a3b; flex: none; margin-top: 1px; }

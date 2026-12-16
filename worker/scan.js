@@ -23,9 +23,20 @@ const PROMPT =
 
 export async function handleScan(request, env) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
-  const origin = request.headers.get('Origin');
+  const origin = request.headers.get('Origin'); // defence-in-depth only; real guard is the rate limit below
   if (origin && origin !== new URL(request.url).origin) return json({ error: 'Open the room from its own address.' }, 403);
   if (!env.AI) return json({ error: 'Scanning isn’t available in this environment.' }, 503);
+
+  // Reject oversized bodies before buffering (a scan is one small photo).
+  const len = Number(request.headers.get('Content-Length') || 0);
+  if (len && len > 9_000_000) return json({ error: 'That photo is too large — try a smaller or clearer shot.' }, 413);
+
+  // Per-IP rate limit: scanning runs expensive vision models, so cap it tightly.
+  try {
+    const key = request.headers.get('CF-Connecting-IP') || 'local';
+    const rl = await env.SCAN_LIMIT?.limit({ key });
+    if (rl && !rl.success) return json({ error: 'Too many scans just now — wait a minute and try again.' }, 429);
+  } catch { /* limiter unavailable (e.g. local dev) — continue */ }
 
   let body;
   try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
@@ -41,13 +52,13 @@ export async function handleScan(request, env) {
     bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   } catch { return json({ error: 'Could not read that image.' }, 400); }
-  const imageArr = [...bytes];
+  let imageArr = null; // only the 'image'-shape model needs the byte array; build it lazily
 
   let anySucceeded = false;
   for (const model of MODELS) {
     const input =
       model.shape === 'image'
-        ? { prompt: PROMPT, image: imageArr, max_tokens: 1024, temperature: 0.2 }
+        ? { prompt: PROMPT, image: (imageArr ??= [...bytes]), max_tokens: 1024, temperature: 0.2 }
         : { messages: [{ role: 'user', content: [{ type: 'text', text: PROMPT }, { type: 'image_url', image_url: { url: dataUrl } }] }], max_tokens: 1024, temperature: 0.2 };
     let out;
     try {
@@ -72,19 +83,22 @@ function extractText(out) {
   return out.response ?? out.result ?? out.choices?.[0]?.message?.content ?? out.output_text ?? '';
 }
 
+const QUESTIONY = /^(what|why|how|when|where|who|whom|whose|which|do|does|did|is|are|was|were|can|could|should|would|will|have|has|had|if|in what|describe|share|name|list)\b/i;
+
 function parseQuestions(text) {
   if (!text || typeof text !== 'string') return [];
   const m = text.match(/\[[\s\S]*\]/);
   if (m) {
     try {
       const arr = JSON.parse(m[0]);
-      if (Array.isArray(arr)) return clean(arr);
+      if (Array.isArray(arr)) return clean(arr, false);
     } catch { /* fall through to line parsing */ }
   }
-  return clean(text.split(/\r?\n/));
+  // No clean JSON array: the model returned prose, so keep only question-like lines.
+  return clean(text.split(/\r?\n/), true);
 }
 
-function clean(arr) {
+function clean(arr, strict) {
   const seen = new Set();
   const out = [];
   for (let raw of arr) {
@@ -92,6 +106,7 @@ function clean(arr) {
     let s = raw.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/^["'“”]+|["'“”]+$/g, '').trim();
     if (!s || s.length < 4 || s.length > 300) continue;
     if (!/[a-z]/i.test(s)) continue; // skip stray punctuation/line noise
+    if (strict && !/\?\s*$/.test(s) && !QUESTIONY.test(s)) continue; // drop chatty prose in the fallback path
     const key = s.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);

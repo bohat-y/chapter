@@ -18,6 +18,7 @@ export default defineConfig(({ isPreview }) => ({
     },
     env: {
       ROOM_CREATION: bindings.rateLimit({ namespace: '241126', simple: { limit: 10, period: 60 } }),
+      SCAN_LIMIT: bindings.rateLimit({ namespace: '241216', simple: { limit: 6, period: 60 } }),
       AI: bindings.ai({ dev: { remote: true } }),
       ...(isPreview
         ? {}
