@@ -41,6 +41,35 @@ fn text(v: Option<&str>, max: usize, required: bool) -> Result<String, CommandEr
     }
 }
 
+// A member's photo: a small inline data URL (PNG/JPEG/WebP, under 24 KB). Mirrors
+// `avatarImage` in shared/state.js. Returns None for an absent or empty value.
+fn avatar_image(value: Option<&str>) -> Result<Option<String>, CommandError> {
+    let v = match value {
+        Some(s) if !s.is_empty() => s,
+        _ => return Ok(None),
+    };
+    const PREFIXES: [&str; 3] = [
+        "data:image/png;base64,",
+        "data:image/jpeg;base64,",
+        "data:image/webp;base64,",
+    ];
+    let rest = PREFIXES.iter().find_map(|p| v.strip_prefix(p));
+    let rest = match rest {
+        Some(r) if !r.is_empty() => r,
+        _ => return Err(fail("That photo could not be used. Try a PNG, JPEG or WebP.")),
+    };
+    if v.len() > 24000 {
+        return Err(fail("That photo is too large — try a smaller crop."));
+    }
+    if !rest
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/' || b == b'=')
+    {
+        return Err(fail("That photo could not be used. Try a PNG, JPEG or WebP."));
+    }
+    Ok(Some(v.to_string()))
+}
+
 fn clock(v: Option<&str>) -> Result<String, CommandError> {
     let s = v.unwrap_or("");
     if s.is_empty() {
@@ -329,9 +358,9 @@ pub fn create_state(sample: bool, now: i64) -> State {
 
     let week = 7 * 86_400_000i64;
     state.members = vec![
-        Member { id: "sample-mara".into(), name: "Mara".into(), persona: "chesterton".into(), secret_hash: None, joined_at: None, sample: true, tag: None },
-        Member { id: "sample-leah".into(), name: "Leah".into(), persona: "augustine".into(), secret_hash: None, joined_at: None, sample: true, tag: None },
-        Member { id: "sample-jonah".into(), name: "Jonah".into(), persona: "peter".into(), secret_hash: None, joined_at: None, sample: true, tag: None },
+        Member { id: "sample-mara".into(), name: "Mara".into(), persona: "chesterton".into(), secret_hash: None, joined_at: None, sample: true, tag: None, image: None },
+        Member { id: "sample-leah".into(), name: "Leah".into(), persona: "augustine".into(), secret_hash: None, joined_at: None, sample: true, tag: None, image: None },
+        Member { id: "sample-jonah".into(), name: "Jonah".into(), persona: "peter".into(), secret_hash: None, joined_at: None, sample: true, tag: None, image: None },
     ];
     let at = now - 600000;
     let mut q1 = new_note("sample-question-1", "sample-mara", "question", "Can we disagree and still belong?", at);
@@ -424,6 +453,7 @@ pub fn apply_command(
             let tag = get_str(command, "tag")
                 .filter(|t| *t == "guest" || *t == "speaker")
                 .map(|t| t.to_string());
+            let image = avatar_image(get_str(command, "image"))?;
             state.members.push(Member {
                 id: identity.id.clone(),
                 name,
@@ -432,6 +462,7 @@ pub fn apply_command(
                 joined_at: Some(now),
                 sample: false,
                 tag,
+                image,
             });
         }
     } else {
@@ -469,6 +500,9 @@ pub fn apply_command(
                     state.members[me].tag = get_str(command, "tag")
                         .filter(|t| *t == "guest" || *t == "speaker")
                         .map(|t| t.to_string());
+                }
+                if has_key(command, "image") {
+                    state.members[me].image = avatar_image(get_str(command, "image"))?;
                 }
             }
             "rename-circle" => state.name = text(get_str(command, "name"), 60, true)?,

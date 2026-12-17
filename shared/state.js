@@ -37,6 +37,14 @@ export function safeUrl(value) {
   if (!value) return '';
   try { const u = new URL(value); if (!['https:', 'http:'].includes(u.protocol)) return ''; return u.href; } catch { return ''; }
 }
+// A participant's own photo, shrunk client-side to a small square and stored inline
+// as a data URL so everyone in the circle sees it without a separate media store.
+export function avatarImage(value) {
+  if (typeof value !== 'string' || !value) return '';
+  if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value)) fail('That photo could not be used. Try a PNG, JPEG or WebP.');
+  if (value.length > 24000) fail('That photo is too large — try a smaller crop.');
+  return value;
+}
 export function normalizeDrawing(value) {
   if (!Array.isArray(value) || value.length > 100) fail('This sketch has too many strokes.');
   let total = 0;
@@ -103,6 +111,7 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
       if (state.members.length >= LIMITS.members) fail('This circle has reached its 24-member limit.');
       member = { id: identity.id, name: text(command.name, 30), persona: PERSONAS.includes(command.persona) ? command.persona : 'lewis', secretHash: identity.secretHash, joinedAt: now };
       if (['guest', 'speaker'].includes(command.tag)) member.tag = command.tag;
+      if ('image' in command) { const img = avatarImage(command.image); if (img) member.image = img; }
       state.members.push(member);
     }
   } else {
@@ -111,7 +120,7 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
     const findNote = () => topic().notes.find(n => n.id === command.noteId && !n.deleted) || fail('This contribution could not be found.');
     const ownNote = () => { const n = findNote(); if (n.authorId !== identity.id) fail('You can only edit your own contributions.', 403); return n; };
     switch (command.type) {
-      case 'profile': member.name = text(command.name, 30); member.persona = PERSONAS.includes(command.persona) ? command.persona : member.persona; if ('tag' in command) { if (['guest', 'speaker'].includes(command.tag)) member.tag = command.tag; else delete member.tag; } break;
+      case 'profile': member.name = text(command.name, 30); member.persona = PERSONAS.includes(command.persona) ? command.persona : member.persona; if ('tag' in command) { if (['guest', 'speaker'].includes(command.tag)) member.tag = command.tag; else delete member.tag; } if ('image' in command) { const img = avatarImage(command.image); if (img) member.image = img; else delete member.image; } break;
       case 'rename-circle': state.name = text(command.name, 60); break;
       case 'create-topic': {
         // "Every week" plans a short run of gatherings at once (up to 12).
