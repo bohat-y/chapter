@@ -2,7 +2,7 @@
 // first spatial move, unplaced notes use the existing balanced layout.
 export function layoutCards(box, cards, placement, notesById) {
   const width = box.clientWidth;
-  const count = width >= 900 ? 3 : width >= 540 ? 2 : 1;
+  const count = width >= 840 ? 3 : width >= 520 ? 2 : 1;
   const gap = 10;
   const cardWidth = (width - gap * (count - 1)) / count;
   const heights = Array(count).fill(0);
