@@ -39,13 +39,23 @@ const PARTS = {
   <path class="fig-mouth" d="M45 59q5 3 10 0" fill="none"/><path d="M58 89l12-2M68 85l2 2-2 3" fill="none" stroke="#b38a2e" stroke-width="2.4"/><circle cx="56" cy="89.5" r="3" fill="none" stroke="#b38a2e" stroke-width="2.2"/>${hands('peter', 38, 62)}`,
 };
 
+const rid = () => 'i' + Math.random().toString(36).slice(2, 9);
 // The full bust. Breathing, blinking and nods are CSS animations on the classed groups.
-export function figureSvg(persona, { className = '', title = '' } = {}) {
+// With an uploaded photo, a round framed portrait peeks over the bench instead.
+export function figureSvg(persona, { className = '', title = '', image = '' } = {}) {
  const p = PARTS[persona] ? persona : 'lewis';
+ if (image) {
+  const id = rid();
+  return `<svg class="figure ${className}" viewBox="0 0 100 100" aria-hidden="${title ? 'false' : 'true'}" role="img">${title ? `<title>${title}</title>` : ''}<g class="fig-breathe"><defs><clipPath id="${id}"><circle cx="50" cy="48" r="31"/></clipPath></defs><image href="${image}" x="19" y="17" width="62" height="62" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/><circle cx="50" cy="48" r="31" fill="none" stroke="${INK}" stroke-width="2.4"/></g></svg>`;
+ }
  return `<svg class="figure ${className}" viewBox="0 0 100 100" aria-hidden="${title ? 'false' : 'true'}" role="img">${title ? `<title>${title}</title>` : ''}<g class="fig-all" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><g class="fig-breathe">${PARTS[p]()}</g></g></svg>`;
 }
 // Head and shoulders in a circle, for notes, replies and the people list.
-export function avatarSvg(persona, size = 28) {
+export function avatarSvg(persona, size = 28, image = '') {
  const p = PARTS[persona] ? persona : 'lewis';
+ if (image) {
+  const id = rid();
+  return `<svg class="avatar" width="${size}" height="${size}" viewBox="0 0 60 60" aria-hidden="true"><defs><clipPath id="${id}"><circle cx="30" cy="30" r="29"/></clipPath></defs><image href="${image}" x="0" y="0" width="60" height="60" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/><circle cx="30" cy="30" r="29" fill="none" stroke="${INK}" stroke-width="2"/></svg>`;
+ }
  return `<svg class="avatar" width="${size}" height="${size}" viewBox="20 16 60 60" aria-hidden="true"><circle cx="50" cy="46" r="30" fill="${PERSONA_COLORS[p]}22"/><g stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${PARTS[p]().replace(/<g class="fig-(hands|pipe)">[\s\S]*?<\/g>/g, '')}</g></svg>`;
 }
