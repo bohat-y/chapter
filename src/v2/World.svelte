@@ -20,7 +20,6 @@
     <div class="world-globe">
       <Globe size={340} />
     </div>
-    <p class="world-hint">Drag to spin</p>
   </div>
 
   <label class="world-toggle">

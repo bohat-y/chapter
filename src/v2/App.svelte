@@ -3,7 +3,7 @@
   import { renderSVG } from 'uqr';
   import { icon } from './icons.js';
   import { figureSvg, avatarSvg, PERSONA_NAMES } from '../figures.js';
-  import { richText, richTextMarked, versesHtml, hydrateVerses, trunc, textOf } from '../content.js';
+  import { richText, richTextMarked, richTextOverlay, versesHtml, hydrateVerses, trunc, textOf } from '../content.js';
   import { drawingSvg, createDrawing } from '../drawing.js';
   import { resizeImage } from '../image.js';
   import { relativeDay, dayOf, time, localDay } from '../calendar.js';
@@ -16,6 +16,7 @@
   import Present from './Present.svelte';
   import Scan from './Scan.svelte';
   import { fly } from 'svelte/transition';
+  import { get } from 'svelte/store';
 
   let { stateStore, connectionStore, joinedStore, gestureStore, identity, actions } = $props();
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -68,6 +69,11 @@
   let press = null; // { id, el, x, y, pid, touch } pending press before lift
   let justDragged = false; // suppresses the click that follows a drag
   let ptr = { x: 0, y: 0 }, raf = 0;
+  // Column/row geometry captured ONCE at lift. Hit-testing against a frozen
+  // snapshot (rather than re-measuring every frame) keeps the drag smooth and
+  // stops the placeholder/cursor feedback oscillation that caused the jitter.
+  let geom = null; // [{ left, right, notes: [{ id, mid }] }]
+  const onTouchMove = (e) => { if (drag) e.preventDefault(); }; // hold the page still while dragging
 
   function cardDown(e, id) {
     if (e.button != null && e.button > 0) return;
@@ -79,6 +85,17 @@
     window.addEventListener('pointermove', onPointerMove, { passive: false });
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+  }
+  // Snapshot where every column and card sits, with the lifted card taken out of flow.
+  function captureGeom() {
+    geom = [...document.querySelectorAll('.note-col')].map((colEl) => {
+      const rect = colEl.getBoundingClientRect();
+      const notes = [...colEl.querySelectorAll('.note[data-note]')]
+        .filter((el) => el.dataset.note !== drag?.id)
+        .map((el) => { const r = el.getBoundingClientRect(); return { id: el.dataset.note, mid: r.top + r.height / 2 }; });
+      return { left: rect.left, right: rect.right, notes };
+    });
   }
   function startLift(cx, cy) {
     if (!press) return;
@@ -88,7 +105,8 @@
     dropCol = colOf(press.id);
     dropBefore = '';
     if (navigator.vibrate) try { navigator.vibrate(8); } catch (err) {}
-    updateDrop(cx, cy);
+    // Measure after the board has re-rendered without the lifted card.
+    requestAnimationFrame(() => { if (drag) { captureGeom(); updateDrop(ptr.x, ptr.y); } });
   }
   function tick() {
     raf = 0;
@@ -104,9 +122,9 @@
       return;
     }
     if (!press) return;
-    const dx = e.clientX - press.x, dy = e.clientY - press.y, far = Math.abs(dx) > 8 || Math.abs(dy) > 8;
-    if (press.touch) { if (far) { clearTimeout(press.timer); endPress(); } }           // let the feed scroll
-    else if (far) startLift(e.clientX, e.clientY);                                      // mouse: lift at once
+    const dx = e.clientX - press.x, dy = e.clientY - press.y;
+    if (press.touch) { if (Math.abs(dx) > 10 || Math.abs(dy) > 10) { clearTimeout(press.timer); endPress(); } } // a swipe scrolls the feed
+    else if (Math.abs(dx) > 6 || Math.abs(dy) > 6) startLift(e.clientX, e.clientY);                             // mouse: lift at once
   }
   function onPointerUp() { cardUp(); }
   function endPress() {
@@ -114,19 +132,15 @@
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
     window.removeEventListener('pointercancel', onPointerUp);
+    window.removeEventListener('touchmove', onTouchMove);
   }
-  // Only reassign the reactive markers when the target slot actually changes.
+  // Hit-test the frozen snapshot — no per-frame reflow, so the markers never flicker.
   function updateDrop(cx, cy) {
-    const cols = [...document.querySelectorAll('.note-col')];
-    if (!cols.length) return;
-    let col = cols[0], ci = 0;
-    cols.forEach((el, i) => { if (cx >= el.getBoundingClientRect().left - 8) { col = el; ci = i; } });
+    if (!geom || !geom.length) return;
+    let ci = 0;
+    for (let i = 0; i < geom.length; i++) if (cx >= geom[i].left - 8) ci = i;
     let before = '';
-    for (const el of col.querySelectorAll('.note[data-note]')) {
-      if (el.dataset.note === drag.id) continue;
-      const r = el.getBoundingClientRect();
-      if (cy < r.top + r.height / 2) { before = el.dataset.note; break; }
-    }
+    for (const nt of geom[ci].notes) { if (cy < nt.mid) { before = nt.id; break; } }
     if (ci !== dropCol) dropCol = ci;
     if (before !== dropBefore) dropBefore = before;
   }
@@ -134,14 +148,14 @@
     if (press?.timer) clearTimeout(press.timer);
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     if (!drag) { endPress(); return; }
-    const id = drag.id, before = dropBefore, count = boardCols;
-    drag = null; dropCol = null; dropBefore = null; endPress();
+    const id = drag.id, before = dropBefore, col = dropCol ?? 0, count = boardCols;
+    drag = null; dropCol = null; dropBefore = null; geom = null; endPress();
     justDragged = true; setTimeout(() => (justDragged = false), 0);
     const cmd = { type: 'move-note', topicId: topic.id, noteId: id, beforeId: before === '' ? null : before };
     // A single column (phone) is a plain reorder; 2–3 columns carry a placement.
     // Pin any not-yet-placed note to where it currently sits so nothing jumps.
     if (count > 1) {
-      cmd.column = dropCol / (count - 1);
+      cmd.column = col / (count - 1);
       cmd.columnCount = count;
       cmd.placements = notes.filter((x) => !validColumn(x.column)).map((x) => ({ id: x.id, column: colOf(x.id) / (count - 1) }));
     }
@@ -386,6 +400,66 @@
   }
   $effect(() => { void detailId; hlSel = null; }); // close the toolbar when the note closes
 
+  // Composing happens in a rich field: you type in a textarea whose text is
+  // transparent, and a backdrop behind it re-draws the same text with verse
+  // mentions styled and your highlights painted in — so highlighting and verse
+  // marks show right in the editor, with none of a contenteditable's quirks.
+  let draftHl = $state([]); // [{ start, end, color }] for the note being written
+  let draftSel = $state(null); // current { start, end } selection in the editor
+  let draftBubble = $state(null); // { label, text, key, left, top } verse preview above a mention
+  let prevBody = ''; // last composerBody, to keep highlights aligned as the text is edited
+  let taEl = $state(null); // the editor textarea
+  let backdropEl = $state(null); // the styled backdrop behind it
+  const overlayHtml = $derived(richTextOverlay(composerBody, draftHl));
+  const syncScroll = () => { if (backdropEl && taEl) { backdropEl.scrollTop = taEl.scrollTop; backdropEl.scrollLeft = taEl.scrollLeft; } draftBubble = null; };
+  // When the draft text changes, shift highlights past the edit and drop any the edit cut through.
+  function draftInput() {
+    const oldText = prevBody, newText = composerBody;
+    if (draftHl.length) {
+      const min = Math.min(oldText.length, newText.length);
+      let p = 0; while (p < min && oldText[p] === newText[p]) p++;
+      let suf = 0; while (suf < min - p && oldText[oldText.length - 1 - suf] === newText[newText.length - 1 - suf]) suf++;
+      const oldEnd = oldText.length - suf, delta = newText.length - oldText.length;
+      draftHl = draftHl
+        .map((h) => (h.end <= p ? h : h.start >= oldEnd ? { ...h, start: h.start + delta, end: h.end + delta } : null))
+        .filter(Boolean);
+    }
+    prevBody = newText;
+    draftSel = null; draftBubble = null;
+    requestAnimationFrame(syncScroll);
+  }
+  // Track the selection (to highlight) and show a verse bubble when the caret sits on a mention.
+  function onDraftCaret(e) {
+    const t = e.currentTarget, s = t.selectionStart, en = t.selectionEnd;
+    if (en > s) { draftSel = { start: s, end: en }; draftBubble = null; return; }
+    draftSel = null;
+    const refs = findReferences(composerBody);
+    const idx = refs.findIndex((r) => s >= r.index && s <= r.index + r.length);
+    if (idx >= 0) showDraftBubble(refs[idx], idx); else draftBubble = null;
+  }
+  async function showDraftBubble(r, nth) {
+    const span = backdropEl?.querySelectorAll('.rt-ref')?.[nth];
+    if (!span) { draftBubble = null; return; }
+    const rect = span.getBoundingClientRect(), key = refKey(r);
+    // Set the bubble first; the passage often resolves from cache before the next frame.
+    draftBubble = { label: label(r), text: 'Reading…', key, left: rect.left + rect.width / 2, top: rect.top };
+    try {
+      const vs = await loadPassage(parseKey(key), bibleVersion || undefined);
+      if (draftBubble && draftBubble.key === key) draftBubble = { ...draftBubble, text: trunc(vs.map((v) => v.text).join(' '), 160) };
+    } catch (e) { if (draftBubble && draftBubble.key === key) draftBubble = { ...draftBubble, text: 'This passage couldn’t be loaded.' }; }
+  }
+  function applyDraft(color) {
+    if (!draftSel) return;
+    const { start, end } = draftSel;
+    const list = draftHl.filter((h) => h.end <= start || h.start >= end); // replace any overlap
+    if (color) list.push({ start, end, color });
+    draftHl = list;
+    draftBubble = null;
+    // Collapse the selection so the colour shows (the native selection would hide it).
+    if (taEl) { try { taEl.setSelectionRange(end, end); } catch (e) {} }
+    draftSel = null;
+  }
+
   // Escape closes the top-most overlay (not the blocking join/welcome).
   $effect(() => {
     const h = (e) => {
@@ -458,6 +532,7 @@
   function openComposer(kind, questionId) {
     err = ''; imageData = ''; imageErr = ''; drawThick = false; drawColor = '#293d35';
     composerBody = ''; suggestErr = ''; suggested = null;
+    draftHl = []; draftSel = null; prevBody = ''; draftBubble = null;
     composer = { kind, questionId: questionId || null };
   }
   function setKind(k) { imageErr = ''; composer = { ...composer, kind: k, ...(['question', 'prayer'].includes(k) ? { questionId: null } : {}) }; }
@@ -481,7 +556,14 @@
       const fields = { type: 'add-note', topicId: topic.id, kind, body, ...(composer.questionId && kind !== 'question' ? { questionId: composer.questionId } : {}) };
       if (kind === 'sketch') fields.drawing = drawTool?.strokes || [];
       if (kind === 'image') fields.image = imageData;
+      // Carry the draft's highlights onto the note we're about to create.
+      const saveHl = draftHl.length && ['thought', 'question', 'prayer'].includes(kind) ? [...draftHl] : null;
+      const beforeIds = saveHl ? new Set(((get(stateStore)?.topics || []).find((t) => t.id === topic.id)?.notes || []).map((x) => x.id)) : null;
       await actions.command(fields);
+      if (saveHl) {
+        const created = ((get(stateStore)?.topics || []).find((t) => t.id === topic.id)?.notes || []).find((x) => !beforeIds.has(x.id) && x.authorId === identity.id);
+        if (created) { noteHl = { ...noteHl, [created.id]: saveHl }; try { storage.set('chapter.notehl.' + room, noteHl); } catch (e) {} }
+      }
       animateFig(identity.id, 'write');
       composer = null;
       if (kind !== 'question') mode = 'notes';
@@ -906,7 +988,21 @@
           {#if imageData}<img class="upload-preview" alt="" src={imageData} />{/if}
           {#if imageErr}<p class="err">{imageErr}</p>{/if}
         {/if}
-        <textarea name="body" bind:value={composerBody} maxlength="4000" required={['thought', 'question', 'prayer'].includes(composer.kind)} placeholder={composer.kind === 'question' ? 'A question for the circle…' : composer.kind === 'prayer' ? 'A prayer to hold together…' : composer.kind === 'thought' ? 'Share a thought… mention a verse like Romans 12:18' : 'Add a caption (optional)'}></textarea>
+        {#if ['question', 'thought', 'prayer'].includes(composer.kind)}
+          <div class="rt-toolbar" role="toolbar" aria-label="Highlight selected text">
+            <span class="rt-tb-label">Highlight{#if !draftSel} <em>— select text</em>{/if}</span>
+            {#each HL_COLORS as c}
+              <button type="button" class="hl-dot hc-{c}" aria-label="Highlight {c}" disabled={!draftSel} onmousedown={(e) => e.preventDefault()} onclick={() => applyDraft(c)}></button>
+            {/each}
+            <button type="button" class="hl-dot hl-clear" aria-label="Clear highlight" disabled={!draftSel && !draftHl.length} onmousedown={(e) => e.preventDefault()} onclick={() => (draftSel ? applyDraft(null) : (draftHl = []))}>{@html icon('close')}</button>
+          </div>
+          <div class="rt-field">
+            <div class="rt-backdrop" bind:this={backdropEl} aria-hidden="true">{@html overlayHtml}</div>
+            <textarea class="rt-input" name="body" bind:this={taEl} bind:value={composerBody} oninput={draftInput} onselect={onDraftCaret} onkeyup={onDraftCaret} onclick={onDraftCaret} onscroll={syncScroll} maxlength="4000" required placeholder={composer.kind === 'question' ? 'A question for the circle…' : composer.kind === 'prayer' ? 'A prayer to hold together…' : 'Share a thought… mention a verse like Romans 12:18'}></textarea>
+          </div>
+        {:else}
+          <textarea name="body" bind:value={composerBody} maxlength="4000" placeholder="Add a caption (optional)"></textarea>
+        {/if}
         {#if ['question', 'thought', 'prayer'].includes(composer.kind)}
           <div class="composer-suggest">
             <button type="button" class="text-btn" onclick={() => suggestVerses(composerBody, 'composer')} disabled={suggesting}>{@html icon('book')}{suggesting ? 'Finding verses…' : 'Suggest verses'}</button>
@@ -926,6 +1022,11 @@
       </form>
     </div>
   </div>
+  {#if draftBubble}
+    <div class="rt-bubble" style="left:{draftBubble.left}px; top:{draftBubble.top}px">
+      <b>{draftBubble.label}</b><span>{draftBubble.text}</span>
+    </div>
+  {/if}
 {/if}
 
 <!-- Edit -->

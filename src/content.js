@@ -61,6 +61,40 @@ export function richTextMarked(text, highlights = []) {
   mark(null);
   return out;
 }
+// A render for the live editor backdrop that sits behind a transparent textarea:
+// it must reproduce the text EXACTLY (same characters, same wrapping) so the two
+// stay pixel-aligned, so highlights are background-only and verse mentions are
+// styled with colour/underline — never anything that changes a glyph's width.
+export function richTextOverlay(text, highlights = []) {
+  text = String(text ?? '');
+  const hls = (highlights || []).filter((h) => Number.isFinite(h.start) && Number.isFinite(h.end) && h.end > h.start);
+  const refs = findReferences(text);
+  const refAt = (i) => refs.find((r) => r.index === i);
+  const refStarts = new Set(refs.map((r) => r.index));
+  const colorAt = (i) => { for (const h of hls) if (i >= h.start && i < h.end) return h.color; return null; };
+  let out = '', pos = 0, open = null;
+  const mark = (c) => { if (open !== c) { if (open) out += '</mark>'; if (c) out += `<mark class="rt-hl rt-${c}">`; open = c; } };
+  while (pos < text.length) {
+    const r = refAt(pos);
+    if (r) {
+      let c = null;
+      for (let k = r.index; k < r.index + r.length; k++) { const cc = colorAt(k); if (cc) { c = cc; break; } }
+      mark(c);
+      out += `<span class="rt-ref">${esc(r.text)}</span>`;
+      pos = r.index + r.length;
+    } else {
+      const c = colorAt(pos);
+      mark(c);
+      let end = pos + 1;
+      while (end < text.length && colorAt(end) === c && !refStarts.has(end)) end++;
+      out += esc(text.slice(pos, end));
+      pos = end;
+    }
+  }
+  mark(null);
+  if (text.endsWith('\n')) out += '​'; // mirror the blank line a textarea keeps
+  return out;
+}
 export function versesHtml(text, { max = 3, compact = true } = {}) {
   const seen = new Set(),
     refs = findReferences(text)

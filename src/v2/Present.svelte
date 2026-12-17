@@ -52,7 +52,6 @@
           <span class="present-dots" aria-hidden="true">{#each Array(qCount) as _, i}<i class:on={i === qIndex}></i>{/each}</span>
           <button class="present-navbtn next" aria-label="Next question" disabled={qIndex >= qCount - 1} onclick={() => onNext?.()}>{@html icon('right')}</button>
         </div>
-        <span class="present-hint">Use ← → (or tap) to move through questions</span>
       {/if}
     {:else}
       <p class="present-q">A little room for conversation.</p>
