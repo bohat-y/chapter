@@ -23,9 +23,10 @@ const client = roomClient(room, identity, {
 const actions = {
   command: (cmd) => client.command(cmd),
   memberRequest: (endpoint, fields) => client.memberRequest(endpoint, fields),
-  async join(name, persona) {
+  async join(name, persona, image) {
     const existing = get(stateStore)?.members.find((m) => m.id === identity.id);
-    await client.command(existing ? { type: 'profile', name, persona } : { type: 'join', name, persona });
+    const base = existing ? { type: 'profile', name, persona } : { type: 'join', name, persona };
+    await client.command(image ? { ...base, image } : base);
     Object.assign(identity, { name, persona });
     storage.set('chapter.identity', identity);
     joinedStore.set(true);

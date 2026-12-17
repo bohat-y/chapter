@@ -5,12 +5,13 @@
   import { figureSvg, avatarSvg, PERSONA_NAMES } from '../figures.js';
   import { richText, richTextMarked, richTextOverlay, versesHtml, hydrateVerses, trunc, textOf } from '../content.js';
   import { drawingSvg, createDrawing } from '../drawing.js';
-  import { resizeImage } from '../image.js';
+  import { resizeImage, resizeAvatar, resizeAvatarFromUrl } from '../image.js';
   import { relativeDay, dayOf, time, localDay } from '../calendar.js';
   import { room, storage } from '../session.js';
   import { parseKey, label, refKey, findReferences, passage as loadPassage, VERSIONS, preferredVersion, setPreferredVersion } from '../bible.js';
   import Plan from './Plan.svelte';
   import VersePopover from './VersePopover.svelte';
+  import { noteDrag } from './noteDrag.js';
   import Join from './Join.svelte';
   import World from './World.svelte';
   import Present from './Present.svelte';
@@ -49,119 +50,34 @@
   let profile = $state(false);
   let profilePersona = $state('lewis');
   let profileTag = $state('');
+  let profileImage = $state('');
+  let profileImgLink = $state('');
+  let profileImgErr = $state('');
+  let profileImgBusy = $state(false);
+  let drawerOpen = $state(false);
   let scanning = $state(false);
   let suggesting = $state(false);
   let suggested = $state(null); // { forId, refs: [] }
   let suggestErr = $state('');
   let composerBody = $state('');
-  // Drag a note card itself into any column and position. Hold-to-lift on touch
-  // (so the feed can still scroll); press-and-move on a mouse. The reducer stores
-  // a normalized column (0–1) plus reading order, so placements survive 2/3-col screens.
-  const validColumn = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
-  // `drag` is set once at lift and never reassigned while moving, so the board does
-  // not re-render on every pointer event; the ghost follows the pointer by writing
-  // its transform straight to the DOM in a rAF, and the drop markers (dropCol /
-  // dropBefore) change only when they actually cross a boundary.
-  let drag = $state(null); // { id, w, h, gx, gy, x0, y0 } while a card is lifted
-  let dropCol = $state(null); // target column index
-  let dropBefore = $state(null); // note id to drop before, '' = end of column
-  let ghostEl = $state(null); // the floating card, positioned directly
-  let press = null; // { id, el, x, y, pid, touch } pending press before lift
-  let justDragged = false; // suppresses the click that follows a drag
-  let ptr = { x: 0, y: 0 }, raf = 0;
-  // Column/row geometry captured ONCE at lift. Hit-testing against a frozen
-  // snapshot (rather than re-measuring every frame) keeps the drag smooth and
-  // stops the placeholder/cursor feedback oscillation that caused the jitter.
-  let geom = null; // [{ left, right, notes: [{ id, mid }] }]
-  const onTouchMove = (e) => { if (drag) e.preventDefault(); }; // hold the page still while dragging
-
-  function cardDown(e, id) {
-    if (e.button != null && e.button > 0) return;
-    if (e.target.closest('button, a, input, textarea, .verse-ref, .version-tag')) return;
-    const touch = e.pointerType === 'touch';
-    press = { id, el: e.currentTarget, x: e.clientX, y: e.clientY, pid: e.pointerId, touch };
-    if (touch) press.timer = setTimeout(() => startLift(press.x, press.y), 240);
-    // Listen on the window: the card itself leaves the DOM once it's lifted.
-    window.addEventListener('pointermove', onPointerMove, { passive: false });
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
-    window.addEventListener('touchmove', onTouchMove, { passive: false });
-  }
-  // Snapshot where every column and card sits, with the lifted card taken out of flow.
-  function captureGeom() {
-    geom = [...document.querySelectorAll('.note-col')].map((colEl) => {
-      const rect = colEl.getBoundingClientRect();
-      const notes = [...colEl.querySelectorAll('.note[data-note]')]
-        .filter((el) => el.dataset.note !== drag?.id)
-        .map((el) => { const r = el.getBoundingClientRect(); return { id: el.dataset.note, mid: r.top + r.height / 2 }; });
-      return { left: rect.left, right: rect.right, notes };
+  // Note dragging is ported from v1 (see ./noteDrag.js + ../layout.js): the card
+  // stays put as a placeholder while a clone is lifted, the list captures the
+  // pointer (so it is smooth and works on touch), and the masonry re-layouts with
+  // a FLIP animation. Dropping sends the same move-note command as before.
+  let dragCtl = null;
+  function noteBoard(node) {
+    dragCtl = noteDrag(node, {
+      scroller: () => scrollEl,
+      canMove: () => !selectedMember,
+      canInteract: () => true,
+      notesById: () => new Map((topic?.notes || []).map((x) => [x.id, x])),
+      onDrop: (noteId, beforeId, placement) => actions.command({ type: 'move-note', topicId: topic.id, noteId, beforeId, ...placement }),
+      onMenu: (id) => openDetail(id),
+      onError: (m) => toastMsg(m || 'That spot just changed — try again.'),
     });
+    return { destroy() { dragCtl?.destroy(); dragCtl = null; } };
   }
-  function startLift(cx, cy) {
-    if (!press) return;
-    const r = press.el.getBoundingClientRect();
-    drag = { id: press.id, w: r.width, h: r.height, gx: cx - r.left, gy: cy - r.top, x0: cx, y0: cy };
-    ptr = { x: cx, y: cy };
-    dropCol = colOf(press.id);
-    dropBefore = '';
-    if (navigator.vibrate) try { navigator.vibrate(8); } catch (err) {}
-    // Measure after the board has re-rendered without the lifted card.
-    requestAnimationFrame(() => { if (drag) { captureGeom(); updateDrop(ptr.x, ptr.y); } });
-  }
-  function tick() {
-    raf = 0;
-    if (!drag) return;
-    if (ghostEl) ghostEl.style.transform = `translate3d(${ptr.x - drag.gx}px, ${ptr.y - drag.gy}px, 0)`;
-    updateDrop(ptr.x, ptr.y);
-  }
-  function onPointerMove(e) {
-    if (drag) {
-      ptr = { x: e.clientX, y: e.clientY };
-      if (!raf) raf = requestAnimationFrame(tick);
-      e.preventDefault();
-      return;
-    }
-    if (!press) return;
-    const dx = e.clientX - press.x, dy = e.clientY - press.y;
-    if (press.touch) { if (Math.abs(dx) > 10 || Math.abs(dy) > 10) { clearTimeout(press.timer); endPress(); } } // a swipe scrolls the feed
-    else if (Math.abs(dx) > 6 || Math.abs(dy) > 6) startLift(e.clientX, e.clientY);                             // mouse: lift at once
-  }
-  function onPointerUp() { cardUp(); }
-  function endPress() {
-    press = null;
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerup', onPointerUp);
-    window.removeEventListener('pointercancel', onPointerUp);
-    window.removeEventListener('touchmove', onTouchMove);
-  }
-  // Hit-test the frozen snapshot — no per-frame reflow, so the markers never flicker.
-  function updateDrop(cx, cy) {
-    if (!geom || !geom.length) return;
-    let ci = 0;
-    for (let i = 0; i < geom.length; i++) if (cx >= geom[i].left - 8) ci = i;
-    let before = '';
-    for (const nt of geom[ci].notes) { if (cy < nt.mid) { before = nt.id; break; } }
-    if (ci !== dropCol) dropCol = ci;
-    if (before !== dropBefore) dropBefore = before;
-  }
-  async function cardUp() {
-    if (press?.timer) clearTimeout(press.timer);
-    if (raf) { cancelAnimationFrame(raf); raf = 0; }
-    if (!drag) { endPress(); return; }
-    const id = drag.id, before = dropBefore, col = dropCol ?? 0, count = boardCols;
-    drag = null; dropCol = null; dropBefore = null; geom = null; endPress();
-    justDragged = true; setTimeout(() => (justDragged = false), 0);
-    const cmd = { type: 'move-note', topicId: topic.id, noteId: id, beforeId: before === '' ? null : before };
-    // A single column (phone) is a plain reorder; 2–3 columns carry a placement.
-    // Pin any not-yet-placed note to where it currently sits so nothing jumps.
-    if (count > 1) {
-      cmd.column = col / (count - 1);
-      cmd.columnCount = count;
-      cmd.placements = notes.filter((x) => !validColumn(x.column)).map((x) => ({ id: x.id, column: colOf(x.id) / (count - 1) }));
-    }
-    try { await actions.command(cmd); }
-    catch (err) { toastMsg('That spot just changed — try again.'); }
-  }
+  const relayout = () => dragCtl?.relayout();
   let people = $state(false);
   let versionSheet = $state(false);
   let rename = $state(false);
@@ -201,36 +117,9 @@
   const visible = $derived((topic?.notes || []).filter((x) => !x.deleted));
   const questions = $derived(visible.filter((x) => x.kind === 'question' && (!selectedMember || x.authorId === selectedMember)));
   const notes = $derived(orderedNotes(topic?.notes || []).filter((x) => !selectedMember || x.authorId === selectedMember));
-  // Notes live on a column board. A placed note keeps its normalized column; an
-  // unplaced one is spread left-to-right so the board stays balanced until moved.
-  // The column count adapts to the screen — 3 on desktop, 2 on a tablet, 1 on a
-  // phone — rather than freezing to whatever width a note was last placed on.
-  const boardCols = $derived(vw >= 1024 ? 3 : vw >= 680 ? 2 : 1);
-  const colAssign = $derived.by(() => {
-    const cols = boardCols, map = new Map();
-    let fill = 0;
-    for (const note of notes) {
-      const ci = validColumn(note.column) ? Math.round(note.column * (cols - 1)) : fill++ % cols;
-      map.set(note.id, Math.min(Math.max(ci, 0), cols - 1));
-    }
-    return map;
-  });
-  const colOf = (id) => colAssign.get(id) ?? 0;
-  const board = $derived.by(() => {
-    const cols = Array.from({ length: boardCols }, () => []);
-    for (const note of notes) cols[colOf(note.id)].push(note);
-    return cols;
-  });
-  // Board with the lifted card removed and a placeholder shown at the drop target.
-  const boardView = $derived.by(() => {
-    const cols = board.map((c) => c.filter((note) => !drag || note.id !== drag.id).map((note) => ({ note })));
-    if (drag && dropCol != null && cols[dropCol]) {
-      const col = cols[dropCol];
-      const idx = dropBefore === '' ? col.length : col.findIndex((x) => x.note.id === dropBefore);
-      col.splice(idx < 0 ? col.length : idx, 0, { ph: true });
-    }
-    return cols;
-  });
+  // Re-run the masonry layout whenever the set of notes, the view or the width
+  // changes (the drag controller owns the actual positioning — see noteBoard).
+  $effect(() => { void notes; void mode; void vw; void sideOpen; void view; if (dragCtl) requestAnimationFrame(relayout); });
   const answers = $derived.by(() => {
     const m = new Map();
     for (const x of visible) if (x.questionId) m.set(x.questionId, (m.get(x.questionId) || 0) + 1);
@@ -257,7 +146,7 @@
   let scrollEl;
   $effect(() => {
     void mode; void qIndex; void notes.length; void topic?.id;
-    if (scrollEl) hydrateVerses(scrollEl);
+    if (scrollEl) hydrateVerses(scrollEl).then(relayout); // card heights change as passages fill in
   });
   $effect(() => { void detailId; if (detailId) hydrateVerses(document); });
   $effect(() => { if (passage) hydrateVerses(document, passage.version || undefined); });
@@ -442,11 +331,27 @@
     if (!span) { draftBubble = null; return; }
     const rect = span.getBoundingClientRect(), key = refKey(r);
     // Set the bubble first; the passage often resolves from cache before the next frame.
-    draftBubble = { label: label(r), text: 'Reading…', key, left: rect.left + rect.width / 2, top: rect.top };
+    draftBubble = { label: label(r), text: 'Reading…', key, cx: rect.left + rect.width / 2, top: rect.top, bottom: rect.bottom };
     try {
       const vs = await loadPassage(parseKey(key), bibleVersion || undefined);
       if (draftBubble && draftBubble.key === key) draftBubble = { ...draftBubble, text: trunc(vs.map((v) => v.text).join(' '), 160) };
     } catch (e) { if (draftBubble && draftBubble.key === key) draftBubble = { ...draftBubble, text: 'This passage couldn’t be loaded.' }; }
+  }
+  // Place the verse bubble by the mention, clamped on-screen; flip below when there
+  // isn't room above (so it stays visible on a small phone).
+  function placeBubble(node, b) {
+    const apply = (b) => {
+      const w = node.offsetWidth, h = node.offsetHeight, m = 8, vw = window.innerWidth, vh = window.innerHeight;
+      const left = Math.min(Math.max(b.cx, m + w / 2), vw - m - w / 2);
+      const above = b.top - h - 12 > m;
+      let top = above ? b.top - h - 12 : b.bottom + 12;
+      top = Math.min(Math.max(top, m), vh - h - m);
+      node.style.left = `${left}px`; node.style.top = `${top}px`;
+      node.style.setProperty('--tail', `${b.cx - left}px`);
+      node.classList.toggle('below', !above);
+    };
+    requestAnimationFrame(() => apply(b));
+    return { update: (b) => requestAnimationFrame(() => apply(b)) };
   }
   function applyDraft(color) {
     if (!draftSel) return;
@@ -489,6 +394,15 @@
     void el.offsetWidth;
     el.classList.add(type);
     setTimeout(() => el.classList.remove(type), 1600);
+    if (type === 'write' && !reduceMotion) {
+      el.querySelector('.fig-writing')?.remove();
+      const b = document.createElement('span');
+      b.className = 'fig-writing';
+      b.setAttribute('aria-hidden', 'true');
+      b.innerHTML = '<i></i><i></i><i></i>';
+      el.appendChild(b);
+      setTimeout(() => b.remove(), 1700);
+    }
   }
   $effect(() => {
     const g = gesture$;
@@ -580,16 +494,31 @@
     try { const { versions } = await actions.memberRequest('history', { topicId: topic.id, noteId: note.id }); history = { note, versions }; }
     catch (e) { err = e.message; }
   }
-  function openProfile() { err = ''; profilePersona = member(identity.id)?.persona || identity.persona || 'lewis'; profileTag = member(identity.id)?.tag || ''; menu = false; profile = true; }
+  function openProfile() { err = ''; profilePersona = member(identity.id)?.persona || identity.persona || 'lewis'; profileTag = member(identity.id)?.tag || ''; profileImage = member(identity.id)?.image || ''; profileImgLink = ''; profileImgErr = ''; menu = false; drawerOpen = false; profile = true; }
   async function saveProfile(form) {
     const name = String(new FormData(form).get('name') || '').trim();
     if (!name) return;
     try {
-      await actions.command({ type: 'profile', name, persona: profilePersona, tag: profileTag || null });
+      await actions.command({ type: 'profile', name, persona: profilePersona, tag: profileTag || null, image: profileImage || '' });
       Object.assign(identity, { name, persona: profilePersona });
       storage.set('chapter.identity', identity);
       profile = false;
     } catch (e) { err = e.message; }
+  }
+  async function pickAvatarFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    profileImgErr = ''; profileImgBusy = true;
+    try { profileImage = await resizeAvatar(file); } catch (ex) { profileImgErr = ex.message; }
+    profileImgBusy = false;
+  }
+  async function useAvatarLink() {
+    const url = profileImgLink.trim();
+    if (!url || profileImgBusy) return;
+    profileImgErr = ''; profileImgBusy = true;
+    try { profileImage = await resizeAvatarFromUrl(url); profileImgLink = ''; } catch (ex) { profileImgErr = ex.message; }
+    profileImgBusy = false;
   }
   async function addScanned(qs) {
     try {
@@ -702,20 +631,19 @@
   {#if mt}<span class="mtag mtag-{mt}">{mt === 'speaker' ? 'Speaker' : 'Guest'}</span>{/if}
 {/snippet}
 
-{#snippet noteCard(note, ghost = false)}
+{#snippet noteCard(note)}
   {@const q = note.questionId && visible.find((x) => x.id === note.questionId)}
-  <article class="note" class:prayer={note.kind === 'prayer'} class:lifted={!ghost && drag?.id === note.id} class:ghost data-note={note.id} role="button" tabindex="0"
-    onpointerdown={ghost ? undefined : (e) => cardDown(e, note.id)}
-    onclick={ghost ? undefined : () => { if (!justDragged) openDetail(note.id); }}
-    onkeydown={ghost ? undefined : (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(note.id); } }}>
+  <article class="note" class:prayer={note.kind === 'prayer'} data-note={note.id} role="button" tabindex="0"
+    onclick={() => openDetail(note.id)}
+    onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(note.id); } }}>
     <div class="note-head">
-      {@html avatarSvg(member(note.authorId)?.persona || 'lewis', 30)}
+      {@html avatarSvg(member(note.authorId)?.persona || 'lewis', 30, member(note.authorId)?.image)}
       <b>{nameOf(note.authorId)}</b>{@render memberBadge(note.authorId)}<time>{time(note.createdAt)}</time>
     </div>
     {#if note.kind === 'prayer'}<span class="prayer-tag">{@html icon('pray')}Prayer</span>{/if}
     {#if q}<button class="answering" onclick={(e) => { e.stopPropagation(); mode = 'now'; qIndex = questions.findIndex((x) => x.id === q.id); }}>{@html icon('question')}<span>{trunc(q.body, 60)}</span></button>{/if}
     {#if note.drawing}<div class="note-sketch">{@html drawingSvg(note.drawing, note.sketchLabels)}</div>{/if}
-    {#if note.image}<img class="note-img" src={note.image} alt={note.body || 'Photo'} />{/if}
+    {#if note.image}<img class="note-img" src={note.image} alt={note.body || 'Photo'} onload={relayout} />{/if}
     {#if textOf(note)}<p class="note-body">{@html richTextMarked(textOf(note), noteHighlights(note.id))}</p>{/if}
     {@html versesHtml(textOf(note), { max: 3 })}
     <div class="note-foot">
@@ -736,6 +664,7 @@
 {:else}
   <div class="app" class:wide>
     <header class="topbar" class:wide>
+      {#if !wide}<button class="drawer-toggle" aria-label="Gatherings and your profile" onclick={() => (drawerOpen = true)}>{@html icon('panel')}</button>{/if}
       <button class="title-btn" onclick={() => (menu = true)}>
         <span class="title-line"><span class="t-title">{topic.title}</span>{@html icon('down')}</span>
         <span class="t-sub">{n.name} · {relativeDay(dayOf(topic))}</span>
@@ -774,7 +703,7 @@
           <svg class="heart-float" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="#c27a7e" stroke="#2f2a26" stroke-width="1.6"></path></svg>
           <div class="figs">
             {#each members.slice(0, 10) as m, i (m.id)}
-              <button class="fig" data-member={m.id} class:rowed={members.length > 7} class:selected={selectedMember === m.id} style="--i:{i}" title="{nameOf(m.id)}’s notes" aria-label="{nameOf(m.id)}’s notes" onclick={() => (selectedMember = selectedMember === m.id ? null : m.id)}>{@html figureSvg(m.persona)}</button>
+              <button class="fig" data-member={m.id} class:rowed={members.length > 7} class:selected={selectedMember === m.id} style="--i:{i}" title="{nameOf(m.id)}’s notes" aria-label="{nameOf(m.id)}’s notes" onclick={() => (selectedMember = selectedMember === m.id ? null : m.id)}>{@html figureSvg(m.persona, { image: m.image })}</button>
             {/each}
           </div>
           <div class="table-bar">
@@ -795,7 +724,10 @@
 
 
         {#if selectedMember}
-          <div class="filter-banner"><span>Showing {nameOf(selectedMember)}’s notes</span><button class="chip" onclick={() => (selectedMember = null)}>{@html icon('close')}Everyone</button></div>
+          <button class="viewing-pill" onclick={() => (selectedMember = null)} title="Show everyone">
+            {@html avatarSvg(member(selectedMember)?.persona || 'lewis', 20, member(selectedMember)?.image)}
+            <span><b>{nameOf(selectedMember)}</b>’s notes</span>{@html icon('close')}
+          </button>
         {/if}
         <div class="segment" role="tablist">
           <button role="tab" aria-selected={mode === 'now'} onclick={() => (mode = 'now')}>{@html icon('clock')}Now</button>
@@ -833,18 +765,9 @@
           {#if mode === 'notes' || wide}
             {#if wide}<div class="notes-head"><span class="notes-h">{@html icon('note')}Notes{#if notes.length} · {notes.length}{/if}</span><button class="btn ghost sm" onclick={() => openComposer('thought', current ? current.id : null)}>{@html icon('plus')}Add a note</button></div>{/if}
             {#if notes.length}
-            <div class="note-board" class:dragging={drag} style="--cols:{boardCols}">
-              {#each boardView as col, ci}
-                <div class="note-col" class:drop-target={drag && ci === dropCol} data-col={ci}>
-                  {#each col as item (item.ph ? 'ph' : item.note.id)}
-                    {#if item.ph}
-                      <div class="note-ph" style="height:{drag.h}px"></div>
-                    {:else}
-                      {@render noteCard(item.note)}
-                    {/if}
-                  {/each}
-                </div>
-              {/each}
+            <div class="note-list" use:noteBoard>
+              {#each [0, 1, 2] as slot}<div class="drop-slot" data-slot={slot} hidden aria-hidden="true">Drop here</div>{/each}
+              {#each notes as note (note.id)}{@render noteCard(note)}{/each}
             </div>
             {:else}
             <div class="empty">No notes yet. Mention a verse like <b>John 3:16</b> and its text appears with your note.</div>
@@ -855,6 +778,30 @@
         <button class="jot" onclick={() => openComposer('thought', mode === 'now' && current ? current.id : null)}>{@html icon('plus')}Jot a note</button>
       </div>
     </main>
+
+    {#if wide}
+      <button class="me-card" onclick={openProfile} aria-label="Edit your profile">
+        {@html avatarSvg(member(identity.id)?.persona || 'lewis', 40, member(identity.id)?.image)}
+        <span class="me-body"><b>{member(identity.id)?.name && member(identity.id)?.name !== 'You' ? member(identity.id).name : 'You'}</b><span>{PERSONA_NAMES[member(identity.id)?.persona || 'lewis']}</span></span>
+        {@html icon('edit')}
+      </button>
+    {:else}
+      <div class="drawer-scrim" class:open={drawerOpen} onclick={() => (drawerOpen = false)} aria-hidden="true"></div>
+      <aside class="drawer" class:open={drawerOpen} aria-label="Gatherings and your profile">
+        <div class="drawer-list">
+          <div class="side-head"><span class="side-h">{@html icon('calendar')}Gatherings</span><button class="icon-btn" aria-label="Close" onclick={() => (drawerOpen = false)}>{@html icon('close')}</button></div>
+          {#each sideTopics as t (t.id)}
+            <button class="side-topic" class:on={t.id === topic.id} onclick={() => { selectedTopicId = t.id; mode = 'now'; qIndex = 0; drawerOpen = false; }}>{@html icon(t.id === topic.id ? 'heart' : 'note')}<span class="side-body"><span class="side-title">{t.title}</span><span class="side-date">{relativeDay(dayOf(t))}</span></span></button>
+          {/each}
+          <button class="side-topic" onclick={() => { drawerOpen = false; view = 'plan'; }}>{@html icon('plus')}<span class="side-body"><span class="side-title">Plan a gathering</span></span></button>
+        </div>
+        <button class="me-card drawer-me" onclick={openProfile} aria-label="Edit your profile">
+          {@html avatarSvg(member(identity.id)?.persona || 'lewis', 40, member(identity.id)?.image)}
+          <span class="me-body"><b>{member(identity.id)?.name && member(identity.id)?.name !== 'You' ? member(identity.id).name : 'You'}</b><span>{PERSONA_NAMES[member(identity.id)?.persona || 'lewis']}</span></span>
+          {@html icon('edit')}
+        </button>
+      </aside>
+    {/if}
   </div>
 {/if}
 
@@ -884,12 +831,6 @@
   />
 {/if}
 
-<!-- The lifted note card, following the pointer (positioned straight from the DOM) -->
-{#if drag}
-  {@const gnote = notes.find((x) => x.id === drag.id)}
-  {#if gnote}<div class="note-ghost" bind:this={ghostEl} style="width:{drag.w}px; transform: translate3d({drag.x0 - drag.gx}px, {drag.y0 - drag.gy}px, 0)">{@render noteCard(gnote, true)}</div>{/if}
-{/if}
-
 <!-- Note / question detail -->
 {#if detail}
   {@const own = detail.authorId === identity.id}
@@ -897,7 +838,7 @@
   <div class="scrim" onclick={(e) => { if (e.target === e.currentTarget) detailId = null; }}>
     <div class="sheet tall" role="dialog" aria-label={detail.kind === 'question' ? 'Question' : 'Note'}>
       <div class="detail-head">
-        {@html avatarSvg(member(detail.authorId)?.persona || 'lewis', 34)}
+        {@html avatarSvg(member(detail.authorId)?.persona || 'lewis', 34, member(detail.authorId)?.image)}
         <div><b>{nameOf(detail.authorId)}</b>{@render memberBadge(detail.authorId)}<span class="sub">{relativeDay(dayOf(topic))} · {time(detail.createdAt)}{#if detail.editedAt} · edited{/if}</span></div>
         <button class="icon-btn" aria-label="Close" onclick={() => (detailId = null)}>{@html icon('close')}</button>
       </div>
@@ -938,14 +879,14 @@
       {#if detail.kind === 'question' && detailAnswers.length}
         <section class="thread"><h3>Answers · {detailAnswers.length}</h3>
           {#each detailAnswers as a (a.id)}
-            <button class="answer-row" onclick={() => openDetail(a.id)}>{@html avatarSvg(member(a.authorId)?.persona || 'lewis', 24)}<span><b>{nameOf(a.authorId)}</b> {trunc(textOf(a) || 'Sketch', 80)}</span></button>
+            <button class="answer-row" onclick={() => openDetail(a.id)}>{@html avatarSvg(member(a.authorId)?.persona || 'lewis', 24, member(a.authorId)?.image)}<span><b>{nameOf(a.authorId)}</b> {trunc(textOf(a) || 'Sketch', 80)}</span></button>
           {/each}
         </section>
       {/if}
 
       <section class="thread"><h3>Replies{#if detail.replies?.length} · {detail.replies.length}{/if}</h3>
         {#each detail.replies || [] as r (r.id)}
-          <div class="reply">{@html avatarSvg(member(r.authorId)?.persona || 'lewis', 24)}<div><div class="reply-author">{nameOf(r.authorId)} <time>{time(r.createdAt)}</time></div><p>{@html richText(r.body)}</p>{@html versesHtml(r.body, { max: 2 })}</div></div>
+          <div class="reply">{@html avatarSvg(member(r.authorId)?.persona || 'lewis', 24, member(r.authorId)?.image)}<div><div class="reply-author">{nameOf(r.authorId)} <time>{time(r.createdAt)}</time></div><p>{@html richText(r.body)}</p>{@html versesHtml(r.body, { max: 2 })}</div></div>
         {:else}
           <p class="muted">No replies yet.</p>
         {/each}
@@ -989,13 +930,6 @@
           {#if imageErr}<p class="err">{imageErr}</p>{/if}
         {/if}
         {#if ['question', 'thought', 'prayer'].includes(composer.kind)}
-          <div class="rt-toolbar" role="toolbar" aria-label="Highlight selected text">
-            <span class="rt-tb-label">Highlight{#if !draftSel} <em>— select text</em>{/if}</span>
-            {#each HL_COLORS as c}
-              <button type="button" class="hl-dot hc-{c}" aria-label="Highlight {c}" disabled={!draftSel} onmousedown={(e) => e.preventDefault()} onclick={() => applyDraft(c)}></button>
-            {/each}
-            <button type="button" class="hl-dot hl-clear" aria-label="Clear highlight" disabled={!draftSel && !draftHl.length} onmousedown={(e) => e.preventDefault()} onclick={() => (draftSel ? applyDraft(null) : (draftHl = []))}>{@html icon('close')}</button>
-          </div>
           <div class="rt-field">
             <div class="rt-backdrop" bind:this={backdropEl} aria-hidden="true">{@html overlayHtml}</div>
             <textarea class="rt-input" name="body" bind:this={taEl} bind:value={composerBody} oninput={draftInput} onselect={onDraftCaret} onkeyup={onDraftCaret} onclick={onDraftCaret} onscroll={syncScroll} maxlength="4000" required placeholder={composer.kind === 'question' ? 'A question for the circle…' : composer.kind === 'prayer' ? 'A prayer to hold together…' : 'Share a thought… mention a verse like Romans 12:18'}></textarea>
@@ -1015,6 +949,15 @@
           {#if suggestErr && suggested?.forId === 'composer'}<p class="err">{suggestErr}</p>{/if}
         {/if}
         <p class="err">{err}</p>
+        {#if ['question', 'thought', 'prayer'].includes(composer.kind)}
+          <div class="rt-toolbar" role="toolbar" aria-label="Highlight selected text">
+            <span class="rt-tb-label">Highlight{#if !draftSel} <em>— select text</em>{/if}</span>
+            {#each HL_COLORS as c}
+              <button type="button" class="hl-dot hc-{c}" aria-label="Highlight {c}" disabled={!draftSel} onmousedown={(e) => e.preventDefault()} onclick={() => applyDraft(c)}></button>
+            {/each}
+            <button type="button" class="hl-dot hl-clear" aria-label="Clear highlight" disabled={!draftSel && !draftHl.length} onmousedown={(e) => e.preventDefault()} onclick={() => (draftSel ? applyDraft(null) : (draftHl = []))}>{@html icon('close')}</button>
+          </div>
+        {/if}
         <div class="sheet-actions">
           <button type="button" class="btn ghost" onclick={() => (composer = null)}>Cancel</button>
           <button type="submit" class="btn primary">{composer.kind === 'question' ? 'Ask' : 'Post'}</button>
@@ -1023,7 +966,7 @@
     </div>
   </div>
   {#if draftBubble}
-    <div class="rt-bubble" style="left:{draftBubble.left}px; top:{draftBubble.top}px">
+    <div class="rt-bubble" use:placeBubble={draftBubble}>
       <b>{draftBubble.label}</b><span>{draftBubble.text}</span>
     </div>
   {/if}
@@ -1075,7 +1018,7 @@
         <button onclick={() => { menu = false; scanning = true; }}>{@html icon('image')}<span class="mi-body"><b>Scan a sheet</b><span>Pull discussion points from a photo into this gathering</span></span></button>
         <span class="menu-section">This circle</span>
         <button onclick={() => { menu = false; people = true; }}>{@html icon('people')}People · {members.length}</button>
-        <button onclick={openProfile}>{@html avatarSvg(member(identity.id)?.persona || 'lewis', 24)}Your name &amp; figure</button>
+        <button onclick={openProfile}>{@html avatarSvg(member(identity.id)?.persona || 'lewis', 24, member(identity.id)?.image)}Your name, figure &amp; photo</button>
         <button onclick={() => { menu = false; rename = true; }}>{@html icon('edit')}Rename circle</button>
         <button onclick={() => { menu = false; versionSheet = true; }}>{@html icon('book')}Bible version · {VERSIONS[bibleVersion].short}</button>
         <button onclick={exportNotebook}>{@html icon('export')}Export notebook</button>
@@ -1095,6 +1038,20 @@
         <input name="name" required maxlength="30" value={member(identity.id)?.name && member(identity.id)?.name !== 'You' ? member(identity.id).name : ''} autocomplete="given-name" />
         <div class="field-label">Figure</div>
         {@render figurePicker(profilePersona, (p) => (profilePersona = p))}
+        <div class="field-label">Your photo <span class="opt">Optional</span></div>
+        <div class="avatar-edit">
+          <div class="avatar-preview">{@html avatarSvg(profilePersona, 56, profileImage)}</div>
+          <div class="avatar-actions">
+            <label class="btn ghost sm file-btn">{@html icon('image')}{profileImage ? 'Change photo' : 'Upload photo'}<input type="file" accept="image/png,image/jpeg,image/webp" onchange={pickAvatarFile} hidden /></label>
+            {#if profileImage}<button type="button" class="btn ghost sm" onclick={() => (profileImage = '')}>{@html icon('close')}Remove</button>{/if}
+          </div>
+        </div>
+        <div class="avatar-link">
+          <input type="url" placeholder="…or paste an image link" bind:value={profileImgLink} />
+          <button type="button" class="btn ghost sm" onclick={useAvatarLink} disabled={profileImgBusy || !profileImgLink.trim()}>Use</button>
+        </div>
+        {#if profileImgBusy}<p class="small-note">Shrinking your photo…</p>{/if}
+        {#if profileImgErr}<p class="err">{profileImgErr}</p>{/if}
         <div class="field-label">At the table <span class="opt">Optional</span></div>
         <div class="tag-pick" role="radiogroup" aria-label="How you join">
           <button type="button" role="radio" aria-checked={profileTag === ''} onclick={() => (profileTag = '')}>Member</button>
@@ -1115,7 +1072,7 @@
       <h2>People · {members.length}</h2>
       <div class="people">
         {#each members as m (m.id)}
-          <div class="person">{@html avatarSvg(m.persona, 38)}<div><b>{nameOf(m.id)}</b>{@render memberBadge(m.id)}<span class="psub">{PERSONA_NAMES[m.persona]}{#if m.sample} · sample{/if}</span></div></div>
+          <div class="person">{@html avatarSvg(m.persona, 38, m.image)}<div><b>{nameOf(m.id)}</b>{@render memberBadge(m.id)}<span class="psub">{PERSONA_NAMES[m.persona]}{#if m.sample} · sample{/if}</span></div></div>
         {/each}
       </div>
       <div class="sheet-actions"><button class="btn ghost" onclick={() => { people = false; invite = true; }}>{@html icon('invite')}Invite</button></div>

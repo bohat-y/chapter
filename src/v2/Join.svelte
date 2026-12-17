@@ -1,6 +1,7 @@
 <script>
-  import { figureSvg, PERSONA_NAMES } from '../figures.js';
+  import { figureSvg, avatarSvg, PERSONA_NAMES } from '../figures.js';
   import { PERSONAS } from '../../shared/state.js';
+  import { resizeAvatar, resizeAvatarFromUrl } from '../image.js';
 
   let { flow = 'chair', circleName, members = [], identity, onJoin } = $props();
 
@@ -15,6 +16,27 @@
   let err = $state('');
   let phase = $state('join'); // arch flow: join -> knock -> open -> zoom
   let fit = $state(1);
+  let image = $state('');
+  let imgLink = $state('');
+  let imgErr = $state('');
+  let imgBusy = $state(false);
+  let showPhoto = $state(false);
+
+  async function pickPhoto(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    imgErr = ''; imgBusy = true;
+    try { image = await resizeAvatar(file); } catch (ex) { imgErr = ex.message; }
+    imgBusy = false;
+  }
+  async function usePhotoLink() {
+    const url = imgLink.trim();
+    if (!url || imgBusy) return;
+    imgErr = ''; imgBusy = true;
+    try { image = await resizeAvatarFromUrl(url); imgLink = ''; } catch (ex) { imgErr = ex.message; }
+    imgBusy = false;
+  }
 
   const reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const inviter = $derived(members.find((m) => m.name && m.name !== 'You')?.name || 'Your circle');
@@ -64,7 +86,7 @@
         phase = 'zoom';
         await wait(620);
       }
-      await onJoin(nm, persona);
+      await onJoin(nm, persona, image);
     } catch (ex) {
       err = ex.message;
       busy = false;
@@ -151,7 +173,7 @@
         {/each}
         <div class="seat you">
           <span class="seat-badge">Your seat</span>
-          <div class="seat-fig">{@html figureSvg(persona)}</div>
+          <div class="seat-fig">{@html figureSvg(persona, { image })}</div>
           <span class="seat-card">{name || 'You'}</span>
         </div>
       </div>
@@ -167,6 +189,22 @@
             </button>
           {/each}
         </div>
+        <button type="button" class="more-toggle" aria-expanded={showPhoto} onclick={() => (showPhoto = !showPhoto)}>{showPhoto ? '–' : '+'} Add a photo <span class="opt">optional</span></button>
+        {#if showPhoto}
+          <div class="avatar-edit">
+            <div class="avatar-preview">{@html avatarSvg(persona, 56, image)}</div>
+            <div class="avatar-actions">
+              <label class="btn ghost sm file-btn">{image ? 'Change' : 'Upload'}<input type="file" accept="image/png,image/jpeg,image/webp" onchange={pickPhoto} hidden /></label>
+              {#if image}<button type="button" class="btn ghost sm" onclick={() => (image = '')}>Remove</button>{/if}
+            </div>
+          </div>
+          <div class="avatar-link">
+            <input type="url" placeholder="…or paste an image link" bind:value={imgLink} />
+            <button type="button" class="btn ghost sm" onclick={usePhotoLink} disabled={imgBusy || !imgLink.trim()}>Use</button>
+          </div>
+          {#if imgBusy}<p class="small-note">Shrinking your photo…</p>{/if}
+          {#if imgErr}<p class="err">{imgErr}</p>{/if}
+        {/if}
         <p class="err">{err}</p>
         <div class="sheet-actions"><button type="submit" class="btn primary wide" disabled={busy}>Take a seat</button></div>
       </form>
