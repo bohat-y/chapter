@@ -221,7 +221,6 @@
       if (marks.length) saveMarks({ ...loadMarks(), [id]: marks });
       posted = true;
       storage.set(draftKey, null);
-      if (kind !== 'question') storage.set('chapter.wrote', true);
       onadded?.(note, linkable && question ? !linked : null);
       dialog.close();
     } catch (error) {
