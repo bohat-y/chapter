@@ -1,77 +1,26 @@
-// Draws the planet with plain WebGL. Owns the camera (longitude/latitude it faces, zoom),
-// drag with momentum, and flights to a place; the component places its pins with project().
+// The globe as a model on a table: the planet, the rings that hold it, and its foot. Owns the
+// camera (longitude/latitude it faces, zoom), drag with momentum, and flights to a place; the
+// component places its pins with project().
 import { buildPlanet, buildClouds, sunVector, toVector } from './planet.js';
+import { meridian, cradle, hoop, foot, train, table, FLOOR, REACH } from './gimbal.js';
+import { M, painter, lampAt } from './lowpoly/draw.js';
 import { LAND } from './land.js';
-
-const VERTEX = `
-attribute vec3 position, normal, color;
-uniform mat3 turn;
-uniform vec3 view; // scale x, scale y, camera distance
-varying vec3 vColor, vNormal, vWorld;
-varying float vRim;
-void main() {
-  vec3 p = turn * position, n = turn * normal;
-  float w = view.z - p.z;
-  gl_Position = vec4(p.x * view.x * view.z, p.y * view.y * view.z, (w - view.z) * 0.4 * w, w);
-  vColor = color; vNormal = n; vWorld = p;
-  vRim = pow(max(0.0, 1.0 - max(0.0, normalize(p).z)), 2.6);
-}`;
-const FRAGMENT = `
-precision mediump float;
-varying vec3 vColor, vNormal, vWorld;
-varying float vRim;
-uniform vec3 sun, haze;
-void main() {
-  vec3 up = normalize(vWorld);
-  float day = smoothstep(-0.22, 0.3, dot(up, sun));
-  // A fixed studio light keeps the facets readable; the real sun decides day and night.
-  float studio = max(0.0, dot(vNormal, normalize(vec3(-0.45, 0.62, 0.72))));
-  float lit = max(0.0, dot(vNormal, sun));
-  vec3 daylight = vColor * (0.56 + 0.34 * studio + 0.24 * lit) * vec3(1.03, 1.0, 0.96);
-  vec3 night = (vColor * vec3(0.62, 0.59, 0.5) + vec3(0.05, 0.03, 0.01)) * (0.72 + 0.5 * studio);
-  vec3 c = mix(night, daylight, day);
-  c = mix(c, haze * (0.35 + 0.65 * day), vRim * 0.62);
-  gl_FragColor = vec4(min(c, 1.0), 1.0);
-}`;
 
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const RAD = Math.PI / 180;
+const TALL = 1.4; // to the knob on top
+const EYE = [1.05, 6.4]; // how far above the globe's middle you look from, and from how far away
 
-export function createGlobe(canvas, { onFrame, onIdle, haze = [0.97, 0.94, 0.87], spin = true, pace = () => 1, start = { lat: 20, lon: 10 } } = {}) {
-  const gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true });
-  if (!gl) return null;
-  const compile = (type, source) => {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, source);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-    return s;
-  };
-  const program = gl.createProgram();
-  gl.attachShader(program, compile(gl.VERTEX_SHADER, VERTEX));
-  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAGMENT));
-  gl.linkProgram(program);
-  gl.useProgram(program);
-  const at = (name) => gl.getUniformLocation(program, name);
-  const u = { turn: at('turn'), view: at('view'), sun: at('sun'), haze: at('haze') };
-  const shapes = [buildPlanet(bytes(LAND)), buildClouds()].map((data) => {
-    const buffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-    return { buffer, count: data.length / 9 };
-  });
-  for (const [i, name] of ['position', 'normal', 'color'].entries()) {
-    const location = gl.getAttribLocation(program, name);
-    gl.enableVertexAttribArray(location);
-    u[name] = [location, i * 12];
-  }
-  gl.enable(gl.DEPTH_TEST);
-  gl.enable(gl.CULL_FACE);
-  gl.uniform3fv(u.haze, haze);
+export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () => 1, room, start = { lat: 20, lon: 10 } } = {}) {
+  const brush = painter(canvas);
+  if (!brush) return null;
+  const parts = { planet: buildPlanet(bytes(LAND)), clouds: buildClouds(), meridian: meridian(), cradle: cradle(), hoop: hoop(sunVector()), foot: foot() };
+  const wheels = train();
 
-  const camera = { lat: start.lat, lon: start.lon, zoom: 1, distance: 5 };
+  const camera = { lat: start.lat, lon: start.lon, zoom: 1 };
   let velocity = [0, 0];
+  let swing = 0, swung = 0; // the outer ring lags behind your hand, then settles
   let flight = null;
   let turning = spin;
   let drag = null;
@@ -79,57 +28,64 @@ export function createGlobe(canvas, { onFrame, onIdle, haze = [0.97, 0.94, 0.87]
   let last = 0;
   let drift = 0;
   let intro = 0;
-  let size = { width: 1, height: 1, radius: 1 };
-
-  // World → view: first turn the chosen longitude to the front, then tip its latitude level.
-  const rotation = (extra = 0) => {
-    const a = -(camera.lon - extra) * RAD, b = camera.lat * RAD;
-    const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
-    return [ca, sb * sa, -cb * sa, 0, cb, sb, sa, -sb * ca, cb * ca];
-  };
-  const apply = (m, [x, y, z]) => [m[0] * x + m[3] * y + m[6] * z, m[1] * x + m[4] * y + m[7] * z, m[2] * x + m[5] * y + m[8] * z];
+  let size = { width: 1, height: 1, radius: 1, x: 0, y: 0 };
 
   function resize() {
-    const r = canvas.getBoundingClientRect();
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.round(r.width * dpr);
-    canvas.height = Math.round(r.height * dpr);
-    size = { width: r.width, height: r.height, radius: Math.min(r.width, r.height) * 0.43 };
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    wake();
+    const r = canvas.parentElement.getBoundingClientRect(), width = r.width, height = r.height;
+    if (!width || !height) return;
+    // It fills the part of the picture that is free, from the knob on top to the front of its
+    // foot; the table goes on to the edge of the picture.
+    const free = { left: 0, right: width, top: 0, bottom: height, ...room?.() }, wide = free.right - free.left, high = free.bottom - free.top;
+    const radius = Math.min(wide / 2 / 1.35, high / (TALL + REACH), 330);
+    size = { width, height, radius, x: (free.left + free.right) / 2, y: free.bottom - REACH * radius - Math.max(0, high - (TALL + REACH) * radius) * 0.42 };
+    brush.fit(width, height, Math.min(devicePixelRatio || 1, width > 700 ? 1.6 : 2));
+    const edge = (height - size.y) / radius + EYE[0], front = EYE[1] - ((EYE[0] - FLOOR) * EYE[1]) / edge;
+    parts.table = table((Math.max(size.x, width - size.x) * 2.4) / radius, front + 0.3);
+    raf ? cancelAnimationFrame(raf) : 0;
+    raf = 0;
+    frame(performance.now()); // a resized canvas is empty: never let that be seen
   }
+
+  const scale = () => size.radius * camera.zoom * (0.94 + 0.06 * intro);
+  const place = () => {
+    const s = scale(), whole = M.all(M.move(size.x, -size.y, 0), M.size(s));
+    const ring = M.mul(whole, M.ry(swing)), poles = M.mul(ring, M.rx(camera.lat * RAD));
+    return { whole, ring, poles, globe: M.mul(poles, M.ry(-camera.lon * RAD)), eye: [size.x, -size.y + EYE[0] * size.radius, EYE[1] * size.radius] };
+  };
 
   // Screen position of a place, and whether it faces us.
   function project(lat, lon, height = 1.02) {
-    const p = apply(rotation(), toVector(lat, lon).map((n) => n * height));
-    const s = (size.radius * camera.zoom * camera.distance) / (camera.distance - p[2]);
-    return { x: size.width / 2 + p[0] * s, y: size.height / 2 - p[1] * s, facing: p[2], visible: p[2] > 0.24 };
+    const { globe, eye } = place(), v = toVector(lat, lon);
+    const p = M.at(globe, ...v.map((n) => n * height)), o = M.at(globe, 0, 0, 0), n = p.map((a, i) => a - o[i]), to = eye.map((a, i) => a - p[i]);
+    const facing = (n[0] * to[0] + n[1] * to[1] + n[2] * to[2]) / (Math.hypot(...n) * Math.hypot(...to));
+    const w = (eye[2] - p[2]) / eye[2];
+    return { x: eye[0] + (p[0] - eye[0]) / w, y: -(eye[1] + (p[1] - eye[1]) / w), facing, visible: facing > 0.16 };
   }
 
   function draw(now) {
-    const m = rotation();
-    const s = size.radius * camera.zoom * (0.86 + 0.14 * intro);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniform3f(u.view, (s * 2) / size.width, (s * 2) / size.height, camera.distance);
-    gl.uniform3fv(u.sun, apply(m, sunVector()));
-    shapes.forEach(({ buffer, count }, i) => {
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      for (const name of ['position', 'normal', 'color']) gl.vertexAttribPointer(u[name][0], 3, gl.FLOAT, false, 36, u[name][1]);
-      gl.uniformMatrix3fv(u.turn, false, i ? rotation(drift) : m);
-      gl.drawArrays(gl.TRIANGLES, 0, count);
-    });
+    if (brush.lost()) return;
+    const { whole, ring, poles, globe, eye } = place(), s = scale(), r = size.radius;
+    const list = [[parts.planet, globe], [parts.hoop, globe], [parts.meridian, poles], [parts.cradle, ring], [parts.foot, whole]];
+    for (const w of wheels) list.push([w.shape, M.all(whole, M.move(w.x, w.y, w.z), M.ry(w.turned(camera.lon * RAD)))]);
+    const light = { dark: 0.72, blur: 1.6, push: 0.02 * s };
+    brush.clear();
+    brush.lamp([...list, [parts.clouds, M.mul(poles, M.ry((drift - camera.lon) * RAD))]], lampAt([size.x, -size.y - 0.35 * r, 0], 2.1 * r, 2.3 * r, 3.6 * r), 1024);
+    brush.blob(M.all(whole, M.move(0.62, -0.3, -1.04), M.size(3.7)), eye, 0.2); // its shadow on the wall
+    brush.mesh(parts.table, whole, eye, light);
+    for (const [shape, at] of list) brush.mesh(shape, at, eye, light);
+    brush.mesh(parts.clouds, M.mul(poles, M.ry((drift - camera.lon) * RAD)), eye, { ...light, dark: 0.3 });
     onFrame?.(now);
   }
 
   const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
   function frame(now) {
     raf = 0;
-    const real = Math.min(48, now - (last || now - 16)), dt = real * pace();
+    const real = clamp(now - (last || now - 16), 1, 48), dt = real * pace();
+    const before = camera.lon;
     last = now;
     let moving = false;
     if (intro < 1) {
-      intro = Math.min(1, intro + dt / 900);
+      intro = spin ? Math.min(1, intro + dt / 900) : 1;
       moving = true;
     }
     if (flight) {
@@ -137,13 +93,13 @@ export function createGlobe(canvas, { onFrame, onIdle, haze = [0.97, 0.94, 0.87]
       const k = ease(t);
       camera.lat = flight.from.lat + (flight.to.lat - flight.from.lat) * k;
       camera.lon = flight.from.lon + (flight.to.lon - flight.from.lon) * k;
-      camera.zoom = flight.from.zoom + (flight.to.zoom - flight.from.zoom) * k - Math.sin(Math.PI * k) * flight.lift;
+      camera.zoom = flight.from.zoom + (flight.to.zoom - flight.from.zoom) * k;
       if (t === 1) flight = null;
       moving = true;
     } else if (drag) moving = true;
     else if (Math.hypot(...velocity) > 0.004) {
       camera.lon += velocity[0] * dt;
-      camera.lat = clamp(camera.lat + velocity[1] * dt, -72, 72);
+      camera.lat = clamp(camera.lat + velocity[1] * dt, -60, 60);
       velocity = velocity.map((v) => v * Math.pow(0.994, dt));
       moving = true;
     } else if (turning) {
@@ -151,6 +107,16 @@ export function createGlobe(canvas, { onFrame, onIdle, haze = [0.97, 0.94, 0.87]
       moving = true;
     }
     if (turning) drift += dt * 0.0011;
+    if (spin) {
+      const pull = clamp(-((drag ? drag.lon ?? before : camera.lon) - before) / real, -0.4, 0.4) * 0.55;
+      if (drag) drag.lon = camera.lon;
+      for (let i = 0; i < 4; i++) {
+        swung += ((pull - swing) * 34 - swung * 4.2) * (dt / 4000);
+        swing += swung * (dt / 4000);
+      }
+      if (Math.abs(swing) + Math.abs(swung) > 0.002) moving = true;
+      else swing = swung = 0;
+    }
     draw(now);
     if (moving && !document.hidden) wake();
     else {
@@ -159,6 +125,7 @@ export function createGlobe(canvas, { onFrame, onIdle, haze = [0.97, 0.94, 0.87]
     }
   }
   const wake = () => (raf ||= requestAnimationFrame(frame));
+  brush.again = wake;
 
   // Dragging: the ground follows the finger, and keeps going a little when let go.
   const down = (e) => {
@@ -166,7 +133,7 @@ export function createGlobe(canvas, { onFrame, onIdle, haze = [0.97, 0.94, 0.87]
     canvas.setPointerCapture(e.pointerId);
     flight = null;
     velocity = [0, 0];
-    drag = { x: e.clientX, y: e.clientY, at: performance.now(), moved: 0 };
+    drag = { x: e.clientX, y: e.clientY, at: performance.now(), lon: camera.lon };
     wake();
   };
   const move = (e) => {
@@ -175,9 +142,9 @@ export function createGlobe(canvas, { onFrame, onIdle, haze = [0.97, 0.94, 0.87]
     const k = 57.3 / (size.radius * camera.zoom);
     const dx = -(e.clientX - drag.x) * k / Math.max(0.35, Math.cos(camera.lat * RAD)), dy = (e.clientY - drag.y) * k;
     camera.lon += dx;
-    camera.lat = clamp(camera.lat + dy, -72, 72);
+    camera.lat = clamp(camera.lat + dy, -60, 60);
     velocity = [velocity[0] * 0.6 + (dx / dt) * 0.4, velocity[1] * 0.6 + (dy / dt) * 0.4];
-    drag = { x: e.clientX, y: e.clientY, at: now, moved: drag.moved + Math.hypot(dx, dy) };
+    Object.assign(drag, { x: e.clientX, y: e.clientY, at: now });
   };
   const up = () => {
     if (!drag) return;
@@ -193,7 +160,7 @@ export function createGlobe(canvas, { onFrame, onIdle, haze = [0.97, 0.94, 0.87]
   on(canvas, 'pointercancel', up);
   on(document, 'visibilitychange', () => document.hidden || wake());
   const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
+  observer.observe(canvas.parentElement);
   resize();
 
   return {
@@ -208,23 +175,23 @@ export function createGlobe(canvas, { onFrame, onIdle, haze = [0.97, 0.94, 0.87]
       wake();
     },
     turnBy(lon, lat = 0) {
-      this.flyTo(clamp(camera.lat + lat, -72, 72), camera.lon + lon, { zoom: camera.zoom, time: 420, lift: 0 });
+      this.flyTo(clamp(camera.lat + lat, -60, 60), camera.lon + lon, { zoom: camera.zoom, time: 420 });
     },
-    flyTo(lat, lon, { zoom = 1.12, time, lift } = {}) {
+    flyTo(lat, lon, { zoom = 1, time } = {}) {
       let to = lon;
       while (to - camera.lon > 180) to -= 360;
       while (to - camera.lon < -180) to += 360;
       const far = Math.hypot(to - camera.lon, lat - camera.lat);
       velocity = [0, 0];
       if (!spin) Object.assign(camera, { lat, lon: to, zoom });
-      else flight = { from: { ...camera }, to: { lat, lon: to, zoom }, at: performance.now(), time: time ?? clamp(500 + far * 7, 650, 1500), lift: lift ?? Math.min(0.16, far / 700) };
+      else flight = { from: { ...camera }, to: { lat, lon: to, zoom }, at: performance.now(), time: time ?? clamp(500 + far * 7, 650, 1500) };
       wake();
     },
     destroy() {
       cancelAnimationFrame(raf);
       listeners.abort();
       observer.disconnect();
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      brush.end();
     },
   };
 }

@@ -70,6 +70,11 @@ function mountain(lat, lon) {
   return h;
 }
 
+const NIGHT = [0.5, 0.6, 0.82];
+const smooth = (t) => {
+  const x = Math.max(0, Math.min(1, t));
+  return x * x * (3 - 2 * x);
+};
 const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
 const mix = (a, b, t) => a.map((n, i) => n + (b[i] - n) * t);
 const C = {
@@ -78,7 +83,7 @@ const C = {
   sand: hex('#e6c892'), dune: hex('#d7b076'), rock: hex('#ab9174'), snow: hex('#fffdf7'), ice: hex('#f6f1e3'),
 };
 
-// Triangles as flat arrays of position, normal and colour, ready for the graphics card.
+// Triangles as flat arrays of position, normal, colour and material, the way draw.js wants them.
 export function buildPlanet(landBits) {
   const { vertices, faces } = grid();
   const rnd = random(11);
@@ -96,10 +101,19 @@ export function buildPlanet(landBits) {
   });
   const out = [];
   const trees = [];
+  // Where it is night now, the ground is painted darker: the lamp in the room lights all of it.
+  const sun = sunVector();
+  const light = (up) => {
+    const day = smooth((up[0] * sun[0] + up[1] * sun[1] + up[2] * sun[2] + 0.2) / 0.46);
+    return NIGHT.map((v) => v + (1 - v) * day);
+  };
   const push = (a, b, c, color) => {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const n = normalize([u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]);
-    for (const p of [a, b, c]) out.push(...p, ...n, ...color);
+    for (const p of [a, b, c]) {
+      const k = light(p);
+      out.push(...p, ...n, color[0] * k[0], color[1] * k[1], color[2] * k[2], p[0] * 150, p[1] * 150, 0);
+    }
   };
   faces.forEach((f, i) => {
     const c = centre(vertices, f);
@@ -154,16 +168,16 @@ export function buildClouds(count = 13) {
     const lon = (i / count) * 360 + rnd() * 20;
     for (let k = 0; k < 5; k++) {
       const at = toVector(lat + (rnd() - 0.5) * 2.4, lon + (k - 2) * 2.7);
-      const size = (0.034 + rnd() * 0.012) * [0.7, 1.1, 1.4, 1.05, 0.65][k];
+      const size = (0.03 + rnd() * 0.011) * [0.7, 1.1, 1.4, 1.05, 0.65][k];
       const p = vertices.map((v) => {
         const along = v[0] * at[0] + v[1] * at[1] + v[2] * at[2];
-        return v.map((n, j) => at[j] * 1.105 + (n - at[j] * along * 0.5) * size * (0.92 + 0.16 * (((v[0] * 91 + v[1] * 47 + k) % 1) + 1) / 2));
+        return v.map((n, j) => at[j] * 1.062 + (n - at[j] * along * 0.5) * size * (0.92 + 0.16 * (((v[0] * 91 + v[1] * 47 + k) % 1) + 1) / 2));
       });
       for (const [a, b, c] of faces) {
         const A = p[a], B = p[b], D = p[c];
         const u = B.map((n, j) => n - A[j]), w = D.map((n, j) => n - A[j]);
         const normal = normalize([u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]);
-        for (const q of [A, B, D]) out.push(...q, ...normal, ...white);
+        for (const q of [A, B, D]) out.push(...q, ...normal, ...white, 0, 0, 0);
       }
     }
   }
