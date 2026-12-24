@@ -350,6 +350,7 @@ pub fn create_state(sample: bool, now: i64) -> State {
         deleted: false,
         series: None,
         note_columns: None,
+        attending: None,
     };
     state.topics.push(first);
     if !sample {
@@ -386,7 +387,7 @@ pub fn create_state(sample: bool, now: i64) -> State {
             new_note("sample-past-1", "sample-jonah", "thought", "Psalm 42 keeps arguing with itself, and that felt honest.", now - 2 * week),
             new_note("sample-past-2", "sample-leah", "question", "Is hope a feeling or a decision?", now - 2 * week),
         ],
-        time: None, place: None, reading: None, deleted: false, series: None, note_columns: None,
+        time: None, place: None, reading: None, deleted: false, series: None, note_columns: None, attending: None,
     });
     state.topics.push(Topic {
         id: "sample-next".into(),
@@ -394,7 +395,7 @@ pub fn create_state(sample: bool, now: i64) -> State {
         date: iso_day(now + week),
         created_at: now,
         notes: vec![new_note("sample-next-1", "sample-mara", "question", "What would Thomas say to us? (John 20:24-29)", at)],
-        time: None, place: None, reading: None, deleted: false, series: None, note_columns: None,
+        time: None, place: None, reading: None, deleted: false, series: None, note_columns: None, attending: None,
     });
     state.themes = vec![
         Theme { id: "sample-theme".into(), title: "Doubt & certainty".into(), status: "planned".into(), created_at: now, author_id: "sample-mara".into(), topic_id: Some("sample-next".into()), note_id: None },
@@ -418,6 +419,14 @@ fn id_ok(id: &str) -> bool {
 }
 
 // ---- the reducer ---------------------------------------------------------
+
+/// Who can come depends on the day, so on another day everyone is asked again.
+fn move_to(topic: &mut Topic, date: String) {
+    if topic.date != date {
+        topic.attending = None;
+    }
+    topic.date = date;
+}
 
 pub fn apply_command(
     original: &State,
@@ -540,6 +549,7 @@ pub fn apply_command(
                             None
                         },
                         note_columns: None,
+                        attending: None,
                     });
                 }
             }
@@ -549,7 +559,7 @@ pub fn apply_command(
             }
             "reschedule-topic" => {
                 let ti = topic_of(&state)?;
-                state.topics[ti].date = day(get_str(command, "date"))?;
+                move_to(&mut state.topics[ti], day(get_str(command, "date"))?);
             }
             "update-topic" => {
                 let ti = topic_of(&state)?;
@@ -558,10 +568,39 @@ pub fn apply_command(
                 let extra = details(command)?;
                 let t = &mut state.topics[ti];
                 t.title = title;
-                t.date = date;
+                move_to(t, date);
                 t.time = Some(extra.time);
                 t.place = Some(extra.place);
                 t.reading = Some(extra.reading);
+            }
+            // Coming, can't, or no answer yet. It names the answer instead of flipping it, so
+            // saying it twice (two taps, a retry, a second phone) changes nothing.
+            "attend" => {
+                let ti = topic_of(&state)?;
+                let answer = match command.get("answer") {
+                    Some(Value::Null) => None,
+                    Some(Value::String(a)) if a == "yes" || a == "no" => Some(a.as_str()),
+                    _ => return Err(fail("Please say whether you are coming.")),
+                };
+                let t = &mut state.topics[ti];
+                let mut next = t.attending.take().unwrap_or_default();
+                let said = match answer {
+                    Some("yes") => next.yes.contains(&identity.id),
+                    Some(_) => next.no.contains(&identity.id),
+                    None => false,
+                };
+                if !said {
+                    next.yes.retain(|id| *id != identity.id);
+                    next.no.retain(|id| *id != identity.id);
+                    match answer {
+                        Some("yes") => next.yes.push(identity.id.clone()),
+                        Some(_) => next.no.push(identity.id.clone()),
+                        None => {}
+                    }
+                }
+                if !(next.yes.is_empty() && next.no.is_empty()) {
+                    t.attending = Some(next);
+                }
             }
             "delete-topic" => {
                 let ti = topic_of(&state)?;
@@ -865,6 +904,7 @@ pub fn apply_command(
                     deleted: false,
                     series: None,
                     note_columns: None,
+                    attending: None,
                 });
                 state.themes[ti].status = "planned".to_string();
                 state.themes[ti].topic_id = Some(id);

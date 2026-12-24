@@ -100,6 +100,11 @@ export function createState(sample = false, now = Date.now()) {
   ];
   return state;
 }
+// Who can come depends on the day, so on another day everyone is asked again.
+function moveTo(topic, date) {
+  if (topic.date !== date) delete topic.attending;
+  topic.date = date;
+}
 export function publicState(state) {
   return { ...state, members: state.members.map(({ secretHash, ...m }) => m) };
 }
@@ -134,8 +139,19 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
         break;
       }
       case 'rename-topic': topic().title = text(command.title, 100); break;
-      case 'reschedule-topic': topic().date = day(command.date); break;
-      case 'update-topic': { const t = topic(); Object.assign(t, { title: text(command.title, 100), date: day(command.date), ...details(command) }); break; }
+      case 'reschedule-topic': moveTo(topic(), day(command.date)); break;
+      case 'update-topic': { const t = topic(), next = { title: text(command.title, 100), date: day(command.date), ...details(command) }; moveTo(t, next.date); Object.assign(t, next); break; }
+      // Coming, can't, or no answer yet. It names the answer instead of flipping it, so
+      // saying it twice (two taps, a retry, a second phone) changes nothing.
+      case 'attend': {
+        const t = topic(); if (![null, 'yes', 'no'].includes(command.answer)) fail('Please say whether you are coming.');
+        const { yes, no } = t.attending ?? { yes: [], no: [] };
+        if (command.answer && { yes, no }[command.answer].includes(identity.id)) break;
+        const next = { yes: yes.filter(id => id !== identity.id), no: no.filter(id => id !== identity.id) };
+        if (command.answer) next[command.answer].push(identity.id);
+        if (next.yes.length || next.no.length) t.attending = next; else delete t.attending;
+        break;
+      }
       // Cancelling hides a gathering (and its notes) but can be undone.
       case 'delete-topic': { const t = topic(); if (state.topics.filter(x => !x.deleted).length <= 1) fail('A group needs at least one gathering.'); t.deleted = true; break; }
       case 'restore-topic': topic().deleted = false; break;

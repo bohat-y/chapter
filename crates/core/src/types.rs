@@ -149,6 +149,13 @@ pub struct Series {
     pub of: i64,
 }
 
+/// Member ids by answer, in the order they answered.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Attending {
+    pub yes: Vec<String>,
+    pub no: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Topic {
     pub id: String,
@@ -169,6 +176,8 @@ pub struct Topic {
     pub series: Option<Series>,
     #[serde(rename = "noteColumns", default, skip_serializing_if = "Option::is_none")]
     pub note_columns: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attending: Option<Attending>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

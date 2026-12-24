@@ -67,6 +67,30 @@ test('gatherings carry time, place and reading; weekly series; cancel and restor
   s = applyCommand(s, { type: 'delete-topic', topicId: 'w1' }, alice); assert.equal(s.topics[2].deleted, true);
   s = applyCommand(s, { type: 'restore-topic', topicId: 'w1' }, alice); assert.equal(s.topics[2].deleted, false);
 });
+test('everyone answers for themselves, as often as they like', () => {
+  let s = applyCommand(start(), { type: 'join', name: 'Bob' }, bob);
+  const say = (answer, who = alice) => { s = applyCommand(s, { type: 'attend', topicId: 'first-gathering', answer }, who); return s.topics[0].attending; };
+  assert.equal(s.topics[0].attending, undefined, 'nobody has answered yet');
+  assert.deepEqual(say('yes'), { yes: [alice.id], no: [] });
+  assert.deepEqual(say('yes'), { yes: [alice.id], no: [] }, 'twice is once');
+  assert.deepEqual(say('yes', bob), { yes: [alice.id, bob.id], no: [] });
+  assert.deepEqual(say('no'), { yes: [bob.id], no: [alice.id] }, 'a change of mind moves you');
+  assert.deepEqual(say(null), { yes: [bob.id], no: [] }, 'an answer can be taken back');
+  assert.equal(say(null, bob), undefined);
+  for (const answer of [undefined, 'maybe', true]) assert.throws(() => say(answer), /whether you are coming/);
+  assert.throws(() => applyCommand(s, { type: 'attend', topicId: 'nowhere', answer: 'yes' }, alice), /could not be found/);
+  assert.throws(() => applyCommand(s, { type: 'attend', topicId: 'first-gathering', answer: 'yes' }, { id: 'stranger-12345', secretHash: 'x' }), /rejoin/);
+});
+test('another day asks everyone again; another time or place does not', () => {
+  let s = applyCommand(start(), { type: 'create-topic', title: 'BBQ', date: '2026-12-27', weeks: 2 }, alice, 2, (i => () => `b${i++}`)(0));
+  const bbq = () => s.topics.find(t => t.id === 'b0');
+  const yes = () => { s = applyCommand(s, { type: 'attend', topicId: 'b0', answer: 'yes' }, alice); };
+  yes(); assert.equal(s.topics.find(t => t.id === 'b1').attending, undefined, 'each week has its own answers');
+  s = applyCommand(s, { type: 'update-topic', topicId: 'b0', title: 'BBQ', date: '2026-12-27', time: '17:00', place: 'Thomas’s house' }, alice);
+  assert.deepEqual(bbq().attending.yes, [alice.id]);
+  s = applyCommand(s, { type: 'update-topic', topicId: 'b0', title: 'BBQ', date: '2026-12-28' }, alice); assert.equal(bbq().attending, undefined);
+  yes(); s = applyCommand(s, { type: 'reschedule-topic', topicId: 'b0', date: '2026-12-29' }, alice); assert.equal(bbq().attending, undefined);
+});
 test('notes answer questions and keep a shared order', () => {
   let s = start(), n = 0; const id = () => `n${n++}`;
   for (const [kind, body] of [['question', 'Why?'], ['thought', 'A'], ['thought', 'B'], ['thought', 'C']]) s = applyCommand(s, { type: 'add-note', topicId: 'first-gathering', kind, body }, alice, 2 + n, id);

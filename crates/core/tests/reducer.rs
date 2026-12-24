@@ -144,6 +144,39 @@ fn gatherings_time_place_reading_series_cancel_restore() {
 }
 
 #[test]
+fn everyone_answers_for_themselves() {
+    let mut s = apply(&start(), json!({"type":"join","name":"Bob"}), &bob(), 2, "x");
+    let mut say = |answer: Value, who: Identity| {
+        s = apply(&s, json!({"type":"attend","topicId":"first-gathering","answer":answer}), &who, 3, "x");
+        s.topics[0].attending.clone().map(|a| (a.yes, a.no))
+    };
+    let (a, b) = (alice().id, bob().id);
+    assert_eq!(say(json!("yes"), alice()), Some((vec![a.clone()], vec![])));
+    assert_eq!(say(json!("yes"), alice()), Some((vec![a.clone()], vec![])));
+    assert_eq!(say(json!("yes"), bob()), Some((vec![a.clone(), b.clone()], vec![])));
+    assert_eq!(say(json!("no"), alice()), Some((vec![b.clone()], vec![a])));
+    assert_eq!(say(json!(null), alice()), Some((vec![b], vec![])));
+    assert_eq!(say(json!(null), bob()), None);
+    for bad in [json!({"type":"attend","topicId":"first-gathering"}), json!({"type":"attend","topicId":"first-gathering","answer":"maybe"})] {
+        assert!(err(&s, bad, &alice(), 4).message.contains("whether you are coming"));
+    }
+}
+
+#[test]
+fn another_day_asks_everyone_again() {
+    let mut s = apply(&start(), json!({"type":"create-topic","title":"BBQ","date":"2026-12-27"}), &alice(), 2, "b0");
+    let yes = json!({"type":"attend","topicId":"b0","answer":"yes"});
+    s = apply(&s, yes.clone(), &alice(), 3, "x");
+    s = apply(&s, json!({"type":"update-topic","topicId":"b0","title":"BBQ","date":"2026-12-27","time":"17:00","place":"Thomas\u{2019}s house"}).clone(), &alice(), 4, "x");
+    assert!(s.topics[1].attending.is_some());
+    s = apply(&s, json!({"type":"update-topic","topicId":"b0","title":"BBQ","date":"2026-12-28"}), &alice(), 5, "x");
+    assert_eq!(s.topics[1].attending, None);
+    s = apply(&s, yes, &alice(), 6, "x");
+    s = apply(&s, json!({"type":"reschedule-topic","topicId":"b0","date":"2026-12-29"}), &alice(), 7, "x");
+    assert_eq!(s.topics[1].attending, None);
+}
+
+#[test]
 fn notes_answer_questions_and_keep_a_shared_order() {
     let mut s = start();
     let mut c = 0;
