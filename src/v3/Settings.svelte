@@ -4,12 +4,12 @@
   // is kept at once, so there is nothing to save.
   import { onMount, tick, untrack } from 'svelte';
   import { cubicInOut } from 'svelte/easing';
-  import { circle, identity, storage, room, example, myCircles, forget } from './circle.svelte.js';
+  import { circle, identity, storage, room, example, forget } from './circle.svelte.js';
   import { icon } from './icons.js';
   import { taste, calm, lasts, speedName, SPEEDS, SIZES, canStayAwake } from './taste.svelte.js';
   import { CHOICES, look as lookOf, nameOfPersona } from './people.js';
   import { VERSIONS, preferredVersion, passage, parseKey } from '../bible.js';
-  import { readIn } from './note-tools.js';
+  import { readIn, loadMarks } from './note-tools.js';
   import { lowpoly } from './lowpoly.svelte.js';
   import { resizeAvatar } from '../image.js';
   import { textOf, trunc } from '../content.js';
@@ -18,22 +18,24 @@
   import Figure from './Figure.svelte';
   import Bust from './Bust.svelte';
   import Thing from './Thing.svelte';
+  import Groups from './Groups.svelte';
   let { wide, onperson, oninvite } = $props();
 
   const me = $derived(circle.me);
   const look = $derived(circle.look(identity.id));
-  const others = myCircles().filter((c) => c.room !== room);
+  const others = circle.others().here;
   let version = $state(preferredVersion());
   const feedKey = `chapter.feed.${room}.${identity.id}`;
   let feed = $state(storage.get(feedKey, ''));
 
-  const TITLES = { you: 'Your name and picture', group: 'Group name and people', notebook: 'Export or import notebook', bin: 'Deleted and hidden notes', feed: 'RSS / Atom feed', reading: 'Reading and writing', bible: 'Bible version', motion: 'Look and animation', groups: 'Your groups' };
+  const TITLES = { you: 'Your name and picture', groups: 'Switch or add a group', group: 'Group name and people', notebook: 'Export or import notebook', bin: 'Deleted and hidden notes', feed: 'RSS / Atom feed', reading: 'Reading and writing', bible: 'Bible version', motion: 'Look and animation' };
   const SIGNS = { group: 'people', notebook: 'export', bin: 'trash', feed: 'link', reading: 'text', bible: 'book', motion: 'spark', groups: 'tiles' };
   const page = $derived(TITLES[circle.page] ? circle.page : wide ? 'you' : '');
   const device = $derived(wide ? 'computer' : 'phone');
   // What the group shares, then what only this phone remembers, whatever group you are in.
   const parts = $derived([
     [circle.data.name, [
+      ['groups', ''],
       ['group', circle.members.length === 1 ? 'Only you' : `${circle.members.length} people`],
       ['notebook', ''],
       ['bin', circle.bin.length || 'None'],
@@ -43,7 +45,6 @@
       ['reading', taste.size === 'normal' ? '' : `${SIZES.find(([id]) => id === taste.size)[1]} text`],
       ['bible', VERSIONS[version].short],
       ['motion', `${taste.people === 'low' ? 'Low poly' : 'Ink'}${taste.quiet || taste.speed === 1 ? '' : `, ${speedName(taste.speed)}`}`],
-      ['groups', others.length ? others.length + 1 : ''],
     ]],
   ]);
 
@@ -146,6 +147,7 @@
   }
 
   // ---- Export and import
+  const marks = loadMarks();
   let found = $state.raw(null); // what is in the file you picked
   let wrong = $state('');
   let adding = $state('');
@@ -221,7 +223,7 @@
   <div class="opened">
     <div class="folio contents" class:turned={!wide && !!page} class:at-once={still()} inert={!wide && !!page} bind:this={contents}>
       <header class="folio-head">
-        <button type="button" class="round" aria-label="Back to the notes" onclick={() => circle.go('room')}>{@html icon('left')}</button>
+        {#if wide}<button type="button" class="round" aria-label="Back to the notes" onclick={() => circle.go('room')}>{@html icon('left')}</button>{/if}
         <h1 tabindex="-1">Settings</h1>
       </header>
       <div class="plate-scene"><Figure {look} size={wide ? 112 : 128} turn={hop} /></div>
@@ -230,6 +232,11 @@
         <h2 class="part">{title}</h2>
         <ul class="ways">{#each lines as [to, value] (to)}{@render way(to, value)}{/each}</ul>
       {/each}
+      {#if !wide}
+        <!-- A computer has these in its menu. -->
+        <h2 class="part">More</h2>
+        <ul class="ways">{#each [['map', 'globe', 'World map'], ['present', 'screen', 'Big screen']] as [view, sign, title]}<li><a class="way" href="#{view}" onclick={(e) => { e.preventDefault(); circle.go(view); }}><span class="way-sign">{@html icon(sign)}</span><b>{title}</b>{@html icon('right')}</a></li>{/each}</ul>
+      {/if}
     </div>
 
     <div class="folio-room" inert={!wide && !page} bind:this={leaf}>
@@ -291,6 +298,7 @@
                     <input type="range" min="0" max={SPEEDS.length - 1} step="1" value={SPEEDS.indexOf(taste.speed)} aria-valuetext={speedName(taste.speed)} style="--fill: {(SPEEDS.indexOf(taste.speed) / (SPEEDS.length - 1)) * 100}%" oninput={(e) => taste.pace(SPEEDS[e.currentTarget.value])} onchange={talk} />
                     <span class="ends" aria-hidden="true"><i>Off</i><i>Normal</i><i>Fast</i></span>
                   </label>
+                  <div class="card">{@render turnOn('drift', 'Moving background', 'Books and crosses drift slowly behind everything', !taste.speed)}</div>
                 {/if}
               </div>
 
@@ -312,7 +320,7 @@
               <div class="folio-body">
                 <section class="card doing">
                   <h3>Export</h3>
-                  <p class="sees">{written().length ? `Everything in ${circle.data.name}: ${amount(written())}.` : 'There is nothing to export yet.'}</p>
+                  <p class="sees">{written().length ? `Everything in ${circle.data.name}: ${amount(written())}${written().some((t) => t.notes.some((n) => marks[n.id]?.length)) ? ', and your own highlights' : ''}.` : 'There is nothing to export yet.'}</p>
                   <button type="button" class="btn primary block" disabled={!written().length} onclick={exportReadable}>{@html icon('book')}Export to read or print</button>
                   <button type="button" class="btn block" disabled={!written().length} onclick={exportBackup}>{@html icon('export')}Export a backup file</button>
                 </section>
@@ -371,11 +379,7 @@
 
             {:else if shown === 'groups'}
               <div class="folio-body">
-                <ul class="ways">
-                  <li><span class="way" aria-current="true"><b>{circle.data.name}</b><small>Open now</small></span></li>
-                  {#each others as c (c.room)}<li><a class="way" href="?room={c.room}"><b>{c.name}</b><small>Open</small>{@html icon('right')}</a></li>{/each}
-                </ul>
-                <a class="btn primary block" href="?start">{@html icon('plus')}Start {example ? 'your own' : 'another'} group</a>
+                <Groups />
               </div>
             {/if}
           </section>

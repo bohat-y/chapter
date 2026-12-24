@@ -1,9 +1,9 @@
 // The notebook as a file: one to read or print, and one to import again later.
 import { circle } from './circle.svelte.js';
 import { esc, textOf, richTextMarked } from '../content.js';
-import { loadMarks } from './note-tools.js';
+import { loadMarks, saveMarks, COLORS } from './note-tools.js';
 import { drawingSvg } from '../drawing.js';
-import { dayOf, fmt, localDay, clockLabel, time } from '../calendar.js';
+import { dayOf, isLong, stretch, fmt, localDay, clockLabel, time } from '../calendar.js';
 import { orderedNotes } from '../../shared/state.js';
 
 const TOO_BIG = 285000; // one command may be 300,000 bytes
@@ -31,7 +31,9 @@ export function exportBackup() {
   const people = [...members, ...past].map(({ id, name, persona }) => ({ id, name, persona }));
   const topics = contents().map(({ attending, series, source, ...t }) => ({ ...t, notes: written(t) }));
   const ideas = themes.filter((t) => t.status === 'suggested').map((t) => t.title);
-  save(JSON.stringify({ chapter: 1, name, createdAt, exportedAt: new Date().toISOString(), people, topics, ideas }, null, 1), 'application/json', 'chapter.json');
+  // Your highlights live in this browser only, so without this a new phone would never see them again.
+  const all = loadMarks(), marks = Object.fromEntries(topics.flatMap((t) => t.notes).filter((n) => all[n.id]?.length).map((n) => [n.id, all[n.id]]));
+  save(JSON.stringify({ chapter: 1, name, createdAt, exportedAt: new Date().toISOString(), people, topics, ideas, marks }, null, 1), 'application/json', 'chapter.json');
 }
 
 const by = (n) => `<p class="by"><b>${esc(circle.person(n.authorId)?.name ?? 'Someone')}</b> ${esc(time(n.createdAt))}</p>`;
@@ -45,7 +47,7 @@ export function exportReadable() {
   const pages = contents().map((t) => {
     const all = written(t), notes = toRead(t), questions = all.filter((n) => n.kind === 'question');
     const loose = notes.filter((n) => !questions.some((q) => q.id === n.questionId));
-    const where = [fmt(dayOf(t), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), t.time && clockLabel(t.time), t.place, t.reading].filter(Boolean).join(', ');
+    const where = [isLong(t) ? `${stretch(t)}, ${dayOf(t).slice(0, 4)}` : fmt(dayOf(t), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), t.time && clockLabel(t.time), t.place, t.reading].filter(Boolean).join(', ');
     return `<section><h2>${esc(t.title)}</h2><p class="when">${esc(where)}</p>${questions.map((q) => `<h3>${esc(q.body)}</h3>${by(q)}${(q.replies ?? []).length ? body({ ...q, body: '' }) : ''}${notes.filter((n) => n.questionId === q.id).map(entry).join('')}`).join('')}${loose.length && questions.length ? '<h3>Other notes</h3>' : ''}${loose.map(entry).join('')}</section>`;
   });
   save(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(circle.data.name)}</title><style>
@@ -64,12 +66,22 @@ export async function openBackup(file) {
   // Files saved before there was a proper export hold the notebook as it was, with `members`.
   const topics = filled(data.topics.filter((t) => !t.deleted));
   if (!topics.length) throw new Error('There are no notes in this file.');
-  return { name: String(data.name ?? 'this file'), people: data.people ?? data.members ?? [], topics, ideas: Array.isArray(data.ideas) ? data.ideas : [], amount: amount(topics) };
+  return { name: String(data.name ?? 'this file'), people: data.people ?? data.members ?? [], topics, ideas: Array.isArray(data.ideas) ? data.ideas : [], marks: data.marks, amount: amount(topics) };
+}
+// Highlights out of a file, for notes that are here now and have none yet.
+function bringMarks(from) {
+  const here = new Map(circle.data.topics.flatMap((t) => t.notes).map((n) => [n.id, textOf(n).length])), all = { ...loadMarks() };
+  for (const [id, list] of Object.entries(from ?? {})) {
+    if (!here.has(id) || all[id]?.length || !Array.isArray(list)) continue;
+    const good = list.filter((h) => Number.isInteger(h?.start) && Number.isInteger(h.end) && h.start >= 0 && h.start < h.end && h.end <= here.get(id) && COLORS.includes(h.color));
+    if (good.length) all[id] = good.map(({ start, end, color }) => ({ start, end, color }));
+  }
+  saveMarks(all);
 }
 
 // One gathering at a time, and long ones in parts. What is already here is left alone, so
 // trying again after a lost connection simply carries on.
-export async function importBackup({ people, topics, ideas }, step = () => {}) {
+export async function importBackup({ people, topics, ideas, marks }, step = () => {}) {
   const count = () => circle.data.topics.reduce((n, t) => n + written(t).length, 0);
   const before = count();
   const size = (value) => new TextEncoder().encode(JSON.stringify(value)).length;
@@ -99,5 +111,6 @@ export async function importBackup({ people, topics, ideas }, step = () => {}) {
   }
   const have = new Set((circle.data.themes ?? []).map((t) => t.title));
   for (const title of ideas) if (typeof title === 'string' && title.trim() && !have.has(title)) await send({ type: 'save-theme', title: title.slice(0, 160) });
+  bringMarks(marks);
   return count() - before;
 }
