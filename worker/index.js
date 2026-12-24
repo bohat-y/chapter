@@ -20,7 +20,7 @@ export default {
       if (match && !match[2] && request.method === 'PUT') {
         const key = request.headers.get('CF-Connecting-IP') || 'local';
         const limit = await env.ROOM_CREATION.limit({ key });
-        if (!limit.success) return json({ error: 'Too many new circles. Try again in a minute.' }, 429);
+        if (!limit.success) return json({ error: 'Too many new groups. Try again in a minute.' }, 429);
       }
       // In a Preview, the loopback export resolves to its isolated class namespace.
       const rooms = env.COUNCIL_ROOMS ?? ctx.exports.CouncilRoom;

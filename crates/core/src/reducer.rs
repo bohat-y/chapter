@@ -330,7 +330,7 @@ pub fn create_state(sample: bool, now: i64) -> State {
     let mut state = State {
         version: 1,
         revision: 0,
-        name: if sample { "Thursday circle" } else { "Our circle" }.to_string(),
+        name: if sample { "Thursday group" } else { "Our group" }.to_string(),
         created_at: now,
         members: vec![],
         topics: vec![],
@@ -443,7 +443,7 @@ pub fn apply_command(
             }
         } else {
             if state.members.len() >= Limits::MEMBERS {
-                return Err(fail("This circle has reached its 24-member limit."));
+                return Err(fail("This group has reached its 24-member limit."));
             }
             let name = text(get_str(command, "name"), 30, true)?;
             let persona = get_str(command, "persona")
@@ -520,7 +520,7 @@ pub fn apply_command(
                 let title = text(get_str(command, "title"), 100, true)?;
                 let extra = details(command)?;
                 if state.topics.len() + weeks as usize > Limits::TOPICS {
-                    return Err(fail("This circle has reached its gathering limit."));
+                    return Err(fail("This group has reached its gathering limit."));
                 }
                 let ids: Vec<String> = (0..weeks).map(|_| uuid()).collect();
                 for (i, id) in ids.iter().enumerate() {
@@ -566,7 +566,7 @@ pub fn apply_command(
             "delete-topic" => {
                 let ti = topic_of(&state)?;
                 if state.topics.iter().filter(|x| !x.deleted).count() <= 1 {
-                    return Err(fail("A circle needs at least one gathering."));
+                    return Err(fail("A group needs at least one gathering."));
                 }
                 state.topics[ti].deleted = true;
             }
@@ -848,7 +848,7 @@ pub fn apply_command(
                     .position(|t| t.id == tid)
                     .ok_or_else(|| fail("This idea could not be found."))?;
                 if state.topics.len() >= Limits::TOPICS {
-                    return Err(fail("This circle has reached its gathering limit."));
+                    return Err(fail("This group has reached its gathering limit."));
                 }
                 let date = day(get_str(command, "date"))?;
                 let id = uuid();
@@ -885,7 +885,7 @@ pub fn apply_command(
     state.updated_at = Some(now);
     state.revision += 1;
     if serde_json::to_vec(&state).map(|v| v.len()).unwrap_or(0) > Limits::ROOM_BYTES {
-        return Err(fail("This circle is full. Export the notebook and start a new circle."));
+        return Err(fail("This group is full. Export the notebook and start a new group."));
     }
     Ok(state)
 }

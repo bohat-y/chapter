@@ -21,7 +21,7 @@ export async function resizeImage(file) {
 }
 
 // A tiny square portrait (centre-cropped) for a member's avatar, kept well under
-// the reducer's 24 KB inline cap so it rides along in the circle state.
+// the reducer's 24 KB inline cap so it rides along in the group state.
 const SIDE = 128;
 function squareDataUrl(source) {
   const w = source.width || source.naturalWidth, h = source.height || source.naturalHeight;

@@ -22,7 +22,7 @@ export class CouncilRoom extends DurableObject {
     const create = request.method === 'PUT' && !endpoint;
     if (!this.state) {
       if (!create && !(room === 'demo' && !endpoint && request.method === 'GET'))
-        return json({ error: 'This circle does not exist. Check your invitation link.' }, 404);
+        return json({ error: 'This group does not exist. Check your invitation link.' }, 404);
       await this.ctx.blockConcurrencyWhile(async () => {
         if (this.state) return;
         const initial = createState(room === 'demo');

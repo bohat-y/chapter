@@ -36,7 +36,7 @@ export function roomClient(room, identity, { onChange, onConnection, onAction })
     if (!response.ok)
       throw new Error(
         response.status === 404
-          ? 'This circle does not exist. Check your invitation link.'
+          ? 'This group does not exist. Check your invitation link.'
           : 'The notebook couldn’t be opened.',
       );
     snapshots.receive(await response.json());

@@ -38,7 +38,7 @@ export function safeUrl(value) {
   try { const u = new URL(value); if (!['https:', 'http:'].includes(u.protocol)) return ''; return u.href; } catch { return ''; }
 }
 // A participant's own photo, shrunk client-side to a small square and stored inline
-// as a data URL so everyone in the circle sees it without a separate media store.
+// as a data URL so everyone in the group sees it without a separate media store.
 export function avatarImage(value) {
   if (typeof value !== 'string' || !value) return '';
   if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value)) fail('That photo could not be used. Try a PNG, JPEG or WebP.');
@@ -64,7 +64,7 @@ function circles() {
   return [.39, .61].map(cx => ({ color: '#293d35', width: 2.5, points: Array.from({ length: 80 }, (_, i) => { const t = i / 79 * Math.PI * 2; return [cx + Math.cos(t) * .2, .5 + Math.sin(t) * .37]; }) }));
 }
 export function createState(sample = false, now = Date.now()) {
-  const state = { version: 1, revision: 0, name: sample ? 'Thursday circle' : 'Our circle', createdAt: now, members: [], topics: [], themes: [] };
+  const state = { version: 1, revision: 0, name: sample ? 'Thursday group' : 'Our group', createdAt: now, members: [], topics: [], themes: [] };
   const topic = { id: 'first-gathering', title: sample ? 'Faith & belonging' : 'First gathering', date: isoDay(now), createdAt: now, notes: [] };
   state.topics.push(topic);
   if (!sample) return state;
@@ -108,7 +108,7 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
   if (command.type === 'join') {
     if (member && member.secretHash !== identity.secretHash) fail('This identity belongs to another participant.', 403);
     if (!member) {
-      if (state.members.length >= LIMITS.members) fail('This circle has reached its 24-member limit.');
+      if (state.members.length >= LIMITS.members) fail('This group has reached its 24-member limit.');
       member = { id: identity.id, name: text(command.name, 30), persona: PERSONAS.includes(command.persona) ? command.persona : 'lewis', secretHash: identity.secretHash, joinedAt: now };
       if (['guest', 'speaker'].includes(command.tag)) member.tag = command.tag;
       if ('image' in command) { const img = avatarImage(command.image); if (img) member.image = img; }
@@ -125,7 +125,7 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
       case 'create-topic': {
         // "Every week" plans a short run of gatherings at once (up to 12).
         const weeks = Math.min(12, Math.max(1, Number.isInteger(command.weeks) ? command.weeks : 1)), first = command.date === undefined ? isoDay(now) : day(command.date), title = text(command.title, 100), extra = details(command);
-        if (state.topics.length + weeks > LIMITS.topics) fail('This circle has reached its gathering limit.');
+        if (state.topics.length + weeks > LIMITS.topics) fail('This group has reached its gathering limit.');
         const ids = Array.from({ length: weeks }, () => uuid());
         ids.forEach((id, i) => state.topics.push({ id, title, date: addDays(first, 7 * i), ...extra, ...(weeks > 1 ? { series: { id: ids[0], n: i + 1, of: weeks } } : {}), createdAt: now, notes: [] }));
         break;
@@ -134,7 +134,7 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
       case 'reschedule-topic': topic().date = day(command.date); break;
       case 'update-topic': { const t = topic(); Object.assign(t, { title: text(command.title, 100), date: day(command.date), ...details(command) }); break; }
       // Cancelling hides a gathering (and its notes) but can be undone.
-      case 'delete-topic': { const t = topic(); if (state.topics.filter(x => !x.deleted).length <= 1) fail('A circle needs at least one gathering.'); t.deleted = true; break; }
+      case 'delete-topic': { const t = topic(); if (state.topics.filter(x => !x.deleted).length <= 1) fail('A group needs at least one gathering.'); t.deleted = true; break; }
       case 'restore-topic': topic().deleted = false; break;
       case 'add-note': {
         const t = topic(); if (t.notes.filter(n => !n.deleted).length >= LIMITS.notes) fail('Start another gathering to keep the notebook comfortable.');
@@ -196,7 +196,7 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
       // An idea becomes a dated gathering.
       case 'schedule-theme': {
         const theme = state.themes.find(t => t.id === command.themeId) || fail('This idea could not be found.');
-        if (state.topics.length >= LIMITS.topics) fail('This circle has reached its gathering limit.');
+        if (state.topics.length >= LIMITS.topics) fail('This group has reached its gathering limit.');
         const id = uuid(); state.topics.push({ id, title: theme.title.slice(0, 100), date: day(command.date), createdAt: now, notes: [] });
         theme.status = 'planned'; theme.topicId = id; break;
       }
@@ -206,6 +206,6 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
   }
   state.updatedAt = now;
   state.revision++;
-  if (new TextEncoder().encode(JSON.stringify(state)).byteLength > LIMITS.roomBytes) fail('This circle is full. Export the notebook and start a new circle.');
+  if (new TextEncoder().encode(JSON.stringify(state)).byteLength > LIMITS.roomBytes) fail('This group is full. Export the notebook and start a new group.');
   return state;
 }

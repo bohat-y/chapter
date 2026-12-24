@@ -1,5 +1,5 @@
 // Feed URLs contain an opaque object ID and a revocable bearer credential.
-// Entry IDs and contents never contain the private circle invitation or edit credentials.
+// Entry IDs and contents never contain the private group invitation or edit credentials.
 const xml = (value) =>
   String(value ?? '')
     .replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '')
