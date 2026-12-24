@@ -42,7 +42,9 @@ export function roomClient(room, identity, { onChange, onConnection, onAction })
     snapshots.receive(await response.json());
   }
 
-  async function memberRequest(endpoint, fields) {
+  // Rooms where groups meet often have a weak signal: a request that hangs counts as no connection.
+  const lost = () => Object.assign(new Error('No connection. Your text is still here — try again.'), { offline: true });
+  async function memberRequest(endpoint, fields, patience = 30000) {
     const auth = { id: identity.id, token: identity.token };
     let response;
     try {
@@ -50,17 +52,23 @@ export function roomClient(room, identity, { onChange, onConnection, onAction })
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ auth, ...fields }),
+        signal: AbortSignal.timeout?.(patience),
       });
     } catch {
-      throw new Error('No connection. Your text is still here — try again.');
+      throw lost();
     }
-    const data = await response.json();
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      throw lost(); // not from us: the sign-in page of some Wi-Fi, or half an answer
+    }
     if (!response.ok) throw new Error(data.error || 'Couldn’t save. Try again.');
     return data;
   }
 
-  async function command(command) {
-    const data = await memberRequest('command', { command });
+  async function command(command, patience) {
+    const data = await memberRequest('command', { command }, patience);
     snapshots.receive(data.state);
     return data.state;
   }
