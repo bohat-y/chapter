@@ -1,6 +1,17 @@
 use serde::{Deserialize, Serialize};
 
-pub const PERSONAS: [&str; 4] = ["lewis", "chesterton", "augustine", "peter"];
+pub const PERSONAS: [&str; 10] = [
+    "lewis",
+    "chesterton",
+    "augustine",
+    "peter",
+    "francis",
+    "monica",
+    "perpetua",
+    "dorothy",
+    "corrie",
+    "mary",
+];
 pub const REACTIONS: [&str; 3] = ["heart", "question", "light"];
 
 pub struct Limits;

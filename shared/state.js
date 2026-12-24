@@ -1,5 +1,8 @@
-export const PERSONAS = ['lewis', 'chesterton', 'augustine', 'peter'];
-export const PERSONA_NAMES = { lewis: 'C. S. Lewis', chesterton: 'G. K. Chesterton', augustine: 'Augustine', peter: 'Peter' };
+export const PERSONAS = ['lewis', 'chesterton', 'augustine', 'peter', 'francis', 'monica', 'perpetua', 'dorothy', 'corrie', 'mary'];
+export const PERSONA_NAMES = {
+  lewis: 'C. S. Lewis', chesterton: 'G. K. Chesterton', augustine: 'Augustine', peter: 'Peter', francis: 'Francis',
+  monica: 'Monica', perpetua: 'Perpetua', dorothy: 'Dorothy Sayers', corrie: 'Corrie ten Boom', mary: 'Mary',
+};
 export const REACTIONS = ['heart', 'question', 'light'];
 export const LIMITS = { notes: 200, members: 24, topics: 200, roomBytes: 1_800_000 };
 // One shared sequence: newest first until a note is deliberately placed.
