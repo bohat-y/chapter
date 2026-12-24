@@ -91,6 +91,20 @@ test('another day asks everyone again; another time or place does not', () => {
   s = applyCommand(s, { type: 'update-topic', topicId: 'b0', title: 'BBQ', date: '2026-12-28' }, alice); assert.equal(bbq().attending, undefined);
   yes(); s = applyCommand(s, { type: 'reschedule-topic', topicId: 'b0', date: '2026-12-29' }, alice); assert.equal(bbq().attending, undefined);
 });
+test('a gathering can take several days', () => {
+  const plan = (fields, s = start()) => applyCommand(s, { type: 'create-topic', title: 'Week of prayer', date: '2026-12-28', ...fields }, alice, 2, (i => () => `p${i++}`)(0));
+  let s = plan({ until: '2027-01-03', weeks: 4 });
+  const week = () => s.topics.find(t => t.id === 'p0');
+  assert.equal(week().until, '2027-01-03'); assert.equal(s.topics.length, 2, 'it does not repeat every week as well');
+  assert.equal(plan({ until: '2026-12-28' }).topics.at(-1).until, undefined, 'one day is one day');
+  assert.throws(() => plan({ until: '2026-12-27' }), /before the first/); assert.throws(() => plan({ until: '2027-01-28' }), /at most 31 days/); assert.throws(() => plan({ until: 'soon' }), /choose a date/);
+  const change = (fields) => { s = applyCommand(s, { type: 'update-topic', topicId: 'p0', title: 'Week of prayer', date: '2026-12-28', ...fields }, alice); };
+  s = applyCommand(s, { type: 'attend', topicId: 'p0', answer: 'yes' }, alice);
+  change({ until: '2027-01-04' }); assert.equal(week().until, '2027-01-04'); assert.deepEqual(week().attending.yes, [alice.id], 'a day longer asks nobody again');
+  change({ date: '2027-01-04' }); assert.equal(week().until, '2027-01-11', 'an older app moves it without making it shorter'); assert.equal(week().attending, undefined);
+  s = applyCommand(s, { type: 'reschedule-topic', topicId: 'p0', date: '2027-02-26' }, alice); assert.equal(week().until, '2027-03-05');
+  change({ until: '' }); assert.equal(week().until, undefined);
+});
 test('notes answer questions and keep a shared order', () => {
   let s = start(), n = 0; const id = () => `n${n++}`;
   for (const [kind, body] of [['question', 'Why?'], ['thought', 'A'], ['thought', 'B'], ['thought', 'C']]) s = applyCommand(s, { type: 'add-note', topicId: 'first-gathering', kind, body }, alice, 2 + n, id);

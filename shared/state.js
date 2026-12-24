@@ -34,6 +34,15 @@ export const isoDay = time => new Date(time).toISOString().slice(0, 10);
 const day = value => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))) ? value : fail('Please choose a date.');
 const clock = value => !value ? '' : (typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)) ? value : fail('Please choose a time.');
 const addDays = (value, n) => new Date(Date.parse(`${value}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+// The last day of something that takes several, like a week of prayer: { until }, or nothing.
+const LONGEST = 31;
+const lasting = (command, first) => {
+  if (!command.until || command.until === first) return {};
+  const until = day(command.until);
+  if (until < first) fail('The last day comes before the first.');
+  if (until > addDays(first, LONGEST - 1)) fail(`Please choose at most ${LONGEST} days.`);
+  return { until };
+};
 // Optional details of a gathering: when, where, and what to read beforehand.
 const details = command => ({ time: clock(command.time), place: text(command.place ?? '', 80, false), reading: text(command.reading ?? '', 120, false) });
 export function safeUrl(value) {
@@ -104,6 +113,7 @@ export function createState(sample = false, now = Date.now()) {
 // Who can come depends on the day, so on another day everyone is asked again.
 function moveTo(topic, date) {
   if (topic.date !== date) delete topic.attending;
+  if (topic.until) topic.until = addDays(date, Math.round((Date.parse(topic.until) - Date.parse(topic.date)) / 86400000)); // as long as it was
   topic.date = date;
 }
 // A gathering out of an exported notebook. Notes keep their ids, so importing the same file
@@ -134,7 +144,7 @@ function importGathering(state, command, identity, now, uuid) {
   if (t) t.deleted = false;
   else {
     if (state.topics.length >= LIMITS.topics) fail('This group has reached its gathering limit.');
-    t = { id: uuid(), source, title: text(from.title, 100), date: day(from.date ?? isoDay(created)), ...details(from), createdAt: created, notes: [] };
+    t = { id: uuid(), source, title: text(from.title, 100), date: day(from.date ?? isoDay(created)), ...lasting(from, from.date ?? isoDay(created)), ...details(from), createdAt: created, notes: [] };
     if ([2, 3].includes(from.noteColumns)) t.noteColumns = from.noteColumns;
     state.topics.push(t);
   }
@@ -185,7 +195,8 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
       case 'rename-circle': state.name = text(command.name, 60); break;
       case 'create-topic': {
         // "Every week" plans a short run of gatherings at once (up to 12).
-        const weeks = Math.min(12, Math.max(1, Number.isInteger(command.weeks) ? command.weeks : 1)), first = command.date === undefined ? isoDay(now) : day(command.date), title = text(command.title, 100), extra = details(command);
+        const first = command.date === undefined ? isoDay(now) : day(command.date), long = lasting(command, first), title = text(command.title, 100), extra = { ...long, ...details(command) };
+        const weeks = long.until ? 1 : Math.min(12, Math.max(1, Number.isInteger(command.weeks) ? command.weeks : 1));
         if (state.topics.length + weeks > LIMITS.topics) fail('This group has reached its gathering limit.');
         const ids = Array.from({ length: weeks }, () => uuid());
         ids.forEach((id, i) => state.topics.push({ id, title, date: addDays(first, 7 * i), ...extra, ...(weeks > 1 ? { series: { id: ids[0], n: i + 1, of: weeks } } : {}), createdAt: now, notes: [] }));
@@ -193,7 +204,7 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
       }
       case 'rename-topic': topic().title = text(command.title, 100); break;
       case 'reschedule-topic': moveTo(topic(), day(command.date)); break;
-      case 'update-topic': { const t = topic(), next = { title: text(command.title, 100), date: day(command.date), ...details(command) }; moveTo(t, next.date); Object.assign(t, next); break; }
+      case 'update-topic': { const t = topic(), next = { title: text(command.title, 100), date: day(command.date), ...details(command) }; moveTo(t, next.date); if ('until' in command) { delete t.until; Object.assign(next, lasting(command, next.date)); } Object.assign(t, next); break; }
       // Coming, can't, or no answer yet. It names the answer instead of flipping it, so
       // saying it twice (two taps, a retry, a second phone) changes nothing.
       case 'attend': {

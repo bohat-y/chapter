@@ -29,7 +29,7 @@ export function atomFeed(state, url) {
       t.createdAt,
       t.createdAt,
       t.title,
-      [t.date, t.time, t.place, t.reading].filter(Boolean).join(' · '),
+      [t.until ? `${t.date} – ${t.until}` : t.date, t.time, t.place, t.reading].filter(Boolean).join(' · '),
     );
     for (const n of t.notes) {
       if (n.deleted) continue;
