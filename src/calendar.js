@@ -18,6 +18,8 @@ export const relativeDay = (s) => {
         ? 'Yesterday'
         : fmt(s, { weekday: 'short', day: 'numeric', month: 'short' });
 };
+// The same inside a sentence: "today", but never "thu 19 nov".
+export const relativeWord = (s) => (Math.abs(daysFrom(s)) < 2 ? relativeDay(s).toLowerCase() : relativeDay(s));
 // "Thu 19 Nov · in 6 days", "Today", "Tue 3 Nov".
 export const whenLabel = (s) => {
   const diff = daysFrom(s);

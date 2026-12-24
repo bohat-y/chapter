@@ -21,7 +21,9 @@ export const uuid = () =>
     (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16),
   );
 const requested = new URL(location.href).searchParams.get('room') || 'demo';
-export const room = /^[a-z0-9-]{4,48}$/.test(requested) ? requested : 'demo';
+export let room = /^[a-z0-9-]{4,48}$/.test(requested) ? requested : 'demo';
+// Move to another circle without leaving the page.
+export const moveTo = (id) => (room = id);
 export const identity = storage.get('chapter.identity') || {
   id: uuid(),
   token: uuid() + uuid(),
