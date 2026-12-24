@@ -159,6 +159,43 @@ test('empty-column moves and placement validation are atomic', () => {
     assert.equal(JSON.stringify(s),before);
   }
 });
+test('an exported gathering comes back once, and only your own notes stay yours', () => {
+  let n = 0; const ids = () => `new-id-${++n}`;
+  let s = start(); s = applyCommand(s, { type: 'join', name: 'Bob', persona: 'peter' }, bob);
+  s = applyCommand(s, { type: 'add-note', topicId: 'first-gathering', kind: 'question', body: 'Who asks?' }, alice, 2, () => 'question-1');
+  s = applyCommand(s, { type: 'add-note', topicId: 'first-gathering', body: 'I do', questionId: 'question-1' }, bob, 3, () => 'answer-1');
+  s = applyCommand(s, { type: 'reply', topicId: 'first-gathering', noteId: 'answer-1', body: 'Good' }, alice, 4, () => 'reply-1');
+  s = applyCommand(s, { type: 'reaction', topicId: 'first-gathering', noteId: 'answer-1', reaction: 'heart' }, alice);
+  const { topics: [gathering], members: people } = publicState(s);
+  const command = { type: 'import-gathering', gathering, people };
+  // Into the same group: nothing doubles.
+  const same = applyCommand(s, command, alice, 9, ids);
+  assert.equal(same.topics.length, 1); assert.equal(same.topics[0].notes.length, 2);
+  // Into a new one, twice.
+  let other = applyCommand(createState(false, 5), { type: 'join', name: 'Alice', persona: 'lewis' }, alice, 5);
+  other = applyCommand(other, command, alice, 9, ids); other = applyCommand(other, command, alice, 9, ids);
+  assert.equal(other.topics.length, 2);
+  const [question, answer] = other.topics[1].notes;
+  assert.equal(question.authorId, alice.id); assert.equal(answer.authorId, 'past:' + bob.id); assert.equal(answer.questionId, question.id);
+  assert.deepEqual(answer.reactions.heart, [alice.id]); assert.equal(answer.replies[0].body, 'Good');
+  assert.deepEqual(other.past, [{ id: 'past:' + bob.id, name: 'Bob', persona: 'peter' }]);
+  assert.throws(() => applyCommand(other, { type: 'delete-note', topicId: other.topics[1].id, noteId: answer.id }, alice), /own contributions/);
+  // Nobody can sign in as someone from the past.
+  assert.throws(() => applyCommand(other, { type: 'join', name: 'Bob' }, { id: 'past:' + bob.id, secretHash: 'x' }), /rejoin/);
+});
+test('an import cannot take over a note that is already here, or smuggle anything in', () => {
+  let s = start(); s = applyCommand(s, { type: 'join', name: 'Bob' }, bob);
+  s = applyCommand(s, { type: 'add-note', topicId: 'first-gathering', body: 'Private wording' }, bob, 2, () => 'note-of-bob');
+  const note = { id: 'note-of-bob', authorId: alice.id, kind: 'thought', body: 'Mine now', createdAt: 1 };
+  const make = notes => ({ type: 'import-gathering', gathering: { id: 'elsewhere', title: 'Elsewhere', date: '2026-01-01', createdAt: 1, notes } });
+  const next = applyCommand(s, make([note]), alice, 9);
+  assert.equal(next.topics.flatMap(t => t.notes).filter(x => x.id === 'note-of-bob').length, 1); assert.equal(next.topics[0].notes[0].authorId, bob.id);
+  assert.throws(() => applyCommand(s, make([{ ...note, id: 'fresh-one', kind: 'image', image: 'javascript:alert(1)' }]), alice, 9), /smaller image/);
+  assert.throws(() => applyCommand(s, make([{ ...note, id: '../../x' }]), alice, 9), /not a Chapter notebook/);
+  // An id every object already has would break the page that looks up its highlights.
+  assert.throws(() => applyCommand(s, make([{ ...note, id: 'constructor' }]), alice, 9), /not a Chapter notebook/);
+  assert.throws(() => applyCommand(s, { type: 'import-gathering', gathering: { notes: 'no' } }, alice, 9), /not a Chapter notebook/);
+});
 test('a note sent twice after a lost connection is added once', () => {
   let s = start(); s = applyCommand(s, { type: 'join', name: 'Bob' }, bob);
   const id = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', command = { type: 'add-note', topicId: 'first-gathering', id, body: 'Written in the basement' };

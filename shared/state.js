@@ -48,6 +48,7 @@ export function avatarImage(value) {
   if (value.length > 24000) fail('That photo is too large — try a smaller crop.');
   return value;
 }
+const photo = value => (typeof value === 'string' && value.length <= 250000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value)) ? value : fail('Please choose a smaller image.');
 export function normalizeDrawing(value) {
   if (!Array.isArray(value) || value.length > 100) fail('This sketch has too many strokes.');
   let total = 0;
@@ -104,6 +105,58 @@ export function createState(sample = false, now = Date.now()) {
 function moveTo(topic, date) {
   if (topic.date !== date) delete topic.attending;
   topic.date = date;
+}
+// A gathering out of an exported notebook. Notes keep their ids, so importing the same file
+// again adds nothing twice. A file proves nothing about who wrote what: only your own notes
+// stay yours, and everyone else becomes a name from the past that nobody can sign in as
+// (the ":" cannot occur in a member's id).
+function importGathering(state, command, identity, now, uuid) {
+  const wrong = () => fail('This file is not a Chapter notebook.');
+  const id = value => (typeof value === 'string' && /^(past:)?[a-zA-Z0-9-]{4,80}$/.test(value)) ? value : wrong();
+  const at = value => (Number.isFinite(value) && value > 0) ? Math.min(value, now) : wrong();
+  const list = value => value === undefined ? [] : Array.isArray(value) ? value : wrong();
+  const from = command.gathering;
+  if (!from || !Array.isArray(from.notes)) wrong();
+  const names = new Map(list(command.people).slice(0, 300).map(p => [p?.id, p]));
+  const who = value => {
+    if (value === identity.id) return value;
+    const past = 'past:' + id(value).replace('past:', '');
+    state.past ??= [];
+    if (!state.past.some(p => p.id === past)) {
+      if (state.past.length >= 200) fail('Too many people to import.');
+      const p = names.get(value);
+      state.past.push({ id: past, name: text(p?.name, 30, false) || 'Someone', persona: PERSONAS.includes(p?.persona) ? p.persona : 'lewis' });
+    }
+    return past;
+  };
+  const created = at(from.createdAt), source = `${id(from.id)}:${from.createdAt}`;
+  let t = state.topics.find(x => x.source === source || `${x.id}:${x.createdAt}` === source);
+  if (t) t.deleted = false;
+  else {
+    if (state.topics.length >= LIMITS.topics) fail('This group has reached its gathering limit.');
+    t = { id: uuid(), source, title: text(from.title, 100), date: day(from.date ?? isoDay(created)), ...details(from), createdAt: created, notes: [] };
+    if ([2, 3].includes(from.noteColumns)) t.noteColumns = from.noteColumns;
+    state.topics.push(t);
+  }
+  // Anywhere in the group, deleted ones too: a note's earlier versions are kept under its id.
+  const known = new Set(state.topics.flatMap(x => x.notes.map(n => n.id)));
+  for (const n of [...from.notes].sort((a, b) => (b?.kind === 'question') - (a?.kind === 'question'))) {
+    if (known.has(id(n?.id)) || n.deleted) continue;
+    if (!n.id.includes('-')) wrong(); // so that no note is called "constructor"
+    if (t.notes.filter(x => !x.deleted).length >= LIMITS.notes) fail('This gathering has too many notes to import.');
+    const kind = ['thought', 'question', 'sketch', 'reference', 'image', 'prayer'].includes(n.kind) ? n.kind : 'thought';
+    const note = { id: n.id, authorId: who(n.authorId), kind, body: text(n.body, 4000, !['sketch', 'reference', 'image'].includes(kind)), createdAt: at(n.createdAt), revision: 1, reactions: {}, replies: [] };
+    for (const r of REACTIONS) note.reactions[r] = [...new Set(list(n.reactions?.[r]).slice(0, 50).map(who))];
+    note.replies = list(n.replies).slice(0, 100).map(r => ({ id: uuid(), authorId: who(r?.authorId), body: text(r?.body, 2000), createdAt: at(r?.createdAt) }));
+    if (n.editedAt) note.editedAt = at(n.editedAt);
+    if (kind !== 'question' && t.notes.some(q => q.id === n.questionId && q.kind === 'question')) note.questionId = n.questionId;
+    if (kind === 'sketch') { note.drawing = normalizeDrawing(n.drawing); if (n.sketchLabels === true) note.sketchLabels = true; }
+    if (kind === 'reference') { note.reference = text(n.reference, 180); note.url = safeUrl(n.url); }
+    if (kind === 'image') note.image = photo(n.image);
+    if (t.source && Number.isInteger(n.order)) note.order = n.order;
+    if (t.source && validColumn(n.column)) note.column = n.column;
+    known.add(n.id); t.notes.push(note);
+  }
 }
 export function publicState(state) {
   return { ...state, members: state.members.map(({ secretHash, ...m }) => m) };
@@ -173,7 +226,7 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
         if (kind !== 'question' && t.noteColumns) n.column = vacantColumn(t.notes, t.noteColumns);
         if (kind === 'sketch') n.drawing = normalizeDrawing(command.drawing);
         if (kind === 'reference') { n.reference = text(command.reference, 180); n.url = safeUrl(command.url); }
-        if (kind === 'image') { if (typeof command.image !== 'string' || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(command.image) || command.image.length > 250000) fail('Please choose a smaller image.'); n.image = command.image; }
+        if (kind === 'image') n.image = photo(command.image);
         t.notes.push(n); break;
       }
       case 'edit-note': { const n = ownNote(); if (command.revision !== n.revision) fail('This note changed in another window. Reopen it before editing.', 409); n.body = text(command.body, 4000, !['sketch', 'reference', 'image'].includes(n.kind)); n.revision++; n.editedAt = now; break; }
@@ -226,6 +279,7 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
         theme.status = 'planned'; theme.topicId = id; break;
       }
       case 'delete-theme': { const i = state.themes.findIndex(t => t.id === command.themeId); if (i < 0) fail('This idea could not be found.'); state.themes.splice(i, 1); break; }
+      case 'import-gathering': importGathering(state, command, identity, now, uuid); break;
       default: fail('Unknown action.');
     }
   }

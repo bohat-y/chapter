@@ -10,7 +10,7 @@ const xml = (value) =>
 
 export function atomFeed(state, url) {
   const feedId = url.origin + url.pathname;
-  const names = new Map(state.members.map((m) => [m.id, m.name]));
+  const names = new Map([...(state.past ?? []), ...state.members].map((m) => [m.id, m.name]));
   const entries = [];
   function add(id, created, updated, title, body, author) {
     entries.push({
