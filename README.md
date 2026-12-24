@@ -65,7 +65,28 @@ The feed URL contains a private bearer token and an opaque object identifier. Su
 
 `pnpm run deploy --dry-run` runs the tests against the compiled Worker and validates the release locally. For an intentional release, `pnpm run deploy --tag v0.2.0 --message "Circle subscriptions"` runs those checks and uploads the same prebuilt output. A version-and-time tag and message are generated when omitted. Worker versions track code and assets. Note history and whole-circle recovery are separate. Preview builds use their own Durable Object namespace.
 
+## Storage and limits
+
+Each group is one Durable Object. Its notebook is one record of at most 1.8 MB. Photos are kept beside it, one by one, in the same object (`worker/photos.js`): a note only names its photo, and `GET /api/rooms/<room>/photos/<id>` returns it with a cache lifetime of a year. A notebook from before this is moved over when the group is next opened.
+
+Cloudflare has no hard limit you can set on stored data, so one small object, `Budget` (`worker/budget.js`), keeps the sum for all groups and is asked before a photo is kept and before a group begins.
+
+| Limit | Where |
+| --- | --- |
+| 1 GB for the whole project, of which photos may take 80% | `STORAGE_MB` in `cloudflare.config.ts` |
+| About 9,000 of the 10,000 AI neurons Cloudflare gives a day for free. Each run is counted at the most it can cost. | `AI_NEURONS_A_DAY` in `cloudflare.config.ts` |
+| 200 photos in a group, 20 an hour from one person, 30 days to put a deleted one back | `LIMITS` in `shared/state.js` |
+| 40 photos and 10 new groups a minute, and 6 AI requests, from one address and Cloudflare location | rate limits in `cloudflare.config.ts` |
+
+When photos are full, notes still work. When everything is full, new groups cannot begin and existing ones go on, so the total can end up slightly above the limit. A group counts from the first time it is opened with this version.
+
 ## Observability
+
+`pnpm dashboard` puts everything on one page and opens it: what people did, requests and errors, AI, storage, updates and CI builds, for the live site and for staging, over the last seven days. It reads Cloudflare through the signed-in `cf` CLI and writes `.cache/dashboard.html`, which stays on your computer. Run it again for fresh numbers. The same charts can be made by hand in Cloudflare with the queries in `docs/dashboard.md`.
+
+`pnpm stats` shows how Chapter is used: groups, people and notes day by day, what people do, the AI, what was turned away and the storage in use. `pnpm stats 30` covers 30 days, up to 92. It reads Workers Analytics Engine, where `worker/stats.js` writes one line for every event: its kind, a code for the group, and a code for the person that changes every day. No names, words or invitation links are recorded.
+
+The same can be charted in the dashboard for seven days. Open the Worker's Observability, make a query on `event = room.command` and group it by `command`, `detail`, `group` or `person`, or on `event = chapter.open`, `chapter.scan`, `chapter.verses`, `chapter.ai-limit`, `chapter.storage` or `chapter.storage-full`. Queries can be saved there. The AI Gateway `chapter-ai` has its own page with requests, tokens and errors for each model.
 
 The Worker config enables Workers Logs, Workers Traces (10% head sampling) and Workers Issues. Logging samples 100% of application events. Automatic invocation logs are disabled and query strings are redacted. Traces and issue context may still include resource paths containing a private-by-link room ID. Restrict access to that diagnostic data as you would access to room invitations. The Worker build generates a source map alongside its bundle.
 
@@ -86,7 +107,7 @@ Command events contain operational fields only. Successful commands record their
 
 Circles are private-by-link, with no account login or host roles. Anyone with a circle link can read it and join. Each browser keeps a random editing credential; the server checks ownership and only broadcasts public member data. Clearing browser storage loses that browser's editing identity. There are no fabricated presence indicators: “Shared live” describes your connection, and “at the table” counts members, not necessarily people currently online.
 
-Limits per circle: 24 members, 200 gatherings, 100 future themes and about 1.8 MB of stored content. Each gathering allows 200 active contributions; each contribution allows 100 responses. Images are limited to 250 KB after resizing. Export and start a new circle when full. There is no offline submission queue, account recovery or attachment storage service in this version.
+Limits per circle: 24 members, 200 gatherings, 100 future themes and about 1.8 MB of stored content. Each gathering allows 200 active contributions; each contribution allows 100 responses. Images are limited to 250 KB after resizing and do not count towards the 1.8 MB (see Storage and limits). There is no account recovery.
 
 The initial `demo` circle is shared by everyone using that deployment; use a new circle for real discussions. Fonts are loaded from Google Fonts, with system fallbacks; the figures are hand-written SVG.
 
@@ -96,4 +117,4 @@ The initial `demo` circle is shared by everyone using that deployment; use a new
 pnpm check
 ```
 
-Runs the state, transport and validation tests, builds both bundles with `cf build`, then exercises conflicting writes and a live WebSocket against the compiled Worker using an isolated in-memory Durable Object in `workerd test`. It uses no network listener or Cloudflare account. With the preview running, `node scripts/shoot.mjs` saves mobile and desktop screenshots, `node scripts/participants.mjs` seeds local circles with 1–6 participants and screenshots each, and `node scripts/profile.mjs [url] [outDir]` records Chrome traces (open them in DevTools → Performance → Load profile, or ui.perfetto.dev, for flame charts) for desktop and a 4×-throttled phone, samples the JS heap and DOM, measures frame intervals, runs a re-render leak check and writes `summary.json` (all three need a Playwright install; see the script headers).
+Runs the state, transport and validation tests, builds both bundles with `cf build`, then exercises conflicting writes and a live WebSocket against the compiled Worker using isolated Durable Objects in a temporary folder in `workerd test`. It uses no network listener or Cloudflare account. With the preview running, `node scripts/shoot.mjs` saves mobile and desktop screenshots, `node scripts/participants.mjs` seeds local circles with 1–6 participants and screenshots each, and `node scripts/profile.mjs [url] [outDir]` records Chrome traces (open them in DevTools → Performance → Load profile, or ui.perfetto.dev, for flame charts) for desktop and a 4×-throttled phone, samples the JS heap and DOM, measures frame intervals, runs a re-render leak check and writes `summary.json` (all three need a Playwright install; see the script headers).

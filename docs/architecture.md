@@ -173,6 +173,8 @@ to the `D1` binding). D1 is a read model for cross-cutting queries; it is never
 the source of truth for a room, and it only ever holds what a circle chose to
 publish.
 
+*(Decided 2026-12-24: photos are kept one by one in the group's own Durable Object instead, with one limit for the project; see "Storage and limits" in the README. R2 stays the next step if that is outgrown.)*
+
 **R2 — one bucket for media.** Sketches and photos (today base64 in the DO,
 250 KB, pressing on the 1.8 MB room budget) become R2 objects keyed
 `circles/<room>/<note>/<hash>`. The note stores the key, not the bytes. Benefits:
