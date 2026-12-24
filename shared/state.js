@@ -156,9 +156,15 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
       case 'delete-topic': { const t = topic(); if (state.topics.filter(x => !x.deleted).length <= 1) fail('A group needs at least one gathering.'); t.deleted = true; break; }
       case 'restore-topic': topic().deleted = false; break;
       case 'add-note': {
+        // A note written without a connection is sent again until it arrives. It brings its own id, so it is only added once.
+        if (command.id !== undefined) {
+          if (typeof command.id !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(command.id)) fail('Invalid note.');
+          const same = state.topics.flatMap(x => x.notes).find(x => x.id === command.id);
+          if (same) { if (same.authorId !== identity.id) fail('Invalid note.'); break; }
+        }
         const t = topic(); if (t.notes.filter(n => !n.deleted).length >= LIMITS.notes) fail('Start another gathering to keep the notebook comfortable.');
         const kind = ['thought', 'question', 'sketch', 'reference', 'image', 'prayer'].includes(command.kind) ? command.kind : 'thought';
-        const n = { id: uuid(), authorId: identity.id, kind, body: text(command.body, 4000, !['sketch', 'reference', 'image'].includes(kind)), createdAt: now, revision: 1, reactions: { heart: [], question: [], light: [] }, replies: [] };
+        const n = { id: command.id ?? uuid(), authorId: identity.id, kind, body: text(command.body, 4000, !['sketch', 'reference', 'image'].includes(kind)), createdAt: now, revision: 1, reactions: { heart: [], question: [], light: [] }, replies: [] };
         // A note can answer one of this gathering's questions.
         if (command.questionId) { if (kind === 'question' || kind === 'prayer' || !t.notes.some(q => q.id === command.questionId && q.kind === 'question' && !q.deleted)) fail('That question could not be found.'); n.questionId = command.questionId; }
         // New notes always arrive at the top, preserving the existing relative order.

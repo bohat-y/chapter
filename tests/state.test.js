@@ -159,3 +159,15 @@ test('empty-column moves and placement validation are atomic', () => {
     assert.equal(JSON.stringify(s),before);
   }
 });
+test('a note sent twice after a lost connection is added once', () => {
+  let s = start(); s = applyCommand(s, { type: 'join', name: 'Bob' }, bob);
+  const id = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', command = { type: 'add-note', topicId: 'first-gathering', id, body: 'Written in the basement' };
+  s = applyCommand(s, command, alice, 2); s = applyCommand(s, command, alice, 3);
+  assert.equal(s.topics[0].notes.length, 1); assert.equal(s.topics[0].notes[0].id, id); assert.equal(s.topics[0].notes[0].createdAt, 2);
+  // Deleted meanwhile: it stays deleted.
+  s = applyCommand(s, { type: 'delete-note', topicId: 'first-gathering', noteId: id }, alice, 4); s = applyCommand(s, command, alice, 5);
+  assert.equal(s.topics[0].notes.length, 1); assert.equal(s.topics[0].notes[0].deleted, true);
+  // Nobody else can use it, and it must look like an id.
+  assert.throws(() => applyCommand(s, command, bob, 6), /Invalid note/);
+  for (const bad of ['constructor', 'note', 7, null, '../../etc']) assert.throws(() => applyCommand(s, { ...command, id: bad }, alice, 6), /Invalid note/);
+});
