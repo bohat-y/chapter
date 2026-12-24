@@ -1,4 +1,4 @@
-import { dayOf } from '../calendar.js';
+import { dayOf, lastOf, isLong, parseDay } from '../calendar.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const escape = (s) =>
@@ -31,6 +31,7 @@ export function gatheringIcs(topic, circleName, now = new Date()) {
   const [hh, mm] = (topic.time || '19:00').split(':').map(Number);
   const start = new Date(y, m - 1, d, hh, mm);
   const end = new Date(start.getTime() + 90 * 60000);
+  const days = Math.round((parseDay(lastOf(topic)) - parseDay(dayOf(topic))) / 86400000) + 1;
   const about = [topic.reading && `Before you come: ${topic.reading}`, 'A Chapter gathering.'].filter(Boolean).join('\n');
   return [
     'BEGIN:VCALENDAR',
@@ -42,6 +43,8 @@ export function gatheringIcs(topic, circleName, now = new Date()) {
     `DTSTAMP:${utc(now)}`,
     // Without a time it is simply that day.
     ...(topic.time ? [`DTSTART:${local(start)}`, `DTEND:${local(end)}`] : [`DTSTART;VALUE=DATE:${local(start).slice(0, 8)}`]),
+    // Several days: at that hour on each of them, or all of them whole (the end is the day after).
+    ...(!isLong(topic) ? [] : topic.time ? [`RRULE:FREQ=DAILY;COUNT=${days}`] : [`DTEND;VALUE=DATE:${local(new Date(y, m - 1, d + days)).slice(0, 8)}`]),
     `SUMMARY:${escape(`${circleName}: ${topic.title}`)}`,
     ...(topic.place ? [`LOCATION:${escape(topic.place)}`] : []),
     `DESCRIPTION:${escape(about)}`,

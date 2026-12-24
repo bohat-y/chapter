@@ -3,12 +3,14 @@
 </script>
 
 <script>
-  // Any note from any gathering: by its words, by who wrote it, or by what it is.
+  // Any gathering by its name, place or month, and any note: by its words, by who wrote it, or
+  // by what it is.
   import { circle } from './circle.svelte.js';
   import { icon } from './icons.js';
   import { textOf } from '../content.js';
   import { dayOf, fmt } from '../calendar.js';
   import Bust from './Bust.svelte';
+  import Day from './Day.svelte';
   let { active = $bindable(false) } = $props();
 
   const back = left && Date.now() - left.at < 120000 ? left : null;
@@ -61,9 +63,15 @@
     return list;
   });
 
+  const gatherings = $derived(
+    !terms.length || which ? [] : circle.topics.filter((t) => terms.every((w) => fold([t.title, t.place, fmt(dayOf(t), { day: 'numeric', month: 'long', year: 'numeric' })].join(' ')).includes(w))).reverse(),
+  );
+  const count = (n, one) => n && `${n} ${one}${n === 1 ? '' : 's'}`;
+
   function open({ topic, note }) {
     left = { words, which, at: Date.now() };
-    circle.onsee?.({ topicId: topic.id, noteId: note.id });
+    if (note) circle.onsee?.({ topicId: topic.id, noteId: note.id });
+    else circle.openTopic(topic.id);
   }
   function stop() {
     words = which = '';
@@ -75,7 +83,7 @@
 <search class="find">
   <div class="find-bar">
     {@html icon('search')}
-    <input bind:this={field} bind:value={words} type="search" name="q" class="input" placeholder="Search all notes" aria-label="Search all notes" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" onfocus={() => (active = true)} onkeydown={(e) => (e.key === 'Escape' ? (e.preventDefault(), stop()) : e.key === 'Enter' && !e.isComposing && e.currentTarget.blur())} />
+    <input bind:this={field} bind:value={words} type="search" name="q" class="input" placeholder="Search gatherings and notes" aria-label="Search gatherings and notes" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" onfocus={() => (active = true)} onkeydown={(e) => (e.key === 'Escape' ? (e.preventDefault(), stop()) : e.key === 'Enter' && !e.isComposing && e.currentTarget.blur())} />
     {#if active}<button type="button" class="btn small ghost" onclick={stop}>Cancel</button>{/if}
   </div>
   {#if active}
@@ -86,7 +94,10 @@
 </search>
 
 {#if active}
-  <p class="quiet find-count" role="status">{!terms.length && !which ? 'Type a word, a name or a verse.' : !found.length ? 'Nothing found.' : `${found.length === 1 ? '1 note' : `${found.length} notes`}${found.length > MOST ? `, the newest ${MOST} are shown` : ''}`}</p>
+  <p class="quiet find-count" role="status">{!terms.length && !which ? 'Type a word, a name, a verse or a month.' : !found.length && !gatherings.length ? 'Nothing found.' : `${[count(gatherings.length, 'gathering'), count(found.length, 'note')].filter(Boolean).join(', ')}${found.length > MOST ? `, the newest ${MOST} are shown` : ''}`}</p>
+  {#if gatherings.length}
+    <ul class="gathers">{#each gatherings as t (t.id)}<li class="gather"><button type="button" class="gather-open" onclick={() => open({ topic: t })}><Day topic={t} /><span class="gather-body"><b>{t.title}</b><small>{fmt(dayOf(t), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</small></span></button></li>{/each}</ul>
+  {/if}
   <ul class="finds">
     {#each found.slice(0, MOST) as f (f.note.id)}
       <li>
