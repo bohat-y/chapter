@@ -32,7 +32,8 @@ async function read(worker, dataset) {
   const asked = {
     did: sql(`SELECT ${day}, attributes['command'] AS what, COUNT(*) AS n ${from} AND attributes['status'] < 400 GROUP BY day, what ORDER BY day LIMIT 1000`),
     groups: sql(`SELECT attributes['$workers.durableObjectId'] AS room, COUNT(*) AS n ${from} GROUP BY room ORDER BY n DESC LIMIT 1000`),
-    requests: sql(`SELECT ${day}, httpResponseStatus AS code, status, COUNT(*) AS n FROM events.workersInvocations WHERE scriptName = '${worker}' GROUP BY day, code, status ORDER BY day LIMIT 1000`),
+    // Without a version it is the local test server reaching the AI through Cloudflare, not a visitor.
+    requests: sql(`SELECT ${day}, httpResponseStatus AS code, status, COUNT(*) AS n FROM events.workersInvocations WHERE scriptName = '${worker}' AND scriptVersion != '' GROUP BY day, code, status ORDER BY day LIMIT 1000`),
     ai: sql(`SELECT ${day}, modelId AS model, SUM(neurons) AS n FROM events.aiInference GROUP BY day, model ORDER BY day LIMIT 1000`),
     people: sql(`SELECT ${day}, COUNT(DISTINCT blob4) AS n, countIf(blob1 = 'open') AS visits ${own} WHERE blob4 != '' GROUP BY day ORDER BY day LIMIT 100`),
     kinds: sql(`SELECT blob2 AS what, COUNT(*) AS n ${own} WHERE blob1 = 'add-note' GROUP BY what ORDER BY n DESC LIMIT 10`),
@@ -108,7 +109,7 @@ function page(id, name, data) {
   ${columns('What people did', '', data.did, DID)}
   <div class="pair">
     ${columns('Requests', 'Refused means the site said no, for example to a wrong address. Nothing broke.', data.requests, [['errors', 8, broke], ['answered', 1, (r) => !broke(r) && !(r.code >= 400)], ['refused', 0, (r) => !broke(r) && r.code >= 400]])}
-    ${columns('AI', 'In neurons, the unit Cloudflare counts. All your projects together.', data.ai, [['used', 1, () => true]])}
+    ${columns('AI', 'In neurons, the unit Cloudflare counts. The whole account, with testing on this computer.', data.ai, [['used', 1, () => true]])}
   </div>
   <div class="pair">${counting ? bars('Kinds of notes', data.kinds ?? [], KINDS) + bars('Turned away', data.refused ?? []) : card('Coming with the next version', '', '<p class="none">People per day, kinds of notes, storage, and what was turned away and why. They fill in here once that version is out.</p>')}</div>
   <div class="pair">
