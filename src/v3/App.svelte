@@ -6,7 +6,7 @@
   import { startBlinking } from './people.js';
   import { taste, calm, lasts, briskly, stayAwake } from './taste.svelte.js';
   import { loadMarks, saveMarks } from './note-tools.js';
-  import { relativeWord, dayOf, daysFrom, localDay, fmt } from '../calendar.js';
+  import { daysTo, localDay, fmt } from '../calendar.js';
   import Welcome from './Welcome.svelte';
   import Ask from './Ask.svelte';
   import Ahead from './Ahead.svelte';
@@ -24,36 +24,47 @@
   import Invite from './Invite.svelte';
   import Person from './Person.svelte';
   import Menu from './Menu.svelte';
+  import Bar from './Bar.svelte';
+  import Title from './Title.svelte';
+  import Groups from './Groups.svelte';
+  import Sheet from './Sheet.svelte';
+  import Dock from './Dock.svelte';
+  import Aloft from './Aloft.svelte';
   import Settings from './Settings.svelte';
   import Plan from './Plan.svelte';
   import Scan from './Scan.svelte';
 
+  let outside = $state(!circle.joined); // at the door, or just walking in
   let questionId = $state(null); // the question on the table, whatever else changes around it
   let writer = $state(null); // { kind, about, questionId, from }
   let apart = $state(false); // you took your last note off the question, so the next one starts free too
   let thread = $state(null); // { id, replying }
   let verse = $state(null);
-  let sheet = $state(''); // people | invite | scan | coming | change
+  let sheet = $state(''); // people | invite | scan | coming | change | groups
   let person = $state(null);
   let only = $state(null); // show one person's notes
-  let marks = $state.raw(loadMarks());
+  let marks = $state.raw(loadMarks()); // yours, by note
   let wide = $state(matchMedia('(min-width: 960px)').matches);
-  let practised = $state(storage.get('chapter.wrote', false));
   let past = $state(false); // scrolled beyond the question
   let askBox = $state(null);
 
+  const docked = $derived(!wide && circle.view !== 'present');
   const topic = $derived(circle.topic);
   // The gathering is a new object after every update; its id only changes when you switch.
   const topicId = $derived(circle.topic?.id);
-  const today = $derived(!!topic && !daysFrom(dayOf(topic)));
+  const today = $derived(!!topic && !daysTo(topic));
   const plan = $derived(circle.planning ? topic : null);
   const index = $derived(Math.max(0, circle.questions.findIndex((q) => q.id === questionId)));
   const question = $derived(circle.questions[index]);
   const notes = $derived(only ? circle.notes.filter((n) => n.authorId === only) : circle.notes);
   const draft = $derived(!writer && topic && storage.get(`chapter.draft.${circle.room}.${topic.id}`, null)?.body);
 
+  // They may have come back with an imported file, in Settings.
   $effect(() => {
-    void topicId;
+    if (circle.view === 'room') marks = loadMarks();
+  });
+  $effect(() => {
+    void topicId, circle.joined; // only once you are in is it clear whose table this is
     questionId = untrack(whereTheTalkIs);
     only = null;
     apart = false;
@@ -100,7 +111,7 @@
     };
   });
   $effect(() => {
-    if (!circle.joined) return;
+    if (outside) return;
     scrollTo(0, 0);
     // Your own new group: see the table first, then how to bring the others in.
     if (circle.begun) setTimeout(() => !sheet && !writer && (sheet = 'invite'), calm() ? 0 : lasts(1700));
@@ -108,7 +119,7 @@
   // Once the question has scrolled away, the header takes over reminding you of it.
   $effect(() => {
     if (!askBox) return;
-    const observer = new IntersectionObserver(([e]) => (past = !e.isIntersecting && e.boundingClientRect.top < 56), { rootMargin: '-56px 0px 0px' });
+    const observer = new IntersectionObserver(([e]) => (past = !e.isIntersecting && e.boundingClientRect.top < 64), { rootMargin: '-64px 0px 0px' });
     observer.observe(askBox);
     return () => observer.disconnect();
   });
@@ -132,7 +143,6 @@
   function added(note, free) {
     if (free !== null) apart = free;
     marks = loadMarks(); // the writer may have saved colours for this note
-    if (note?.kind !== 'question') practised = true;
     circle.stir(identity.id, 'post');
     if (note?.kind === 'question') move(circle.questions.findIndex((q) => q.id === note.id));
     else if (scrollY > 200) scrollTo({ top: 0, behavior: calm() ? 'instant' : 'smooth' });
@@ -176,39 +186,42 @@
 {/snippet}
 
 {#snippet later()}{#if circle.later}<Next {topic} onclick={() => (sheet = 'coming')} />{/if}{/snippet}
-{#snippet next()}{#if circle.next}<Next topic={circle.next} onclick={() => circle.openTopic(circle.next.id)} />{/if}{/snippet}
+{#snippet next()}{#each circle.meanwhile as other (other.id)}<Next topic={other} onclick={() => circle.openTopic(other.id)} />{/each}{#if circle.next}<Next topic={circle.next} onclick={() => circle.openTopic(circle.next.id)} />{/if}{/snippet}
 
+{#if circle.joined && !['map', 'present', 'settings'].includes(circle.view)}<Aloft {wide} />{/if}
+{#if outside}<Welcome onin={() => (outside = false)} />{/if}
 {#if !circle.joined}
-  <Welcome />
+  <!-- still at the door -->
 {:else if circle.view === 'plan'}
-  <Plan />
+  <Plan {wide} />
 {:else if circle.view === 'settings'}
   <Settings {wide} onperson={(id) => (person = id)} oninvite={() => (sheet = 'invite')} />
 {:else if circle.view === 'library'}
-  {#await import('./Library.svelte') then { default: Library }}<Library />{:catch}{@render missing()}{/await}
+  {#await import('./Library.svelte') then { default: Library }}<Library {wide} />{:catch}{@render missing()}{/await}
 {:else if circle.view === 'present'}
   {#await import('./Present.svelte') then { default: Present }}<Present {index} onmove={move} />{:catch}{@render missing()}{/await}
 {:else if circle.view === 'map'}
-  {#await import('./World.svelte') then { default: World }}<World />{:catch}{@render missing()}{/await}
+  {#await import('./World.svelte') then { default: World }}<World {wide} />{:catch}{@render missing()}{/await}
 {:else}
   <div class="room" class:trying={example}>
     {#if example}<p class="trying-bar"><span>An example. Nothing is saved.</span><a href="?start">Start your own</a></p>{/if}
-    <header class="bar" class:past>
-      {#if circle.away}<button type="button" class="round" aria-label="Back to {{ plan: 'Gatherings', library: 'the Library' }[circle.cameFrom] ?? 'the notes'}" onclick={() => history.back()}>{@html icon('left')}</button>{/if}
-      <button type="button" class="where" onclick={() => circle.go('plan')} aria-label="{topic.title}. See all gatherings">
-        <span class="where-title" class:long={topic.title.length > 17}><span>{past && question && !wide ? question.body : topic.title}⁠{@html icon('down')}</span></span>
-        <span class="where-sub" class:off={!circle.online}>{circle.online ? plan ? circle.data.name : `${circle.data.name}, ${relativeWord(dayOf(topic))}` : 'Offline. Reconnecting…'}</span>
-      </button>
-      <Menu {wide} oninvite={() => (sheet = 'invite')} />
-    </header>
+    {#if wide}
+      <header class="bar">
+        {#if circle.away}<button type="button" class="round" aria-label="Back to {{ plan: 'Gatherings', library: 'the Library' }[circle.cameFrom] ?? 'the notes'}" onclick={() => history.back()}>{@html icon('left')}</button>{/if}
+        <Title {topic} {plan} ongroups={() => (sheet = 'groups')} />
+        <Menu oninvite={() => (sheet = 'invite')} />
+      </header>
+    {:else}
+      <Bar {topic} {plan} {question} {past} ongroups={() => (sheet = 'groups')} onup={() => scrollTo({ top: 0, behavior: calm() ? 'instant' : 'smooth' })} />
+    {/if}
 
     <div class="table">
       <div class="side" bind:this={askBox}>
         <Council max={wide ? 86 : 58} {plan} onpick={meet} onmore={() => (sheet = 'people')} oninvite={() => (sheet = 'invite')} />
-        {#if plan}<Ahead onwho={() => (sheet = 'coming')} onchange={() => (sheet = 'change')} />{/if}
         {#if !plan || question}<Ask {index} onmove={move} onopen={(q) => openThread(q)} onask={(e) => write(e, 'question')} onscan={() => (sheet = 'scan')} />{/if}
+        {#if plan}<Ahead onwho={() => (sheet = 'coming')} onchange={() => (sheet = 'change')} />{/if}
         {#if wide}
-          <button type="button" class="btn block write-wide" class:primary={!plan} onclick={(e) => write(e)}>{@html icon('plus')}{draft ? 'Continue your note' : 'Write a note'}</button>
+          <button type="button" class="btn block write-wide" class:primary={!plan} class:ghost={plan} onclick={(e) => write(e)}>{@html icon('plus')}{draft ? 'Continue your note' : 'Write a note'}</button>
           {#if circle.questions.length}<button type="button" class="btn ghost block" onclick={(e) => write(e, 'question')}>{@html icon('question')}Ask a question</button>{/if}
           {@render later()}
           {@render next()}
@@ -235,7 +248,7 @@
           {:else if !held.length}
             <div class="empty">
               <div class="ledge"><Figure look={circle.look(only ?? identity.id)} size={104} scene={only ? 'think' : 'write'} /></div>
-              <p>{only ? 'Nothing from them here yet.' : plan ? 'Say what you’ll bring, or anything the others should know.' : 'What you write shows up here for everyone, right away.'}</p>
+              <p>{only ? 'Nothing from them here yet.' : plan && !question ? 'Say what you’ll bring, or anything the others should know.' : 'What you write shows up here for everyone, right away.'}</p>
             </div>
           {/if}
         {/key}
@@ -243,14 +256,10 @@
       </main>
     </div>
 
-    {#if !wide}
-      <button type="button" class="fab" class:quiet={!!plan} class:pill={!practised || !!draft} aria-label={draft ? 'Continue your note' : 'Write a note'} onclick={(e) => write(e)}>
-        {@html icon('plus')}<span>{draft ? 'Continue' : 'Write a note'}</span>
-      </button>
-    {/if}
   </div>
 {/if}
 
+{#if circle.joined && docked}<Dock {draft} onwrite={(e) => { if (circle.view !== 'room') flushSync(() => circle.go('room')); write(e); }} />{/if}
 {#if thread}{#key thread.id}<Thread {...thread} {marks} onmarks={setMarks} onanswer={(q) => setTimeout(() => write(null, 'thought', q.id), 60)} onopen={(n) => openThread(n)} onclose={() => (thread = null)} />{/key}{/if}
 {#if writer}<Writer {...writer} onadded={added} onclose={() => (writer = null)} />{/if}
 {#if verse}{#key verse}<Verse {verse} onclose={() => (verse = null)} />{/key}{/if}
@@ -258,6 +267,7 @@
 {#if sheet === 'invite'}<Invite fresh={circle.begun && circle.members.length < 2} onclose={() => (sheet = '')} />{/if}
 {#if sheet === 'scan'}<Scan onadd={addScanned} onclose={() => (sheet = '')} />{/if}
 {#if sheet === 'coming'}<Coming {topic} onpick={(id) => { sheet = ''; meet(id); }} onclose={() => sheet === 'coming' && (sheet = '')} />{/if}
+{#if sheet === 'groups'}<Sheet title="Your groups" onclose={() => sheet === 'groups' && (sheet = '')}><Groups onleave={() => (sheet = '')} /></Sheet>{/if}
 {#if sheet === 'change'}<Gathering {topic} onclose={() => (sheet = '')} />{/if}
 {#if person}<Person id={person} onfilter={() => { only = person; circle.go('room'); }} onclose={() => (person = null)} />{/if}
 
