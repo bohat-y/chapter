@@ -6,7 +6,7 @@ import { storage } from '../session.js';
 export const SPEEDS = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 export const SIZES = [['small', 'Small', 0.9], ['normal', 'Normal', 1], ['large', 'Large', 1.18], ['huge', 'Largest', 1.4]];
 // On unless you turn them off; `awake` is off unless you turn it on.
-const SWITCHES = { verses: true, suggest: true, tell: true, awake: false };
+const SWITCHES = { verses: true, suggest: true, tell: true, drift: true, awake: false };
 const quiet = matchMedia('(prefers-reduced-motion: reduce)');
 const chosen = (key) => storage.get('chapter.' + key) ?? SWITCHES[key];
 
@@ -17,6 +17,7 @@ class Taste {
   verses = $state(chosen('verses')); // the passage itself under a note that mentions one
   suggest = $state(chosen('suggest')); // offer to look for verses
   tell = $state(chosen('tell')); // say when others write
+  drift = $state(chosen('drift')); // the books and crosses on the wall move
   awake = $state(chosen('awake')); // keep the screen on during a gathering
   quiet = $state(quiet.matches); // the phone itself asks for no motion
 
