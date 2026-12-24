@@ -21,10 +21,10 @@ export function booksOf(topics, today = localDay()) {
     const day = dayOf(topic), key = day.slice(0, 7);
     if (key > month) continue;
     if (!books.has(key)) books.set(key, { key, year: +key.slice(0, 4), month: +key.slice(5) - 1, name: fmt(`${key}-01`, { month: 'long' }), now: key === month, chapters: 0, thick: 31, list: [] });
-    const book = books.get(key), ahead = day > today, { questions, notes } = written(topic);
+    const book = books.get(key), ahead = day > today, last = topic.until || day, { questions, notes } = written(topic);
     if (!ahead) book.chapters++;
     book.thick = Math.min(54, book.thick + (questions + notes) * 0.4);
-    book.list.push({ id: topic.id, number: ahead ? 0 : book.chapters, title: topic.title, day, today: day === today, ahead, said: ahead ? ['Coming up', topic.place].filter(Boolean).join(', ') : inside(topic) });
+    book.list.push({ id: topic.id, number: ahead ? 0 : book.chapters, title: topic.title, day, today: day <= today && today <= last, ahead, said: ahead ? ['Coming up', topic.place].filter(Boolean).join(', ') : inside(topic) });
   }
   const all = [...books.values()];
   for (const year of new Set(all.map((b) => b.year))) {

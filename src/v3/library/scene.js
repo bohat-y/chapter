@@ -7,14 +7,14 @@ import { taste, calm } from '../taste.svelte.js';
 import { DEPTH, bookAt, leafOf } from './book.js';
 import { motif, relief, thing, hill, plank, QUILL } from './things.js';
 import { chaptersOf } from './shelf.js';
-import { inkInto } from './pen.js';
+import { inkInto, pencil } from './pen.js';
 
 export const COVER = [['#8397a1', '#667d8b'], ['#6b8290', '#4f6777'], ['#8fa585', '#6f8f6a'], ['#6f8f6a', '#557a56'], ['#567a5a', '#3f5f4c'], ['#c3bd83', '#a3a468'], ['#dcb878', '#c4964e'], ['#e8cd9a', '#d5b077'], ['#c58354', '#a5613d'], ['#a55d4e', '#8a4145'], ['#7c4d44', '#5f3638'], ['#4f6678', '#394e60']];
 export const TALL = [132, 141, 127, 138, 145, 130, 136, 125, 143, 133, 140, 135];
 export const heightOf = (b) => TALL[(b.month + b.year) % 12];
 
 // How long things take at normal speed, in milliseconds.
-const PACE = { arrive: 760, stagger: 55, fly: 1000, lid: 1600, leaf: 1350, follow: 300, close: 950, home: 900, clear: 700, lift: 800, write: 4400, rest: 950 };
+const PACE = { arrive: 760, stagger: 55, fly: 1000, lid: 1600, leaf: 1350, follow: 300, close: 950, home: 900, clear: 700, lift: 800, rest: 950 };
 const inOut = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const outBack = (t) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
 const line = (t) => t;
@@ -214,7 +214,7 @@ export function libraryScene({ app, page, under, over, shelf, fill, all }) {
   };
   const resting = () => {
     const r = CURRENT.panel;
-    return { x: r.x + r.w - 176, y: -(r.y + r.h - 36), z: 5, rx: 0.08, rz: -1.24, s: 1 };
+    return { x: r.x + r.w - 142, y: -(r.y + r.h - 34), z: 5, rx: 0.08, rz: -1.24, s: 0.78 };
   };
   const pose = () => (quill.home ? Object.fromEntries(Object.entries(stuck()).map(([k, v]) => [k, lerp(quill[k], v, quill.home)])) : quill);
   // The feather lags behind the hand.
@@ -240,34 +240,34 @@ export function libraryScene({ app, page, under, over, shelf, fill, all }) {
   // ---- Writing the latest chapter's title.
   let writing = 0, inked = null;
   async function write() {
-    const canvas = page.querySelector('.lib-ink'), mine = ++writing;
-    inked = canvas && inkInto(canvas);
+    const title = page.querySelector('.lib-pen'), mine = ++writing;
+    inked = title && inkInto(title);
     if (calm() || !back) {
-      inked?.to(Infinity);
+      inked?.to(1);
       if (back) Object.assign(quill, resting(), { home: 0 });
       return wake();
     }
-    if (!inked) return moveQuill(resting(), PACE.lift, 60);
-    const r = rectOf(canvas), ink = inked, hand = { rx: 0.62, rz: -1.08, s: 0.86 };
+    if (!inked?.start) return moveQuill(resting(), PACE.lift, 60);
+    const r = rectOf(title), ink = inked, hand = { rx: 0.62, rz: -0.66, s: 0.74 }; // upright enough to keep off the date
     await moveQuill({ x: r.x + ink.start[0], y: -(r.y + ink.start[1]), z: 1, ...hand }, PACE.lift, 60);
     if (mine !== writing) return;
-    await tween(PACE.write, (_, t) => {
+    await tween(ink.lasts, (_, t) => {
       if (mine !== writing) return;
-      const p = ink.to(t * ink.time);
+      const p = ink.to(t);
       quill.x = r.x + p[0];
       quill.y = -(r.y + p[1]);
       quill.z = 1 + p[2];
-      quill.rz = -1.08 + 0.3 * t + 0.05 * Math.sin(t * 37);
+      quill.rz = -0.66 + 0.05 * Math.sin(t * 37);
       quill.rx = 0.62 + 0.05 * Math.sin(t * 23);
     }, line);
     if (mine !== writing) return;
-    ink.to(Infinity);
+    ink.to(1);
     await moveQuill(resting(), PACE.rest, 46);
     if (!busy) rate = 1;
   }
   function stopWriting() {
     writing++;
-    inked?.to(Infinity);
+    inked?.to(1);
     inked = null;
   }
 
@@ -275,8 +275,8 @@ export function libraryScene({ app, page, under, over, shelf, fill, all }) {
   let open = null, busy = false, next = null, showing = false;
   function lay(b) {
     fill(b);
-    const canvas = page.querySelector('.lib-ink');
-    if (canvas) inkInto(canvas); // makes room for the words before anything is written
+    const title = page.querySelector('.lib-pen');
+    if (title && back && !calm()) pencil(title);
     layout();
     return b && rectOf(page);
   }
@@ -381,7 +381,7 @@ export function libraryScene({ app, page, under, over, shelf, fill, all }) {
           const eye = [p.x + p.w / 2, -p.y + 300, 900];
           back.blob(M.all(M.move(p.x + p.w / 2, -p.y - 30, -4), M.size(p.w * 1.02, 26, 1)), eye, 0.32);
           back.mesh(p.shape, M.move(p.x, -p.y), eye, { dark: 0.78, blur: BLUR, push: 1 });
-          back.word(`${p.year}`, M.all(M.move(p.x + 36, -p.y - 13, 15.5), M.size((17 * CELL[0]) / CELL[1], 17)), eye, hex('#3a2715'));
+          back.word(`${p.year}`, M.all(M.move(p.x + 36, -p.y - 13, 15.5), M.size((19 * CELL[0]) / CELL[1], 19)), eye, hex('#3a2715'));
         }
         for (const b of books)
           if (b.shown && !b.k && b.in > 0.1) back.blob(M.all(M.move(b.at.x + b.at.w / 2 + 5, -b.at.y - b.at.h + 0.5, -46), M.rx(-Math.PI / 2), M.size(b.at.w * 1.9, 150, 1)), [b.shelfX, -b.at.y - b.at.h + b.h + 165, 900], 0.2 * b.in * (1 - 0.5 * b.pop));
@@ -399,7 +399,7 @@ export function libraryScene({ app, page, under, over, shelf, fill, all }) {
   }
   // The month's little landscape, standing on the page.
   function landscape(b) {
-    const r = b.panel, big = leftWide ? 168 : 54, s = big * Math.max(0, b.landed), x = leftWide ? r.x - r.w * 0.5 - THICK * 0.8 : r.x + r.w - 60, y = leftWide ? -r.y - r.h * 0.5 : -r.y - 48, eye = place(b).eye;
+    const r = b.panel, big = leftWide ? r.w * 0.5 : 54, s = big * Math.max(0, b.landed), x = leftWide ? r.x - r.w * 0.5 - THICK * 0.8 : r.x + r.w - 60, y = leftWide ? -r.y - r.h * 0.5 : -r.y - 48, eye = place(b).eye;
     const m = M.all(M.move(x, y, s * 0.24), M.ry(-0.32 + (1 - b.landed) * 2.4), M.size(s, s, s * 0.6));
     if (leftWide) {
       const land = M.all(M.move(x, y, 2), M.size(s * 0.8, s, s * 0.5));
