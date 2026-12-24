@@ -78,7 +78,7 @@ class Circle {
   // What can still be put back: your own deleted notes, the ones you hid, and gatherings.
   bin = $derived.by(() => [
     ...(this.data?.topics ?? []).filter((t) => t.deleted).map((topic) => ({ id: topic.id, topic })),
-    ...this.topics.flatMap((topic) => topic.notes.filter((n) => (n.deleted ? n.authorId === identity.id : this.hidden.includes(n.id))).map((note) => ({ id: note.id, topic, note }))).reverse(),
+    ...this.topics.flatMap((topic) => topic.notes.filter((n) => (n.deleted ? n.authorId === identity.id && (!n.photoGone || n.body) : this.hidden.includes(n.id))).map((note) => ({ id: note.id, topic, note }))).reverse(),
   ]);
   // The one to look forward to, while another gathering is on the table.
   next = $derived.by(() => {

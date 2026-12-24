@@ -26,10 +26,29 @@ function save(text, type, ending) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-export function exportBackup() {
+// The notebook only names its photos. In a file they must be there themselves, all of them.
+async function withPhotos(topics, step = () => {}) {
+  const wanted = topics.flatMap(written).filter((n) => n.image && !n.image.startsWith('data:'));
+  const got = new Map();
+  const load = async (n) => {
+    const response = await fetch(n.image).catch(() => null);
+    if (!response?.ok) throw new Error('Some photos could not be loaded, so nothing was saved. Check your connection and try again.');
+    const reader = new FileReader(), blob = await response.blob();
+    got.set(n.id, await new Promise((done, no) => Object.assign(reader, { onload: () => done(reader.result), onerror: no }).readAsDataURL(blob)));
+    step(got.size, wanted.length);
+  };
+  if (wanted.length) step(0, wanted.length);
+  const queue = [...wanted];
+  await Promise.all(Array.from({ length: 5 }, async () => { while (queue.length) await load(queue.shift()); }));
+  // Where a photo was deleted for good, its caption stays as a note.
+  const whole = ({ imageSize, photoGone, ...n }) => (got.has(n.id) ? { ...n, image: got.get(n.id) } : photoGone ? { ...n, kind: 'thought' } : n);
+  return topics.map((t) => ({ ...t, notes: t.notes.filter((n) => !n.photoGone || n.body).map(whole) }));
+}
+
+export async function exportBackup(step) {
   const { name, createdAt, members, past = [], themes = [] } = circle.data;
   const people = [...members, ...past].map(({ id, name, persona }) => ({ id, name, persona }));
-  const topics = contents().map(({ attending, series, source, ...t }) => ({ ...t, notes: written(t) }));
+  const topics = await withPhotos(contents().map(({ attending, series, source, ...t }) => ({ ...t, notes: written(t) })), step);
   const ideas = themes.filter((t) => t.status === 'suggested').map((t) => t.title);
   // Your highlights live in this browser only, so without this a new phone would never see them again.
   const all = loadMarks(), marks = Object.fromEntries(topics.flatMap((t) => t.notes).filter((n) => all[n.id]?.length).map((n) => [n.id, all[n.id]]));
@@ -42,9 +61,9 @@ const body = (n) =>
   `${textOf(n) ? `<p>${richTextMarked(textOf(n), marks[n.id]).replace(/<\/?button[^>]*>/g, '')}</p>` : ''}${n.drawing ? `<div class="sketch">${drawingSvg(n.drawing, n.sketchLabels)}</div>` : ''}${n.image ? `<img src="${esc(n.image)}" alt="Photo">` : ''}${(n.replies ?? []).map((r) => `<div class="reply">${by(r)}<p>${esc(r.body)}</p></div>`).join('')}`;
 const entry = (n) => `<article>${by(n)}${n.kind === 'prayer' ? '<p class="kind">Prayer</p>' : ''}${body(n)}</article>`;
 
-export function exportReadable() {
+export async function exportReadable(step) {
   marks = loadMarks();
-  const pages = contents().map((t) => {
+  const pages = (await withPhotos(contents(), step)).map((t) => {
     const all = written(t), notes = toRead(t), questions = all.filter((n) => n.kind === 'question');
     const loose = notes.filter((n) => !questions.some((q) => q.id === n.questionId));
     const where = [isLong(t) ? `${stretch(t)}, ${dayOf(t).slice(0, 4)}` : fmt(dayOf(t), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), t.time && clockLabel(t.time), t.place, t.reading].filter(Boolean).join(', ');

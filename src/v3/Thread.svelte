@@ -116,7 +116,7 @@
       <div class="open-note" class:asks={isQuestion}>
         {#if about}<button type="button" class="link about" onclick={() => onopen(about)}>On “{trunc(about.body, 90)}”</button>{/if}
         {#if shown.drawing}<div class="note-sketch">{@html drawingSvg(shown.drawing, shown.sketchLabels)}</div>{/if}
-        {#if shown.image}<img class="note-photo" src={shown.image} alt={shown.body || 'Photo'} />{/if}
+        {#if shown.image}<img class="note-photo" src={shown.image} width={shown.imageSize?.[0]} height={shown.imageSize?.[1]} alt={shown.body || 'Photo'} />{:else if shown.photoGone}<p class="photo-gone">The photo was deleted</p>{/if}
         {#if text}<p class="note-text" class:longest={text.length > 200} class:penning={!!color} data-marks use:pen={{ on: !!color, over: (s) => (stroke = s), done: (s) => { paint(s, color); stroke = null; } }}>{@html richTextMarked(text, painted)}</p>{/if}
         {#key text}<div use:verses>{@html versesHtml(text, { compact: false })}</div>{/key}
         {#if safeUrl(shown.url)}<a class="link" href={safeUrl(shown.url)} target="_blank" rel="noopener noreferrer">Open the link</a>{/if}

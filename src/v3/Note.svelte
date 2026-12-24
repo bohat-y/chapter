@@ -34,7 +34,7 @@
   </div>
   {#if about}<button type="button" class="note-about" aria-label="Go to the question: {about.body}" onclick={() => onquestion?.(about.id)}>{@html icon('question')}<span>{trunc(about.body, 80)}</span></button>{/if}
   {#if note.drawing}<div class="note-sketch">{@html drawingSvg(note.drawing, note.sketchLabels)}</div>{/if}
-  {#if note.image}<img class="note-photo" src={note.image} alt={note.body || 'Photo'} onload={onresize} />{/if}
+  {#if note.image}<img class="note-photo" src={note.image} width={note.imageSize?.[0]} height={note.imageSize?.[1]} loading="lazy" alt={note.body || 'Photo'} onload={onresize} />{:else if note.photoGone}<p class="photo-gone">The photo was deleted</p>{/if}
   {#if text}<p class="note-text">{@html richTextMarked(text, marks)}</p>{/if}
   {#if quoted}{#key quoted}<div use:verses={{ done: onresize }}>{@html quoted}</div>{/key}{/if}
   <div class="note-foot">

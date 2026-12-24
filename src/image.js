@@ -1,7 +1,7 @@
 export async function resizeImage(file) {
   if (!file) throw new Error('Choose a photo first.');
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024)
-    throw new Error('Choose a PNG, JPEG or WebP under 5 MB.');
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 25 * 1024 * 1024)
+    throw new Error('Choose a PNG, JPEG or WebP under 25 MB.');
   const bmp = await createImageBitmap(file);
   const scale = Math.min(1, 1100 / Math.max(bmp.width, bmp.height)),
     canvas = document.createElement('canvas');

@@ -13,7 +13,8 @@
   import { lowpoly } from './lowpoly.svelte.js';
   import { resizeAvatar } from '../image.js';
   import { textOf, trunc } from '../content.js';
-  import { dayOf, relativeDay } from '../calendar.js';
+  import { dayOf, relativeDay, localDay, fmt } from '../calendar.js';
+  import { LIMITS } from '../../shared/state.js';
   import { amount, contents as written, exportBackup, exportReadable, openBackup, importBackup } from './notebook-file.js';
   import Figure from './Figure.svelte';
   import Bust from './Bust.svelte';
@@ -152,6 +153,18 @@
   let wrong = $state('');
   let adding = $state('');
   let added = $state('');
+  let leaving = $state(''), failed = $state(false);
+  async function bringOut(save) {
+    if (leaving && !failed) return;
+    failed = false;
+    try {
+      await save((i, of) => (leaving = `Collecting photos, ${i} of ${of}…`));
+      leaving = '';
+    } catch (error) {
+      failed = true;
+      leaving = error.message;
+    }
+  }
   async function pick(e) {
     wrong = added = '';
     found = null;
@@ -177,7 +190,8 @@
     adding = '';
   }
 
-  // ---- Deleted and hidden
+  // ---- Deleted and hidden. A photo takes space, so a deleted one is kept for a while, not for ever.
+  const until = (n) => (n.deleted && n.image && n.deletedAt ? `, kept until ${fmt(localDay(new Date(n.deletedAt + LIMITS.photoDays * 86400000)), { day: 'numeric', month: 'long' })}` : '');
   const putBack = ({ topic, note }) => {
     if (!note) return circle.attempt(() => circle.command({ type: 'restore-topic', topicId: topic.id }));
     if (!note.deleted) return circle.hide(note.id, false);
@@ -321,8 +335,9 @@
                 <section class="card doing">
                   <h3>Export</h3>
                   <p class="sees">{written().length ? `Everything in ${circle.data.name}: ${amount(written())}${written().some((t) => t.notes.some((n) => marks[n.id]?.length)) ? ', and your own highlights' : ''}.` : 'There is nothing to export yet.'}</p>
-                  <button type="button" class="btn primary block" disabled={!written().length} onclick={exportReadable}>{@html icon('book')}Export to read or print</button>
-                  <button type="button" class="btn block" disabled={!written().length} onclick={exportBackup}>{@html icon('export')}Export a backup file</button>
+                  <button type="button" class="btn primary block" disabled={!written().length} onclick={() => bringOut(exportReadable)}>{@html icon('book')}Export to read or print</button>
+                  <button type="button" class="btn block" disabled={!written().length} onclick={() => bringOut(exportBackup)}>{@html icon('export')}Export a backup file</button>
+                  {#if leaving}<p class={failed ? 'problem' : 'sees'} role={failed ? 'alert' : 'status'}>{leaving}</p>{/if}
                 </section>
                 <section class="card doing">
                   <h3>Import</h3>
@@ -344,7 +359,7 @@
                 {#if circle.bin.length}
                   <ul class="card">
                     {#each circle.bin as gone (gone.id)}
-                      <li class="gone"><span><b>{gone.note ? trunc(textOf(gone.note), 90) || (gone.note.image ? 'A photo' : 'A sketch') : gone.topic.title}</b><small>{gone.note ? `${gone.note.deleted ? 'Deleted' : `${circle.name(gone.note.authorId)}, hidden`} in ${gone.topic.title}` : `Gathering, ${relativeDay(dayOf(gone.topic))}`}</small></span><button type="button" class="btn small" onclick={() => putBack(gone)}>Put back</button></li>
+                      <li class="gone"><span><b>{gone.note ? trunc(textOf(gone.note), 90) || (gone.note.image ? 'A photo' : 'A sketch') : gone.topic.title}</b><small>{gone.note ? `${gone.note.deleted ? 'Deleted' : `${circle.name(gone.note.authorId)}, hidden`} in ${gone.topic.title}${until(gone.note)}` : `Gathering, ${relativeDay(dayOf(gone.topic))}`}</small></span><button type="button" class="btn small" onclick={() => putBack(gone)}>Put back</button></li>
                     {/each}
                   </ul>
                 {:else}
