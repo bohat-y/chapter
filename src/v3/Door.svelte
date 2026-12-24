@@ -1,20 +1,31 @@
 <script>
   // The arch you knock at. Outside: lanterns, a swaying sign, light in the gap between the
-  // doors. Inside: this circle's people around a table, with a seat kept for you.
+  // doors. Inside: this group's people around a table, with a seat kept for you.
   // The parent directs it: knock() → open() → enter(). Tapping hurries it along.
+  //
+  // Everything that moves is a layer of its own that only slides, turns, grows or fades, so
+  // the graphics chip moves it alone. Nothing is repainted on the way, and the notebook can be
+  // built behind the scene (`mount`) while you walk in.
   import { lasts } from './taste.svelte.js';
   import Figure from './Figure.svelte';
-  let { sign = '', kicker = '', seats = [], greeting = '', k = 1, ajar = false } = $props();
+  import Thing from './Thing.svelte';
+  let { sign = '', kicker = '', seats = [], greeting = '', x = 0, y = 0, k = 1, ajar = false, moving = false } = $props();
 
   let ring = $state.raw(), pair = $state.raw(), left = $state.raw(), right = $state.raw(), board = $state.raw();
-  let leak = $state.raw(), dusk = $state.raw(), spill = $state.raw(), hello = $state.raw(), scene = $state.raw(), within = $state.raw();
-  const seat = $derived(seats.length > 3 ? 62 : 74);
+  let leak = $state.raw(), dusk = $state.raw(), spill = $state.raw(), hello = $state.raw(), clock = $state.raw();
+  let inner = $state.raw(), outer = $state.raw(), scenery = $state.raw(), party = $state.raw();
+  // The room inside is drawn at the size it has once you are in: 1.5 times as large as from the porch.
+  const NEAR = 1.5;
+  const pitch = $derived((seats.length > 3 ? 62 : 74) * NEAR);
+  const face = $derived(pitch * (innerWidth < 960 ? 0.92 : 1.03)); // as big beside each other as at the table in the notebook
+  // The same things in the same places as on the table in the notebook.
+  const things = $derived(seats.length > 3 ? { 1: 'cup', 3: 'candle' } : { 1: 'cup', 2: 'candle' });
   const words = $state([]);
   const shades = $state([]);
   let looking = $state(false); // the people inside heard you
   let glad = $state(false);
   let seated = $state(false);
-  let past = $state(false); // we have walked through the doors
+  let walking = $state(false);
 
   const STONES = [
     ['M65 302L43 302A152 152 0 0 1 52.2 250L72.8 257.5A130 130 0 0 0 65 302Z', '#d8c6a2'], ['M72.8 257.5L52.2 250A152 152 0 0 1 78.6 204.3L95.4 218.4A130 130 0 0 0 72.8 257.5Z', '#e2d3b4'],
@@ -26,18 +37,19 @@
   const TINTS = ['#d8c6a2', '#e2d3b4', '#cfbb94', '#dccaa8'];
   const COURSES = [[302, 41.8, 1], [343.8, 27.5, 0], [371.3, 41.8, 1], [413.1, 27.5, 0], [440.6, 41.8, 1], [482.4, 29.6, 0]];
   const GRAIN = [[10.2, 47.6], [42.8, 54.6], [75.2, 48.6], [107.8, 55.6]];
+  const ARCH = { left: 'M0 130A130 130 0 0 1 130 0V340H0Z', right: 'M0 0A130 130 0 0 1 130 130V340H0Z' };
 
   let live = [];
   let hurry = false;
   function run(el, frames, options) {
     if (!el) return Promise.resolve();
-    const animation = el.animate(frames, { fill: 'forwards', easing: 'ease-out', ...options, duration: lasts(options.duration), delay: lasts(options.delay ?? 0) });
+    const animation = el.animate(frames, { fill: 'both', easing: 'ease-out', ...options, duration: lasts(options.duration), delay: lasts(options.delay ?? 0) });
     live.push(animation);
     if (hurry) animation.finish();
     return animation.finished.catch(() => {});
   }
   // A pause that also ends early when someone taps.
-  const wait = (ms) => run(scene, [{ opacity: 1 }, { opacity: 1 }], { duration: ms });
+  const wait = (ms) => (ms > 0 ? run(clock, [{ opacity: 0 }, { opacity: 0 }], { duration: ms }) : null);
   export function skip() {
     hurry = true;
     for (const a of live) if (a.playState === 'running') a.finish();
@@ -47,23 +59,23 @@
     live = [];
     hurry = false;
     for (const hit of [0, 1]) {
-      run(ring, [{ transform: 'scaleY(1)', easing: 'cubic-bezier(.2,.7,.4,1)' }, { transform: 'scaleY(.3)', offset: 0.58, easing: 'cubic-bezier(.7,0,1,.7)' }, { transform: 'scaleY(1.05)', offset: 0.86 }, { transform: 'scaleY(1)' }], { duration: 340 });
-      await wait(292);
+      run(ring, [{ transform: 'scaleY(1)', easing: 'cubic-bezier(.2,.7,.4,1)' }, { transform: 'scaleY(.3)', offset: 0.58, easing: 'cubic-bezier(.7,0,1,.7)' }, { transform: 'scaleY(1.05)', offset: 0.86 }, { transform: 'scaleY(1)' }], { duration: 300 });
+      await wait(258);
       try { navigator.vibrate?.(14); } catch {}
       run(pair, [{ transform: 'none' }, { transform: 'translate(-1.6px, 0.6px)', offset: 0.3 }, { transform: 'translate(0.9px, 0)', offset: 0.65 }, { transform: 'none' }], { duration: 190 });
       run(board, [{ rotate: '0deg' }, { rotate: `${hit ? -1.6 : 1.8}deg` }, { rotate: '-.6deg' }, { rotate: '0deg' }], { duration: 520 });
       run(leak, [{ opacity: 0.5 }, { opacity: 0.95 }, { opacity: 0.5 }], { duration: 300 });
-      run(words[hit], [{ opacity: 0, transform: 'translate(0, 8px) scale(.6)' }, { opacity: 1, transform: 'none', offset: 0.28, easing: 'linear' }, { opacity: 1, transform: 'translate(3px, -5px)', offset: 0.6 }, { opacity: 0, transform: 'translate(7px, -16px)' }], { duration: 900 });
-      await wait(hit ? 190 : 120);
+      run(words[hit], [{ opacity: 0, transform: 'translate(0, 8px) scale(.6)' }, { opacity: 1, transform: 'none', offset: 0.28, easing: 'linear' }, { opacity: 1, transform: 'translate(3px, -5px)', offset: 0.6 }, { opacity: 0, transform: 'translate(7px, -16px)' }], { duration: 860 });
+      await wait(hit ? 60 : 130);
     }
     looking = true;
   }
 
-  // Closed again after something went wrong (no connection, circle full).
+  // Closed again after something went wrong (no connection, group full).
   export function reset() {
     for (const a of live) a.cancel();
     live = [];
-    looking = glad = seated = past = false;
+    looking = glad = seated = walking = false;
   }
 
   // One door turned on its hinge, seen from the middle of the doorway. Each carries its own
@@ -77,61 +89,92 @@
   }
 
   export async function open() {
-    // The latch gives, the doors hang for a moment, then swing with their own weight.
+    // The latch gives, then the doors swing with their own weight.
     const swing = (side, over, rest) => [
-      { transform: turned(side, 0), easing: 'cubic-bezier(.2,.8,.4,1)' },
-      { transform: turned(side, 6), offset: 0.15, easing: 'linear' },
-      { transform: turned(side, 8), offset: 0.23, easing: 'cubic-bezier(.45,0,.2,1)' },
+      { transform: turned(side, 0), easing: 'cubic-bezier(.3,.6,.6,1)' },
+      { transform: turned(side, 7), offset: 0.14, easing: 'cubic-bezier(.45,0,.2,1)' },
       { transform: turned(side, over), offset: 0.84, easing: 'ease-in-out' },
       { transform: turned(side, rest) },
     ];
     // Past this angle we look at the other side of the door.
-    const flip = (over) => 0.23 + 0.61 * moment((78 - 8) / (over - 8));
+    const flip = (over) => 0.14 + 0.7 * moment((78 - 7) / (over - 7));
     const leaf = (el, side, over, rest, options) => {
       const [near, far] = el.children;
       const offset = flip(over);
       run(el, swing(side, over, rest), options);
-      run(near, [{ opacity: 1 }, { opacity: 1, offset }, { opacity: 0, offset }, { opacity: 0 }], { ...options, fill: 'both' });
-      run(far, [{ opacity: 0 }, { opacity: 0, offset }, { opacity: 1, offset }, { opacity: 1 }], { ...options, fill: 'both' });
+      run(near, [{ opacity: 1 }, { opacity: 1, offset }, { opacity: 0, offset }, { opacity: 0 }], { ...options, easing: 'linear' });
+      run(far, [{ opacity: 0 }, { opacity: 0, offset }, { opacity: 1, offset }, { opacity: 1 }], { ...options, easing: 'linear' });
     };
     // The light in the gap is gone before the doors show who sits behind them.
-    run(leak, [{ opacity: 0.6, transform: 'scaleX(1)' }, { opacity: 1, transform: 'scaleX(3)', offset: 0.5 }, { opacity: 0, transform: 'scaleX(8)' }], { duration: 520 });
-    run(dusk, [{ opacity: 1 }, { opacity: 0 }], { duration: 1000, delay: 200 });
-    run(spill, [{ opacity: 0, transform: 'scaleY(.1)' }, { opacity: 1, transform: 'none' }], { duration: 1100, delay: 260 });
-    for (const s of shades) run(s, [{ opacity: 0 }, { opacity: 0.34, offset: 0.5 }, { opacity: 0.12 }], { duration: 1500 });
-    leaf(left, -1, 117, 112, { duration: 1500 });
-    leaf(right, 1, 114, 110, { duration: 1560, delay: 90 });
-    await wait(720);
+    run(leak, [{ opacity: 0.6, transform: 'scaleX(1)' }, { opacity: 1, transform: 'scaleX(3)', offset: 0.5 }, { opacity: 0, transform: 'scaleX(8)' }], { duration: 420 });
+    run(dusk, [{ opacity: 1 }, { opacity: 0 }], { duration: 800, delay: 120 });
+    run(spill, [{ opacity: 0, transform: 'scaleY(.1)' }, { opacity: 1, transform: 'none' }], { duration: 900, delay: 160 });
+    for (const s of shades) run(s, [{ opacity: 0 }, { opacity: 0.34, offset: 0.5 }, { opacity: 0.12 }], { duration: 1200 });
+    leaf(left, -1, 117, 112, { duration: 1220, easing: 'linear' });
+    leaf(right, 1, 114, 110, { duration: 1280, delay: 60, easing: 'linear' });
+    await wait(430);
     glad = true;
-    run(hello, [{ opacity: 0, transform: 'translateY(8px) scale(.7)' }, { opacity: 1, transform: 'translateY(-2px) scale(1.05)', offset: 0.6 }, { opacity: 1, transform: 'none' }], { duration: 420 });
-    await wait(820);
+    run(hello, [{ opacity: 0, transform: 'translate(-50%, 14px) scale(.8)' }, { opacity: 1, transform: 'translate(-50%, -2px) scale(1.04)', offset: 0.6 }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 400 });
+    await wait(620);
   }
 
-  // You take your seat, and we go in after you.
-  export async function enter() {
+  const frames = (n) => new Promise((done) => { const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); });
+  // You walk in and take your seat, and the table comes with you into the notebook.
+  const WALK = 1250;
+  export async function enter(mount) {
+    walking = true;
+    const step = { duration: WALK, easing: 'cubic-bezier(.5,0,.2,1)' };
+    const wide = Math.max(3.4, (1.5 * innerWidth) / (260 * k));
+    run(hello, [{ opacity: ajar ? 0 : 1 }, { opacity: 0 }], { duration: 300, delay: 380 });
+    run(inner, [{ transform: `scale(${1 / NEAR})` }, { transform: 'scale(1)' }], step);
+    run(outer, [{ transform: 'scale(1)' }, { transform: `scale(${wide})` }], step);
+    run(outer, [{ opacity: 1 }, { opacity: 0 }], { duration: 320, delay: WALK * 0.5 });
+    await wait(90);
     seated = true;
-    if (seats.some((s) => s.you)) await wait(560);
-    run(hello, [{ opacity: 1 }, { opacity: 0 }], { duration: 260 });
-    // What doesn't come along into the notebook fades on the way in.
-    for (const el of scene.querySelectorAll('.lamp-swing, .candle, .places')) run(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 420, delay: 420 });
-    // The doors too, and then they go: photographing them this close up, for the change to the
-    // notebook, holds the picture for half a second on a big screen.
-    run(pair, [{ opacity: 1 }, { opacity: 0 }], { duration: 380, delay: 430 }).then(() => (past = seated));
-    run(within, [{ transform: 'none' }, { transform: 'scale(.47)' }], { duration: 950, easing: 'cubic-bezier(.6,0,.25,1)' });
-    await run(scene, [{ transform: 'none' }, { transform: 'scale(3.2)' }], { duration: 950, easing: 'cubic-bezier(.6,0,.25,1)' });
+    await wait(640);
+    mount();
+    await frames(3); // the notebook has been laid out and painted, out of sight
+    await wait(230);
+    await land();
+  }
+
+  // The table in here and the table in there show the same people. One fades into the other
+  // while both travel the same way, so you see one table move to its place.
+  async function land() {
+    const root = document.documentElement;
+    const table = document.querySelector('.room .council');
+    root.classList.add('landing');
+    run(scenery, [{ opacity: 1 }, { opacity: 0 }], { duration: 420, delay: 60 });
+    const mine = [...party.querySelectorAll('li')].at(-1);
+    const theirs = [...(table?.querySelectorAll('.council-seats > li') ?? [])];
+    const same = theirs.find((li) => (seats.at(-1).you ? li.querySelector('.you') : li.dataset.who === seats.at(-1).id));
+    if (!same) {
+      run(party, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 });
+      return run(table, [{ opacity: 0 }, { opacity: 1 }], { duration: 480 });
+    }
+    const middle = (li) => { const r = li.getBoundingClientRect(), p = li.closest('.party, .council').querySelector('.plank').getBoundingClientRect(); return { x: r.left + r.width / 2, y: p.top, w: r.width }; };
+    const a = middle(mine), b = middle(same), box = table.getBoundingClientRect(), own = party.getBoundingClientRect();
+    const big = a.w / b.w, fly = { duration: 640, easing: 'cubic-bezier(.45,0,.12,1)' };
+    table.style.transformOrigin = `${b.x - box.left}px ${b.y - box.top}px`;
+    party.style.transformOrigin = `${(a.x - own.left) / k}px ${(a.y - own.top) / k}px`;
+    run(table, [{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
+    run(party, [{ opacity: 1 }, { opacity: 0 }], { duration: 190, delay: 90 });
+    run(party, [{ transform: 'none' }, { transform: `translate(${(b.x - a.x) / k}px, ${(b.y - a.y) / k}px) scale(${1 / big})` }], fly);
+    await run(table, [{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${big})` }, { transform: 'none' }], fly);
+    for (const move of table.getAnimations()) move.cancel();
+    table.style.transformOrigin = '';
   }
 </script>
 
 {#snippet lantern(x)}
+  <i class="glow flicker" style="left: {x - 9}px"></i>
   <svg class="lantern" style="left: {x}px" width="34" height="66" viewBox="0 0 34 66">
-    <circle class="flicker" cx="17" cy="38" r="26" fill="#ffd98a" opacity=".24" />
-    <g stroke="#2f2a26" stroke-width="1.5" stroke-linejoin="round"><path d="M3 10h14v6" fill="none" /><path d="M10 22h14l3 6H7z" fill="#3a3330" /><path class="flicker" d="M9 28h16v20H9z" fill="#ffe2a0" /><path d="M17 28v20M9 38h16" fill="none" stroke-width="1" /><path d="M7 48h20l-3 5H10z" fill="#3a3330" /><path d="M17 16v6M14 18l3-3 3 3M17 53v5" fill="none" /></g>
+    <g stroke="#2f2a26" stroke-width="1.5" stroke-linejoin="round"><path d="M3 10h14v6" fill="none" /><path d="M10 22h14l3 6H7z" fill="#3a3330" /><path d="M9 28h16v20H9z" fill="#ffe2a0" /><path d="M17 28v20M9 38h16" fill="none" stroke-width="1" /><path d="M7 48h20l-3 5H10z" fill="#3a3330" /><path d="M17 16v6M14 18l3-3 3 3M17 53v5" fill="none" /></g>
   </svg>
 {/snippet}
 {#snippet plant(x)}
-  <svg class="plant" style="left: {x}px" width="48" height="64" viewBox="0 0 48 64">
-    <g stroke="#2f2a26" stroke-width="1.4" stroke-linejoin="round"><g class="leaves"><path d="M24 40C14 34 6 22 8 12c8 4 14 14 16 28z" fill="#6f8f6a" /><path d="M24 40c10-6 18-18 16-28-8 4-14 14-16 28z" fill="#5c7a56" /><path d="M24 40c-4-12-2-26 2-34 5 8 6 22-2 34z" fill="#7d9c74" /><path d="M24 40c-8-2-16-6-20-12 8-2 16 2 20 12z" fill="#5c7a56" /></g><path d="M10 40h28l-4 22H14z" fill="#b5653e" /><path d="M8 38h32v6H8z" fill="#c47450" /></g>
-  </svg>
+  <svg class="plant leaves" style="left: {x}px" width="48" height="64" viewBox="0 0 48 64"><g stroke="#2f2a26" stroke-width="1.4" stroke-linejoin="round"><path d="M24 40C14 34 6 22 8 12c8 4 14 14 16 28z" fill="#6f8f6a" /><path d="M24 40c10-6 18-18 16-28-8 4-14 14-16 28z" fill="#5c7a56" /><path d="M24 40c-4-12-2-26 2-34 5 8 6 22-2 34z" fill="#7d9c74" /><path d="M24 40c-8-2-16-6-20-12 8-2 16 2 20 12z" fill="#5c7a56" /></g></svg>
+  <svg class="plant" style="left: {x}px" width="48" height="64" viewBox="0 0 48 64"><g stroke="#2f2a26" stroke-width="1.4" stroke-linejoin="round"><path d="M10 40h28l-4 22H14z" fill="#b5653e" /><path d="M8 38h32v6H8z" fill="#c47450" /></g></svg>
 {/snippet}
 {#snippet strap(y)}
   <rect x="0" y={y} width="96.2" height="9" rx="2" fill="#3a3330" stroke="#2f2a26" /><circle cx="96.2" cy={y + 4.5} r="6.5" fill="#3a3330" stroke="#2f2a26" /><circle cx="96.2" cy={y + 4.5} r="2.2" fill="#8a5a3c" />
@@ -139,61 +182,66 @@
 {/snippet}
 {#snippet front(hand)}
   <svg width="130" height="340" viewBox="0 0 130 340">
-    <rect width="130" height="340" fill="#8a5a3c" />
-    <path d="M32.5 0V340M65 0V340M97.5 0V340" stroke="#5e3c27" stroke-width="1.3" />
-    {#each GRAIN as [x, y]}{#each [0, 108.8, 163.2, 251.6] as d}<path d="M{x} {y + d}q4 -3 8 0t8 0" fill="none" stroke="#74492f" />{/each}{/each}
-    <rect y="316" width="130" height="18" fill="#74492f" stroke="#5e3c27" stroke-width="1.2" />
-    <g transform={hand === 'left' ? null : 'translate(130 0) scale(-1 1)'}>{@render strap(97.5)}{@render strap(253.9)}</g>
-    {#if hand === 'left'}
-      <path d="M130 0V340" stroke="#0004" stroke-width="4" />
-      <circle cx="114" cy="180.2" r="6" fill="#3a3330" stroke="#2f2a26" />
-      <g class="ring" bind:this={ring}><circle cx="114" cy="191.2" r="10" fill="none" stroke="#2f2a26" stroke-width="4.6" /><circle cx="114" cy="191.2" r="10" fill="none" stroke="#c39a45" stroke-width="2.8" /></g>
-    {:else}
-      <path d="M0 0V340" stroke="#0004" stroke-width="4" /><rect x="12.5" y="166.2" width="7" height="30" rx="3.5" fill="#b08a3c" stroke="#2f2a26" stroke-width="1.2" />
-    {/if}
-    <path d={hand === 'left' ? 'M0 130A130 130 0 0 1 130 0L130 340L0 340Z' : 'M0 0A130 130 0 0 1 130 130L130 340L0 340Z'} fill="none" stroke="#2f2a26" stroke-width="3.6" />
+    <clipPath id="door-{hand}"><path d={ARCH[hand]} /></clipPath>
+    <g clip-path="url(#door-{hand})">
+      <rect width="130" height="340" fill="#8a5a3c" />
+      <path d="M32.5 0V340M65 0V340M97.5 0V340" stroke="#5e3c27" stroke-width="1.3" />
+      {#each GRAIN as [x, y]}{#each [0, 108.8, 163.2, 251.6] as d}<path d="M{x} {y + d}q4 -3 8 0t8 0" fill="none" stroke="#74492f" />{/each}{/each}
+      <rect y="316" width="130" height="18" fill="#74492f" stroke="#5e3c27" stroke-width="1.2" />
+      <g transform={hand === 'left' ? null : 'translate(130 0) scale(-1 1)'}>{@render strap(97.5)}{@render strap(253.9)}</g>
+      {#if hand === 'left'}
+        <path d="M130 0V340" stroke="#0004" stroke-width="4" /><circle cx="114" cy="180.2" r="6" fill="#3a3330" stroke="#2f2a26" />
+      {:else}
+        <path d="M0 0V340" stroke="#0004" stroke-width="4" /><rect x="12.5" y="166.2" width="7" height="30" rx="3.5" fill="#b08a3c" stroke="#2f2a26" stroke-width="1.2" />
+      {/if}
+      <path d={ARCH[hand]} fill="none" stroke="#2f2a26" stroke-width="3.6" />
+    </g>
   </svg>
+  {#if hand === 'left'}<svg class="ring" bind:this={ring} width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="12.4" r="10" fill="none" stroke="#2f2a26" stroke-width="4.6" /><circle cx="13" cy="12.4" r="10" fill="none" stroke="#c39a45" stroke-width="2.8" /></svg>{/if}
 {/snippet}
 {#snippet back(hand)}
-  <svg width="130" height="340" viewBox="0 0 130 340">
+  <svg class="other-way" width="130" height="340" viewBox="0 0 130 340"><g clip-path="url(#door-{hand === 'left' ? 'right' : 'left'})">
     <rect width="130" height="340" fill="#7a4e33" /><path d="M32.5 0V340M65 0V340M97.5 0V340" stroke="#5a3a26" stroke-width="1.2" />
     <g fill="#8a5a3c" stroke="#4a2f1f" stroke-width="1.2"><rect x="4" y="93" width="122" height="18" /><rect x="4" y="249.4" width="122" height="18" /><path d="M6 249.4L124 111L124 129L6 267.4Z" /></g>
     {#each [[12, 102], [118, 102], [12, 258.4], [118, 258.4]] as [x, y]}<circle cx={x} cy={y} r="1.8" fill="#9b938c" />{/each}
-    <path d={hand === 'left' ? 'M0 0A130 130 0 0 1 130 130L130 340L0 340Z' : 'M0 130A130 130 0 0 1 130 0L130 340L0 340Z'} fill="none" stroke="#2f2a26" stroke-width="3.6" />
-  </svg>
+    <path d={ARCH[hand === 'left' ? 'right' : 'left']} fill="none" stroke="#2f2a26" stroke-width="3.6" />
+  </g></svg>
 {/snippet}
+{#snippet dim(hand, i)}<svg class="dim" bind:this={shades[i]} width="130" height="340" viewBox="0 0 130 340"><path d={ARCH[hand]} fill="#1d120a" /></svg>{/snippet}
 
-<div class="arch" class:ajar style="--k: {k}; --seat: {seat}px; --candle: {seats.length % 2 ? seat / 2 : 0}px" aria-hidden="true">
-  <div class="arch-in" bind:this={scene}>
-    {#if kicker}<p class="arch-kicker">{kicker}</p>{/if}
-    <div class="arch-sign" bind:this={board}>
-      <div><svg width="120" height="22" viewBox="0 0 120 22"><path d="M20 22L60 2l40 20" fill="none" stroke="#2f2a26" stroke-width="1.6" /><circle cx="60" cy="3" r="3" fill="#2f2a26" /></svg><b class:long={sign.length > 18}>{sign}</b></div>
+<div class="arch" class:ajar class:moving class:walking style="transform: translate({x}px, {y}px) scale({k})" aria-hidden="true">
+  <i bind:this={clock}></i>
+  <div class="inner" bind:this={inner}>
+    <div class="scenery" bind:this={scenery}>
+      <i class="wall"></i>
+      <i class="lamp-light"></i>
+      <svg class="hanging" width="48" height="420" viewBox="0 0 48 420"><path d="M24 0v391" stroke="#2f2a26" stroke-width="2" /><path d="M4 411q0-20 20-20t20 20z" fill="#b08a3c" stroke="#2f2a26" stroke-width="2" stroke-linejoin="round" /></svg>
+      <i class="floor"></i>
     </div>
-
-    <div class="inside">
-      <div class="within" bind:this={within}>
-        <i class="wall"></i>
-        <div class="lamp-swing"><i class="lamp-light"></i><i class="lamp-cord"></i><i class="lamp-shade"></i></div>
-        <i class="floor"></i>
-        <div class="seats">
-          {#each seats as s, i (s.id)}
-            <span class="seat" class:you={s.you} class:seated>
-              {#if !s.you || seated || ajar}<Figure look={s.look} size={seat} shade={!!s.you} enter={!!s.you} scene={glad && !s.you ? 'hop' : looking && !glad ? 'heard' : ''} delay={glad ? i * 120 : 0} />{/if}
+    <div class="party" bind:this={party} style="--pitch: {pitch}px">
+      <svg class="legs" width="372" height="100" viewBox="0 0 372 100"><g stroke="#2f2a26" stroke-width="2" fill="#8a5a33"><path d="M28 0h22v98H28zM322 0h22v98h-22z" /></g></svg>
+      <i class="plank"></i>
+      <ul class="council-seats">
+        {#each seats as s, i (s.id)}
+          <li class:you={s.you}>
+            <span class="seat-at">
+              {#if !s.you || seated}<Figure look={s.look} size={face} shade={!!s.you} enter={!!s.you} scene={glad && !s.you ? 'hop' : looking && !glad ? 'heard' : ''} delay={glad ? i * 110 : 0} />{/if}
+              <span class="seat-name">{s.name}</span>
             </span>
-          {/each}
-        </div>
-        <svg class="bench" width="248" height="62" viewBox="0 0 248 62">
-          <g stroke="#2f2a26" stroke-width="1.5"><path d="M20 30h16v30H20zM212 30h16v30h-16z" fill="#8a5a33" /><rect x="3" y="1" width="242" height="13" rx="4" fill="#d9b079" /><rect x="3" y="12" width="242" height="21" rx="3" fill="#ba8b59" /></g>
-          <path d="M66 1v12M152 1v12" stroke="#a5743f" stroke-width="1" />
-        </svg>
-        <div class="places">{#each seats as s (s.id)}<span class:you={s.you} class:seated={seated || ajar}>{s.name}</span>{/each}</div>
-        <svg class="candle" width="16" height="30" viewBox="0 0 16 30"><circle class="flicker" cx="8" cy="6" r="9" fill="#ffd98a" opacity=".4" /><ellipse cx="8" cy="28" rx="7" ry="2.2" fill="#c9a24a" stroke="#2f2a26" /><path d="M5 12h6v16H5z" fill="#f8f0dd" stroke="#2f2a26" /><path class="flame" d="M8 4q4 4 0 8q-4-4 0-8z" fill="#ffc94a" stroke="#d2862a" stroke-width=".8" /></svg>
-        <i class="dusk" bind:this={dusk}></i>
-      </div>
-      <p class="hello" bind:this={hello}>{greeting}</p>
+            {#if things[i + 1]}<Thing kind={things[i + 1]} />{/if}
+          </li>
+        {/each}
+      </ul>
     </div>
+    <p class="hello" bind:this={hello}>{greeting}</p>
+    <i class="dusk" bind:this={dusk}></i>
+  </div>
 
-    <i class="spill" bind:this={spill}></i>
+  <div class="outer" bind:this={outer}>
+    <i class="porch-side" style="left: -3000px; top: -3000px; width: 6390px; height: 3132px"></i><i class="porch-side" style="left: -3000px; top: 539px; width: 6390px; height: 3000px"></i>
+    <i class="porch-side" style="left: -3000px; top: 130px; width: 3002px; height: 411px"></i><i class="porch-side" style="left: 388px; top: 130px; width: 3002px; height: 411px"></i>
+    <svg class="hole" width="390" height="411" viewBox="0 130 390 411"><path d="M0 130H390V541H0ZM65 512H325V302A130 130 0 0 0 65 302Z" fill="#efe6d3" fill-rule="evenodd" /><path d="M65 512V302A130 130 0 0 1 325 302V512Z" fill="none" stroke="#2f2a26" stroke-width="3.6" /></svg>
+    <svg class="spill" bind:this={spill} width="394" height="68" viewBox="-2 512 394 68"><linearGradient id="spilt" x2="0" y2="1"><stop stop-color="#ffd68c" stop-opacity=".78" /><stop offset="1" stop-color="#ffd68c" stop-opacity="0" /></linearGradient><path d="M65 512H325L392 580H-2Z" fill="url(#spilt)" /></svg>
     <svg class="stones" width="390" height="540" viewBox="0 0 390 540">
       <g stroke="#2f2a26" stroke-width="1.4" stroke-linejoin="round">
         {#each STONES as [d, fill]}<path {d} {fill} />{/each}
@@ -202,12 +250,13 @@
       </g>
     </svg>
     {@render lantern(4)}{@render lantern(352)}{@render plant(2)}{@render plant(340)}
-
-    <div class="doors" hidden={past}>
-      <div class="pair" bind:this={pair}>
-        <div class="leaf left" bind:this={left}><div class="panel near">{@render front('left')}<i bind:this={shades[0]}></i></div><div class="panel far">{@render back('left')}<i bind:this={shades[1]}></i></div></div>
-        <div class="leaf right" bind:this={right}><div class="panel near">{@render front('right')}<i bind:this={shades[2]}></i></div><div class="panel far">{@render back('right')}<i bind:this={shades[3]}></i></div></div>
-      </div>
+    {#if kicker}<p class="arch-kicker">{kicker}</p>{/if}
+    <div class="arch-sign" bind:this={board}>
+      <div><svg width="120" height="22" viewBox="0 0 120 22"><path d="M20 22L60 2l40 20" fill="none" stroke="#2f2a26" stroke-width="1.6" /><circle cx="60" cy="3" r="3" fill="#2f2a26" /></svg><b class:long={sign.length > 18}>{sign}</b></div>
+    </div>
+    <div class="pair" bind:this={pair}>
+      <div class="leaf left" bind:this={left}><div class="panel near">{@render front('left')}{@render dim('left', 0)}</div><div class="panel far">{@render back('left')}{@render dim('left', 1)}</div></div>
+      <div class="leaf right" bind:this={right}><div class="panel near">{@render front('right')}{@render dim('right', 2)}</div><div class="panel far">{@render back('right')}{@render dim('right', 3)}</div></div>
     </div>
     <i class="leak" bind:this={leak}></i>
     <span class="knock" bind:this={words[0]}>knock</span><span class="knock two" bind:this={words[1]}>knock</span>

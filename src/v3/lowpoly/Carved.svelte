@@ -18,7 +18,7 @@
     fig.addEventListener('glance', glance);
     return () => who.leave();
   });
-  const SHADE = '#6f8f80';
+  const SHADE = '#f2b51d'; // --yours
   $effect(() => who?.redraw(size, round, shade ? SHADE : ''));
 
   // Which way someone sits who is talking just now: -1 left, 1 right.

@@ -10,6 +10,8 @@
   let { max = 58, plan = null, onpick, onmore, oninvite } = $props();
   let width = $state(0);
   let ready = false; // the first time they come up one by one; after that, at once
+  // Coming through the door you have just seen them all sitting here.
+  const seen = circle.arriving ? new Set(circle.members.map((m) => m.id)) : null;
   $effect(() => {
     if (width) ready = true;
   });
@@ -41,9 +43,9 @@
   {@const you = m.id === identity.id}
   {@const role = circle.role(m.id)}
   {@const sits = here(m.id)}
-  <li>
+  <li data-who={m.id}>
     <button type="button" class="seat-at" class:you class:waiting={!sits} aria-label={`${name}${you && name !== 'You' ? ', you' : ''}${role ? `, ${role.toLowerCase()}` : ''}. ${sits ? (you ? 'Your settings' : '') : you ? 'Say you’re coming' : 'Hasn’t said yet'}`} onclick={() => (you && !sits ? circle.attend(plan.id, 'yes') : onpick(m.id))}>
-      <Figure look={circle.look(m.id)} {size} shade={you} delay={ready ? 0 : i * 90} scene={mood} />
+      <Figure look={circle.look(m.id)} {size} shade={you} enter={!seen?.has(m.id)} delay={ready ? 0 : i * 90} scene={mood} />
       {#if !sits}<i class="unsaid" aria-hidden="true">?</i>{/if}
       {#if mood === 'post'}<span class="says" aria-hidden="true"><i></i><i></i><i></i></span>{/if}
       {#if mood === 'love'}<Thing kind="heart" />{/if}

@@ -8,6 +8,7 @@
   import Door from './Door.svelte';
   import Figure from './Figure.svelte';
   import Choices from './Choices.svelte';
+  let { onin } = $props();
 
   // Each step is its own address, so Back always goes where you expect:
   // hello (the front door) → start (?start), or join (a group's link).
@@ -26,38 +27,55 @@
   let going = $state(false); // the scene has taken over; the form steps aside
   let since = 0;
 
-  // The arch fills whatever the form leaves free, also with the keyboard up.
-  let wide = $state(0), tall = $state(0), porch = $state(0);
+  // The arch fills whatever the form leaves free, also with the keyboard up. Once you knock it
+  // moves to the middle of the whole screen.
+  let wide = $state(0), tall = $state(0), top = $state(0), screenWide = $state(0), screenTall = $state(0);
+  let stage = $state.raw(), page = $state.raw(), form = $state.raw();
   // Only an invitation has a line above the sign.
   const high = step === 'join' ? 540 : 508;
-  const k = $derived(Math.max(0.3, Math.min(wide / 390, (tall - 6) / high, 1.3)));
-  // Without the form, the door moves to the middle of the screen.
-  const drop = $derived((porch - tall) / 2 + 245 * k);
+  const spot = $derived.by(() => {
+    if (!going) {
+      const k = Math.max(0.3, Math.min(wide / 390, (tall - 6) / high, 1.3));
+      return { k, x: (wide - 390 * k) / 2, y: top + tall - 540 * k };
+    }
+    const k = Math.min(screenWide / 390, (screenTall - 24) / high, 1.3);
+    return { k, x: (screenWide - 390 * k) / 2, y: (screenTall - high * k) / 2 - (540 - high) * k };
+  });
+  $effect(() => {
+    void tall;
+    top = stage?.offsetTop ?? 0;
+  });
 
   const taken = members.map((m) => look(m).persona);
   const typed = $derived(name.trim());
   const twin = $derived(typed && members.some((m) => m.id !== identity.id && m.name.toLowerCase() === typed.toLowerCase()) && typed);
   const HELLO = [
-    { id: 'a', look: { persona: 'dorothy' }, name: '' },
-    { id: 'b', look: { persona: 'augustine' }, name: '' },
-    { id: 'c', look: { persona: 'mary' }, name: '' },
+    // the three you meet in the example, so the table you see is the one you get
+    { id: 'sample-mara', look: { persona: 'dorothy' }, name: '' },
+    { id: 'sample-leah', look: { persona: 'perpetua' }, name: '' },
+    { id: 'sample-jonah', look: { persona: 'peter' }, name: '' },
   ];
   // The table inside: a few who are already here, and the seat kept for you.
-  const seats = $derived(step === 'hello' ? HELLO : [...members.slice(0, 3).map((m) => ({ id: m.id, look: look(m), name: m.name })), { id: 'you', you: true, look: { persona }, name: typed }]);
+  const seats = $derived(step === 'hello' ? HELLO : [...members.slice(-3).map((m) => ({ id: m.id, look: look(m), name: m.name })), { id: 'you', you: true, look: { persona }, name: typed }]);
   const sign = $derived(step === 'hello' ? 'Chapter' : step === 'start' ? circleName.trim() || 'Our group' : circle.data.name);
 
-  // The table you sat down at becomes the table edge in the notebook.
-  async function arrive(enter) {
-    const root = document.documentElement;
-    if (calm() || !document.startViewTransition) return enter();
-    root.classList.add('arriving');
-    const change = document.startViewTransition(() => flushSync(enter));
-    await change.finished.catch(() => {});
-    root.classList.remove('arriving');
-  }
   function begin() {
     since = performance.now();
+    page.style.setProperty('--porch-top', `${form.offsetTop}px`);
     going = true;
+    circle.arriving = true;
+    document.documentElement.classList.add('arriving');
+  }
+  function over() {
+    circle.arriving = false;
+    document.documentElement.classList.remove('arriving', 'landing');
+  }
+  // The notebook is put behind the scene while you walk in; then the scene goes.
+  async function walkIn(enter) {
+    if (going) await door.enter(() => flushSync(enter));
+    else enter();
+    over();
+    onin();
   }
   // A tap hurries the scene along, but not the tap that started it.
   const hurry = () => going && performance.now() - since > 350 && door?.skip();
@@ -81,12 +99,11 @@
       if (!show) return;
       await knocked;
       await door.open();
-      await door.enter();
     };
     try {
       const reveal = async (enter) => {
         await opened();
-        await arrive(enter);
+        await walkIn(enter);
       };
       if (step === 'start') await circle.start(typed, persona, circleName.trim(), reveal);
       else await circle.join(typed, persona, reveal);
@@ -94,6 +111,7 @@
     } catch (error) {
       await knocked;
       door?.reset();
+      over();
       problem = error.message;
       busy = going = false;
     }
@@ -106,11 +124,8 @@
     busy = true;
     try {
       await circle.tryExample(async (enter) => {
-        if (!calm()) {
-          begin();
-          await door.enter();
-        }
-        await arrive(enter);
+        if (!calm()) begin();
+        await walkIn(enter);
       });
       circle.stir(identity.id, 'hop');
     } catch {
@@ -120,15 +135,14 @@
   const href = untrack(() => location.pathname);
 </script>
 
-<svelte:window onpageshow={(e) => e.persisted && location.reload()} />
+<svelte:window bind:innerHeight={screenTall} onpageshow={(e) => e.persisted && location.reload()} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="welcome" class:going style="--drop: {drop}px" onclick={hurry}>
-  <div class="stage" style="--high: {high}" bind:clientWidth={wide} bind:clientHeight={tall}>
-    {#if wide}<Door bind:this={door} {k} {sign} {seats} ajar={step === 'hello'} kicker={step === 'join' ? 'You’re invited to' : ''} greeting={step === 'start' ? 'Come in!' : `Come in, ${typed || 'friend'}!`} />{/if}
-  </div>
+<div class="welcome" class:going bind:this={page} bind:clientWidth={screenWide} onclick={hurry}>
+  <div class="stage" style="--high: {high}" bind:this={stage} bind:clientWidth={wide} bind:clientHeight={tall}></div>
+  {#if wide}<Door bind:this={door} {...spot} moving={going} {sign} {seats} ajar={step === 'hello'} kicker={step === 'join' ? 'You’re invited to' : ''} greeting={step === 'start' ? 'Come in!' : `Come in, ${typed || 'friend'}!`} />{/if}
 
-  <main class="porch" bind:clientHeight={porch} inert={going}>
+  <main class="porch" bind:this={form} inert={going}>
     <p class="sr" role="status">{going ? 'Opening the door…' : ''}</p>
     {#if step === 'hello'}
       <h1>Take notes together, while you talk</h1>
