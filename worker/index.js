@@ -1,5 +1,6 @@
 import { feedPath } from './feed.js';
 export { CouncilRoom } from './room.js';
+export { Budget } from './budget.js';
 import { json, roomPattern, failure } from './protocol.js';
 import { handleScan } from './scan.js';
 import { handleSuggest } from './suggest.js';
@@ -9,8 +10,8 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/api/health')
       return json({ ok: true, transport: 'websocket', storage: 'durable-object' });
-    if (url.pathname === '/api/scan') return handleScan(request, env);
-    if (url.pathname === '/api/suggest') return handleSuggest(request, env);
+    if (url.pathname === '/api/scan') return handleScan(request, env, ctx);
+    if (url.pathname === '/api/suggest') return handleSuggest(request, env, ctx);
     const feed = url.pathname.match(feedPath);
     const match = url.pathname.match(roomPattern);
     if (feed || match) {
@@ -21,6 +22,11 @@ export default {
         const key = request.headers.get('CF-Connecting-IP') || 'local';
         const limit = await env.ROOM_CREATION.limit({ key });
         if (!limit.success) return json({ error: 'Too many new groups. Try again in a minute.' }, 429);
+      }
+      // Photos come in commands, and are the only large ones.
+      if (match?.[2] === 'command' && Number(request.headers.get('Content-Length')) > 50_000) {
+        const limit = await env.PHOTO_LIMIT?.limit({ key: request.headers.get('CF-Connecting-IP') || 'local' });
+        if (limit && !limit.success) return json({ error: 'A little too quickly. Please wait a moment.' }, 429);
       }
       // In a Preview, the loopback export resolves to its isolated class namespace.
       const rooms = env.COUNCIL_ROOMS ?? ctx.exports.CouncilRoom;

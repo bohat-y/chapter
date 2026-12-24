@@ -1,6 +1,6 @@
 import { CommandError } from '../shared/state.js';
 
-export const roomPattern = /^\/api\/rooms\/([a-z0-9-]{4,48})(?:\/(socket|command|subscription|history))?$/;
+export const roomPattern = /^\/api\/rooms\/([a-z0-9-]{4,48})(?:\/(socket|command|subscription|history|photos\/[0-9a-f-]{36}))?$/;
 export const json = (body, status = 200) =>
   Response.json(body, {
     status,

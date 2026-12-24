@@ -1,6 +1,9 @@
 import { atomFeed, tokenDigest, feedPath } from './feed.js';
 import { DurableObject, tracing } from 'cloudflare:workers';
-import { createState, publicState, applyCommand, CommandError } from '../shared/state.js';
+import { createState, publicState, applyCommand, CommandError, LIMITS } from '../shared/state.js';
+import { unpack, allow, moveOut, due, purge, photosIn, withAddresses } from './photos.js';
+import { budgetOf } from './budget.js';
+import { record, codeFor, detailOf } from './stats.js';
 import { json, roomPattern, readCommand, parseCommand, failure } from './protocol.js';
 
 const encoder = new TextEncoder();
@@ -9,8 +12,20 @@ export class CouncilRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.rates = new Map();
+    this.sql = ctx.storage.sql;
+    this.kv = ctx.storage.kv;
+    this.group = ctx.id.toString();
+    this.days = Number(env.DELETED_PHOTOS_DAYS) || LIMITS.photoDays; // shorter in tests
+    this.photoBytes = 0;
+    this.arriving = 0; // bytes of photos on their way in
     ctx.blockConcurrencyWhile(async () => {
-      this.state = await ctx.storage.get('notebook');
+      this.state = this.kv.get('notebook');
+      this.room = this.kv.get('room');
+      if (!this.state) return; // asking for a group that is not there must not make one
+      this.prepare();
+      // Photos used to be inside the notebook.
+      const moved = moveOut(this.state);
+      if (moved) await this.keep(moved.state, moved.photos);
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -23,13 +38,17 @@ export class CouncilRoom extends DurableObject {
     if (!this.state) {
       if (!create && !(room === 'demo' && !endpoint && request.method === 'GET'))
         return json({ error: 'This group does not exist. Check your invitation link.' }, 404);
+      if (create && !(await this.ask('group')))
+        return json({ error: 'Chapter is full for now, so new groups can’t be started. Please try again later.' }, 503);
       await this.ctx.blockConcurrencyWhile(async () => {
         if (this.state) return;
         const initial = createState(room === 'demo');
-        await this.ctx.storage.put('notebook', initial);
-        this.state = initial;
+        this.prepare();
+        await this.keep(initial);
+        record(this.env, 'new-group', { group: this.group.slice(0, 12) });
       });
     }
+    if (this.room !== room) this.kv.put('room', (this.room = room)); // photos are addressed by it
     if (create) return json({ ok: true });
     if (endpoint === 'history' || endpoint === 'subscription') {
       if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
@@ -41,7 +60,8 @@ export class CouncilRoom extends DurableObject {
       }
     }
     if (endpoint === 'socket') return this.connect(request);
-    if (request.method === 'GET') return json(publicState(this.state));
+    if (endpoint?.startsWith('photos/')) return this.photo(request, endpoint.slice(7));
+    if (request.method === 'GET') return json(this.shown());
     if (request.method !== 'POST' || endpoint !== 'command')
       return json({ error: 'Method not allowed.' }, 405);
     try {
@@ -50,6 +70,87 @@ export class CouncilRoom extends DurableObject {
     } catch (error) {
       const result = failure(error);
       return json({ error: result.error }, result.status);
+    }
+  }
+
+  // Tables, only for a group that exists.
+  prepare() {
+    this.sql.exec('CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, type TEXT NOT NULL, data BLOB NOT NULL)');
+    this.weigh();
+  }
+  weigh() {
+    this.photoBytes = this.sql.exec('SELECT COALESCE(SUM(LENGTH(data)), 0) AS bytes FROM photos').one().bytes;
+  }
+  shown() {
+    return withAddresses(publicState(this.state), this.room);
+  }
+  // The notebook, and photos that come or go with it, all or nothing.
+  async keep(next, photos = new Map(), gone = [], also) {
+    this.ctx.storage.transactionSync(() => {
+      const named = photos.size ? photosIn(next) : null;
+      for (const [id, { type, data }] of photos)
+        if (named.has(id)) this.sql.exec('INSERT INTO photos (id, type, data) VALUES (?, ?, ?)', id, type, data);
+      for (const id of gone) this.sql.exec('DELETE FROM photos WHERE id = ?', id);
+      also?.();
+      this.kv.put('notebook', next);
+    });
+    this.state = next;
+    if (photos.size || gone.length) this.weigh();
+    const last = due(next, this.days);
+    if (last) await this.ctx.storage.setAlarm(last);
+    else if (await this.ctx.storage.getAlarm()) await this.ctx.storage.deleteAlarm();
+  }
+  photo(request, id) {
+    if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
+    const [found] = this.sql.exec('SELECT type, data FROM photos WHERE id = ?', id).toArray();
+    if (!found) return json({ error: 'This photo is gone.' }, 404);
+    return new Response(found.data, {
+      headers: {
+        'Content-Type': found.type,
+        // A photo never changes, so a phone needs it only once.
+        'Cache-Control': 'private, max-age=31536000, immutable',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Cross-Origin-Resource-Policy': 'same-origin',
+        'Referrer-Policy': 'no-referrer',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  }
+  // A photo deleted long enough ago goes for good.
+  async alarm() {
+    if (!this.state) return;
+    const { state, gone } = purge(this.state, this.days);
+    await this.keep(state, undefined, gone);
+    if (!gone.length) return;
+    record(this.env, 'photos-removed', { group: this.group.slice(0, 12), amount: gone.length });
+    this.broadcast(this.shown());
+    await this.tell();
+  }
+
+  // The project has one storage limit for all groups (budget.js).
+  size() {
+    return encoder.encode(JSON.stringify(this.state ?? '')).length;
+  }
+  async ask(what) {
+    // Always through the same stub: then they arrive in order, and the last one said is the one that stands.
+    this.budget ??= budgetOf(this.env, this.ctx);
+    const now = (this.told = { notes: this.size(), photos: this.photoBytes + this.arriving });
+    try {
+      const yes = await this.budget.hold(this.group, now.notes, now.photos, what);
+      if (!yes && this.told === now) this.told = null;
+      return yes;
+    } catch (error) {
+      this.budget = this.told = null;
+      throw error;
+    }
+  }
+  async tell() {
+    const photos = this.photoBytes + this.arriving;
+    if (this.told?.photos === photos && Math.abs(this.told.notes - this.size()) < 50000) return;
+    try {
+      await this.ask();
+    } catch (error) {
+      console.error('budget unreachable', String(error?.message ?? error)); // said again with the next change
     }
   }
 
@@ -111,7 +212,9 @@ export class CouncilRoom extends DurableObject {
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ last: 0, count: 0 });
-    server.send(JSON.stringify({ type: 'state', state: publicState(this.state) }));
+    server.send(JSON.stringify({ type: 'state', state: this.shown() }));
+    record(this.env, 'open', { group: this.group.slice(0, 12), people: this.state.members.length });
+    this.ctx.waitUntil(this.tell());
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -143,13 +246,26 @@ export class CouncilRoom extends DurableObject {
 
   async command(data, transport) {
     const started = Date.now();
-    const metrics = { event: 'room.command', transport };
+    const metrics = { event: 'room.command', transport, group: this.group.slice(0, 12) };
+    let arriving = 0;
     try {
       const identity = await this.authenticate(data?.auth);
-      const command = data?.command;
+      metrics.person = await codeFor(identity.id);
+      const { command, photos } = unpack(data?.command, this.state);
+      if (photos.size) {
+        for (const { data } of photos.values()) arriving += data.length;
+        this.arriving += arriving;
+        // Counted before it is kept, so that many at once cannot slip past the limit together.
+        const room = await this.ask('photo').catch((error) => {
+          console.error('budget unreachable', String(error?.message ?? error));
+          throw new CommandError('Photos can’t be saved right now. Please try again in a moment.', 503);
+        });
+        if (!room) throw new CommandError('There is no room for more photos right now. Notes still work.', 507);
+      }
       const committed = await this.ctx.blockConcurrencyWhile(async () => {
         let next;
         try {
+          if (photos.size) allow(this.state, command, identity.id, photos.size);
           next = applyCommand(this.state, command, identity);
         } catch (error) {
           // An expected rejection must leave the gate normally so the room stays alive.
@@ -157,53 +273,56 @@ export class CouncilRoom extends DurableObject {
           throw error;
         }
         metrics.command = command.type;
-        const saveStart = Date.now();
-        await tracing.enterSpan('room.save', async () => {
-          if (command.type !== 'edit-note') return this.ctx.storage.put('notebook', next);
-          const previous = this.state.topics
-            .find((t) => t.id === command.topicId)
-            .notes.find((n) => n.id === command.noteId);
-          const key = 'history:' + previous.id;
-          const history = (await this.ctx.storage.get(key)) || [];
-          // Multi-key put commits prior text and the accepted edit atomically.
-          await this.ctx.storage.put({
-            notebook: next,
-            [key]: [this.textVersion(previous), ...history].slice(0, 20),
-          });
-        });
+        metrics.detail = detailOf(command);
+        const saveStart = Date.now(), before = this.state;
+        await tracing.enterSpan('room.save', () =>
+          this.keep(next, photos, [], () => {
+            if (command.type !== 'edit-note') return;
+            const previous = before.topics
+              .find((t) => t.id === command.topicId)
+              .notes.find((n) => n.id === command.noteId);
+            const key = 'history:' + previous.id;
+            this.kv.put(key, [this.textVersion(previous), ...(this.kv.get(key) || [])].slice(0, 20));
+          }),
+        );
         metrics.saveMs = Date.now() - saveStart;
-        this.state = next;
-        return publicState(next);
+        this.arriving -= arriving; // it is among the kept ones now
+        metrics.photoBytes = arriving || undefined;
+        arriving = 0;
+        metrics.people = next.members.length;
+        return this.shown();
       });
       if (committed instanceof CommandError) throw committed;
       tracing.enterSpan('room.broadcast', () => {
-        const message = JSON.stringify({
-          type: 'state',
-          state: committed,
-          actor: identity.id,
-          action: command.type,
-        });
-        metrics.broadcastBytes = encoder.encode(message).length;
-        const sockets = this.ctx.getWebSockets();
-        metrics.recipients = sockets.length;
-        metrics.sendFailures = 0;
-        for (const socket of sockets) {
-          try {
-            socket.send(message);
-          } catch {
-            metrics.sendFailures++;
-          }
-        }
+        Object.assign(metrics, this.broadcast(committed, identity.id, command.type));
       });
       metrics.status = 200;
       return committed;
     } catch (error) {
       metrics.status = error instanceof CommandError ? error.status : 500;
+      if (error instanceof CommandError) metrics.reason = error.message; // one of our own sentences
       throw error;
     } finally {
       metrics.durationMs = Date.now() - started;
+      this.arriving -= arriving;
       console.log(metrics);
+      const { group, person, people, status, durationMs: ms } = metrics;
+      record(this.env, status === 200 ? metrics.command : 'refused', { detail: status === 200 ? metrics.detail : metrics.reason, group, person, people, status, ms, amount: metrics.photoBytes, log: false });
+      this.ctx.waitUntil(this.tell());
     }
+  }
+  broadcast(state, actor, action) {
+    const message = JSON.stringify({ type: 'state', state, actor, action });
+    const sockets = this.ctx.getWebSockets();
+    let sendFailures = 0;
+    for (const socket of sockets) {
+      try {
+        socket.send(message);
+      } catch {
+        sendFailures++;
+      }
+    }
+    return { broadcastBytes: encoder.encode(message).length, recipients: sockets.length, sendFailures };
   }
 
   async webSocketMessage(ws, message) {

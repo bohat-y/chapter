@@ -32,6 +32,11 @@ export default defineConfig(({ mode, isPreview }) => {
       env: {
         ROOM_CREATION: bindings.rateLimit({ namespace: '241126', simple: { limit: 10, period: 60 } }),
         SCAN_LIMIT: bindings.rateLimit({ namespace: '241216', simple: { limit: 6, period: 60 } }),
+        PHOTO_LIMIT: bindings.rateLimit({ namespace: '241226', simple: { limit: 40, period: 60 } }),
+        // For everything together, in worker/budget.js: 80% of the storage may be photos.
+        STORAGE_MB: bindings.text('1000'),
+        AI_NEURONS_A_DAY: bindings.text('9000'), // Cloudflare gives 10,000 a day for free
+        STATS: bindings.analyticsEngineDataset({ name: isStaging ? 'chapter_staging' : 'chapter' }),
         AI: bindings.ai({ dev: { remote: true } }),
         // Binds to this env's own Worker, so staging resolves to its own DO namespace.
         ...(bindRooms
@@ -40,6 +45,7 @@ export default defineConfig(({ mode, isPreview }) => {
                 worker: name,
                 exportName: 'CouncilRoom',
               }),
+              BUDGET: bindings.durableObject({ worker: name, exportName: 'Budget' }),
             }
           : {}),
         ASSETS: bindings.assets(),
@@ -48,6 +54,7 @@ export default defineConfig(({ mode, isPreview }) => {
         CouncilRoom: exports.durableObject({
           storage: 'sqlite',
         }),
+        Budget: exports.durableObject({ storage: 'sqlite' }),
       },
     },
   };

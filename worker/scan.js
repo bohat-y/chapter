@@ -2,17 +2,20 @@
 // Tries models in order (primary + fallbacks) until one returns questions.
 // The host always reviews/edits the result before anything is saved.
 import { json } from './protocol.js';
+import { spend } from './ai.js';
+import { record } from './stats.js';
 
 const GATEWAY = 'chapter-ai';
 
 // Ordered: primary first, then fallbacks. `shape` picks the input format for the model.
 //  - 'image':    { prompt, image: number[] }            (llama-3.2-vision)
+// `most` is what one run can cost, in neurons.
 //  - 'messages': chat messages with an image_url part   (llama-4 scout, gemma, most multimodal)
 // Gemma reads real (incl. handwritten/children's) sheets far better in testing, so it leads; the rest are fallbacks.
 const MODELS = [
-  { id: '@cf/google/gemma-4-26b-a4b-it', shape: 'messages' },
-  { id: '@cf/meta/llama-4-scout-17b-16e-instruct', shape: 'messages' },
-  { id: '@cf/meta/llama-3.2-11b-vision-instruct', shape: 'image' },
+  { id: '@cf/google/gemma-4-26b-a4b-it', shape: 'messages', most: 50 },
+  { id: '@cf/meta/llama-4-scout-17b-16e-instruct', shape: 'messages', most: 150 },
+  { id: '@cf/meta/llama-3.2-11b-vision-instruct', shape: 'image', most: 80 },
 ];
 export const SCAN_MODEL_IDS = MODELS.map((m) => m.id);
 
@@ -23,7 +26,7 @@ const PROMPT =
   'Return ONLY a JSON array of strings — one point per element, in the order they appear, no commentary. ' +
   'If there are none, return [].';
 
-export async function handleScan(request, env) {
+export async function handleScan(request, env, ctx) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
   const origin = request.headers.get('Origin'); // defence-in-depth only; real guard is the rate limit below
   if (origin && origin !== new URL(request.url).origin) return json({ error: 'Open the room from its own address.' }, 403);
@@ -61,6 +64,11 @@ export async function handleScan(request, env) {
   let imageArr = null; // only the 'image'-shape model needs the byte array; build it lazily
   let anySucceeded = false;
   for (const model of chain) {
+    const started = Date.now(), told = { detail: `${model.id.split('/').at(-1)}`, amount: model.most };
+    if (!(await spend(env, ctx, model.most))) {
+      record(env, 'ai-limit', { detail: 'scan' });
+      return json({ error: 'That’s all the photo reading for today. You can type the questions in, or try again tomorrow.' }, 429);
+    }
     const input =
       model.shape === 'image'
         ? { prompt: PROMPT, image: (imageArr ??= [...bytes]), max_tokens: 1024, temperature: 0.2 }
@@ -70,11 +78,13 @@ export async function handleScan(request, env) {
       out = await env.AI.run(model.id, input, { gateway: { id: GATEWAY } });
     } catch (e) {
       console.error('scan: model failed', model.id, String(e && (e.message || e)));
+      record(env, 'scan', { ...told, status: 502, ms: Date.now() - started });
       continue; // try the next model
     }
     anySucceeded = true;
     const text = extractText(out);
     const questions = parseQuestions(text);
+    record(env, 'scan', { ...told, ms: Date.now() - started, status: questions.length ? 200 : 204 });
     if (questions.length) return json({ questions, model: model.id });
   }
 

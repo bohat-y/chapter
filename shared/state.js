@@ -4,7 +4,7 @@ export const PERSONA_NAMES = {
   monica: 'Monica', perpetua: 'Perpetua', dorothy: 'Dorothy Sayers', corrie: 'Corrie ten Boom', mary: 'Mary',
 };
 export const REACTIONS = ['heart', 'question', 'light'];
-export const LIMITS = { notes: 200, members: 24, topics: 200, roomBytes: 1_800_000 };
+export const LIMITS = { notes: 200, members: 24, topics: 200, roomBytes: 1_800_000, photos: 200, photosAnHour: 20, photoDays: 30 };
 // One shared sequence: newest first until a note is deliberately placed.
 export const orderedNotes = notes => notes.filter(n => !n.deleted && n.kind !== 'question')
   .sort((a, b) => (a.order ?? -Infinity) - (b.order ?? -Infinity) || b.createdAt - a.createdAt || a.id.localeCompare(b.id));
@@ -57,7 +57,10 @@ export function avatarImage(value) {
   if (value.length > 24000) fail('That photo is too large — try a smaller crop.');
   return value;
 }
-const photo = value => (typeof value === 'string' && value.length <= 250000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value)) ? value : fail('Please choose a smaller image.');
+export const isPhoto = value => typeof value === 'string' && value.length <= 250000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value);
+// The server keeps photos apart (worker/photos.js) and only names them here. It never takes such a name from anyone.
+export const PHOTO_REF = /^photo:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?::(\d{1,5})x(\d{1,5}))?$/;
+const photo = value => isPhoto(value) || (typeof value === 'string' && PHOTO_REF.test(value)) ? value : fail('Please choose a smaller image.');
 export function normalizeDrawing(value) {
   if (!Array.isArray(value) || value.length > 100) fail('This sketch has too many strokes.');
   let total = 0;
@@ -141,7 +144,7 @@ function importGathering(state, command, identity, now, uuid) {
   };
   const created = at(from.createdAt), source = `${id(from.id)}:${from.createdAt}`;
   let t = state.topics.find(x => x.source === source || `${x.id}:${x.createdAt}` === source);
-  if (t) t.deleted = false;
+  if (t) { t.deleted = false; delete t.deletedAt; }
   else {
     if (state.topics.length >= LIMITS.topics) fail('This group has reached its gathering limit.');
     t = { id: uuid(), source, title: text(from.title, 100), date: day(from.date ?? isoDay(created)), ...lasting(from, from.date ?? isoDay(created)), ...details(from), createdAt: created, notes: [] };
@@ -217,8 +220,8 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
         break;
       }
       // Cancelling hides a gathering (and its notes) but can be undone.
-      case 'delete-topic': { const t = topic(); if (state.topics.filter(x => !x.deleted).length <= 1) fail('A group needs at least one gathering.'); t.deleted = true; break; }
-      case 'restore-topic': topic().deleted = false; break;
+      case 'delete-topic': { const t = topic(); if (state.topics.filter(x => !x.deleted).length <= 1) fail('A group needs at least one gathering.'); t.deleted = true; t.deletedAt = now; break; }
+      case 'restore-topic': { const t = topic(); t.deleted = false; delete t.deletedAt; break; }
       case 'add-note': {
         // A note written without a connection is sent again until it arrives. It brings its own id, so it is only added once.
         if (command.id !== undefined) {
@@ -241,8 +244,8 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
         t.notes.push(n); break;
       }
       case 'edit-note': { const n = ownNote(); if (command.revision !== n.revision) fail('This note changed in another window. Reopen it before editing.', 409); n.body = text(command.body, 4000, !['sketch', 'reference', 'image'].includes(n.kind)); n.revision++; n.editedAt = now; break; }
-      case 'delete-note': { const n = ownNote(); n.deleted = true; n.revision++; break; }
-      case 'restore-note': { const n = topic().notes.find(n => n.id === command.noteId && n.authorId === identity.id); if (!n) fail('Contribution not found.'); n.deleted = false; n.revision++; break; }
+      case 'delete-note': { const n = ownNote(); n.deleted = true; n.deletedAt = now; n.revision++; break; }
+      case 'restore-note': { const n = topic().notes.find(n => n.id === command.noteId && n.authorId === identity.id); if (!n) fail('Contribution not found.'); n.deleted = false; delete n.deletedAt; n.revision++; break; }
       case 'reaction': { const n = findNote(); if (!REACTIONS.includes(command.reaction)) fail('Unknown reaction.'); const people = n.reactions[command.reaction]; const i = people.indexOf(identity.id); if (i < 0) people.push(identity.id); else people.splice(i, 1); break; }
       // Anchor a move to a note, so a concurrent insertion does not shift the intended destination.
       case 'move-note': {
