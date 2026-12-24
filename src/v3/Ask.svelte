@@ -3,10 +3,18 @@
   import { circle } from './circle.svelte.js';
   import { icon } from './icons.js';
   import { calm } from './people.js';
-  import { dayOf, daysFrom, fmt } from '../calendar.js';
+  import { dayOf, daysTo, isLong, stretch, fmt, comingDay } from '../calendar.js';
   let { index = 0, onmove, onopen, onask, onscan } = $props();
   const questions = $derived(circle.questions);
   const answers = $derived(questions.length ? circle.live.filter((n) => n.questionId === (questions[index] ?? questions[0]).id).length : 0);
+  // Before the day it says what it is for, so that "are you coming?" is not taken for it.
+  const from = $derived.by(() => {
+    const q = questions[index] ?? questions[0];
+    if (!q) return '';
+    const mine = circle.mine(q), name = circle.name(q.authorId), topic = circle.topic, days = daysTo(topic);
+    if (days < 1) return mine ? 'You asked' : `${name} asked`;
+    return `${mine ? 'Your' : `${name}’s`} question for ${isLong(topic) ? stretch(topic) : days > 1 ? comingDay(dayOf(topic)) : 'tomorrow'}`;
+  });
   let strip = $state(null);
   let settling = -1000;
   let tall = $state(0);
@@ -51,7 +59,7 @@
   <div class="ask-card">
   {#if questions.length}
     <div class="ask-top">
-      <span>{circle.mine(questions[index] ?? questions[0]) ? 'You asked' : `${circle.name((questions[index] ?? questions[0]).authorId)} asked`}{answers ? `, ${answers} ${answers === 1 ? 'note' : 'notes'}` : ''}</span>
+      <span>{from}{answers ? `, ${answers} ${answers === 1 ? 'note' : 'notes'}` : ''}</span>
       {#if questions.length > 1}
         <button type="button" class="round" aria-label="Previous question" disabled={index === 0} onclick={() => go(index - 1)}>{@html icon('left')}</button>
         <b>{index + 1} of {questions.length}</b>
@@ -65,7 +73,7 @@
     </div>
   {:else}
     <div class="ask-none">
-      <p>{daysFrom(dayOf(circle.topic)) ? [fmt(dayOf(circle.topic), { weekday: 'long', day: 'numeric', month: 'long' }), circle.topic.place].filter(Boolean).join(', ') : 'What are you talking about today?'}</p>
+      <p>{daysTo(circle.topic) ? [isLong(circle.topic) ? stretch(circle.topic) : fmt(dayOf(circle.topic), { weekday: 'long', day: 'numeric', month: 'long' }), circle.topic.place].filter(Boolean).join(', ') : 'What are you talking about today?'}</p>
       <div class="row wrap">
         <button type="button" class="btn small" onclick={onask}>Add a question</button>
         <button type="button" class="btn small ghost" onclick={onscan}>{@html icon('scan')}From a photo</button>

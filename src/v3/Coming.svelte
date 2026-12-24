@@ -4,9 +4,10 @@
   import Sheet from './Sheet.svelte';
   import Bust from './Bust.svelte';
   import Attend from './Attend.svelte';
+  import { going } from './going.js';
   let { topic, onpick, onclose } = $props();
   const all = $derived(circle.attendance(topic));
-  const groups = $derived([['Coming', all.yes], ['Can’t make it', all.no], ['Haven’t said yet', all.open]].filter(([, people]) => people.length));
+  const groups = $derived([[going(topic).are.replace(/^./, (c) => c.toUpperCase()), all.yes], ['Can’t make it', all.no], ['Haven’t said yet', all.open]].filter(([, people]) => people.length));
 </script>
 
 <Sheet title={topic.title} {onclose}>
