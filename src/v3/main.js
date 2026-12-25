@@ -4,7 +4,7 @@ import '@fontsource-variable/fraunces/opsz-italic.css';
 import './style.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
-import { circle, room, storage, identity, example, home, forget, remember, myCircles } from './circle.svelte.js';
+import { circle, room, storage, example, home, forget } from './circle.svelte.js';
 import { setPreferredVersion } from '../bible.js';
 import { lowpoly, wantsLow } from './lowpoly.svelte.js';
 
@@ -28,20 +28,10 @@ if (vv) {
 
 const target = document.getElementById('app');
 
-// People who already joined the open circle used to land in it from the bare address.
-async function findOpenCircle() {
-  if (!identity.name || storage.get('chapter.lookedForOpen') || myCircles().some((c) => c.room === room)) return;
-  try {
-    await circle.client.load();
-    if (circle.me && circle.me.name !== 'You') remember(room, circle.data.name);
-    storage.set('chapter.lookedForOpen', true);
-  } catch {}
-}
-
 async function boot() {
   const drawn = wantsLow() ? Promise.race([lowpoly.load(), new Promise((r) => setTimeout(r, 1500))]) : null;
   try {
-    if (home) await findOpenCircle();
+    if (home) forget('demo'); // the open group of the first version is gone
     else if (example) await circle.tryExample();
     else await circle.open();
   } catch (error) {

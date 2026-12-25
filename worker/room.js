@@ -37,13 +37,12 @@ export class CouncilRoom extends DurableObject {
     const [, room, endpoint] = url.pathname.match(roomPattern);
     const create = request.method === 'PUT' && !endpoint;
     if (!this.state) {
-      if (!create && !(room === 'demo' && !endpoint && request.method === 'GET'))
-        return json({ error: 'This group does not exist. Check your invitation link.' }, 404);
+      if (!create) return json({ error: 'This group does not exist. Check your invitation link.' }, 404);
       if (create && !(await this.ask('group')))
         return json({ error: 'Chapter is full for now, so new groups can’t be started. Please try again later.' }, 503);
       await this.ctx.blockConcurrencyWhile(async () => {
         if (this.state) return;
-        const initial = createState(room === 'demo');
+        const initial = createState();
         this.prepare();
         await this.keep(initial);
         record(this.env, 'new-group', { group: this.group.slice(0, 12) });
@@ -165,7 +164,7 @@ export class CouncilRoom extends DurableObject {
         if (!at.day) return;
         await this.world.leave(this.group);
         if (this.at === at) note({ day: '' });
-      } else if (at.day !== day && country && this.room !== 'demo') {
+      } else if (at.day !== day && country) {
         note({ day }); // written down first: whoever hides the group meanwhile must know it is there
         await this.world.mark(this.group, country);
       }

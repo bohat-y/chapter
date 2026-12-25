@@ -38,6 +38,5 @@
   {#if stuck}<p class="quiet" role="alert">Copying didn’t work here. Press and hold the link above to copy it.</p>{/if}
   <a class="link" href="?room={room}&join=arch">See what they’ll see</a>
   <p class="quiet">Anyone with the link can read and write here, so share it only with your group.</p>
-  {#if circle.room === 'demo'}<p class="quiet">This is the open example, so anyone can come and go. Start your own group to keep things between you.</p>{/if}
 </Sheet>
 {/if}

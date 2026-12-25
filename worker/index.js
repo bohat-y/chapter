@@ -53,7 +53,7 @@ export default {
         return json({ error: failed.error }, failed.status);
       }
     }
-    if (url.pathname.startsWith('/api/')) return json({ error: 'Room not found.' }, 404);
+    if (url.pathname.startsWith('/api/')) return json({ error: 'This group does not exist. Check your invitation link.' }, 404);
     return env.ASSETS.fetch(request);
   },
 };
