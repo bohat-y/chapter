@@ -6,6 +6,7 @@ import { worldOf } from './world.js';
 import { json, roomPattern, failure } from './protocol.js';
 import { handleScan } from './scan.js';
 import { handleSuggest } from './suggest.js';
+import { handleIdea } from './ideas.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -14,6 +15,7 @@ export default {
       return json({ ok: true, transport: 'websocket', storage: 'durable-object' });
     if (url.pathname === '/api/scan') return handleScan(request, env, ctx);
     if (url.pathname === '/api/suggest') return handleSuggest(request, env, ctx);
+    if (url.pathname === '/api/ideas') return handleIdea(request, env);
     if (url.pathname === '/api/world') {
       if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
       return json({ countries: await worldOf(env, ctx).countries() });

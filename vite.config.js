@@ -12,14 +12,14 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 // What Settings → About says: the version, and the commit it was made from with the day of it.
 function build(command, mode) {
   const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
-  if (command === 'serve') return { version, from: 'Local copy', on: '' };
+  if (command === 'serve') return { version, commit: '', from: 'Local copy', on: '' };
   let commit = '', on = '';
   try {
     [commit, on] = execFileSync('git', ['log', '-1', '--format=%h %cs'], { encoding: 'utf8' }).trim().split(' ');
   } catch {
     // Not a git checkout: the version alone will do.
   }
-  return { version, from: [commit, mode === 'staging' && 'test site'].filter(Boolean).join(', '), on };
+  return { version, commit, from: [commit, mode === 'staging' && 'test site'].filter(Boolean).join(', '), on };
 }
 
 export default defineConfig(({ command, mode }) => {

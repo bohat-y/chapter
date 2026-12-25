@@ -1,6 +1,6 @@
 # Running it
 
-One Cloudflare Worker serves the app and the API. Each group is one SQLite-backed Durable Object that keeps the notebook, checks every change and sends it to everyone over WebSockets. A second kind, `World` (`worker/world.js`), counts active groups by country for the map. There is no other database. The settings are in `cloudflare.config.ts`.
+One Cloudflare Worker serves the app and the API. Each group is one SQLite-backed Durable Object that keeps the notebook, checks every change and sends it to everyone over WebSockets. A second kind, `World` (`worker/world.js`), counts active groups by country for the map. One small D1 database keeps what people write to us. The settings are in `cloudflare.config.ts`.
 
 ## Two sites
 
@@ -9,7 +9,7 @@ One Cloudflare Worker serves the app and the API. Each group is one SQLite-backe
 | Live | https://chapter-council.bohatyrr.workers.dev | `chapter-council` | `main` |
 | Staging | https://chapter-staging.bohatyrr.workers.dev | `chapter-staging` | `overhaul` |
 
-They share no data.
+They share no data, except one database for ideas and problems.
 
 ## Deploying
 
@@ -43,14 +43,25 @@ Cloudflare has no hard limit you can set on stored data, so one small object, `B
 | --- | --- |
 | 1 GB for the whole project, of which photos may take 80% | `STORAGE_MB` in `cloudflare.config.ts` |
 | About 9,000 of the 10,000 AI neurons Cloudflare gives a day for free. Each run is counted at the most it can cost. | `AI_NEURONS_A_DAY` in `cloudflare.config.ts` |
+| 2,000 ideas in all, 100 a day from one site, 2,000 characters each: about 16 MB at the very most | a trigger and checks in the database itself, `migrations/0001_ideas.sql` |
 | 200 photos in a group, 20 an hour from one person, 30 days to put a deleted one back | `LIMITS` in `shared/state.js` |
-| 40 photos and 10 new groups a minute, and 6 AI requests, from one address and Cloudflare location | rate limits in `cloudflare.config.ts` |
+| 40 photos, 10 new groups, 6 AI requests and 5 ideas a minute, from one address and Cloudflare location | rate limits in `cloudflare.config.ts` |
 
 When photos are full, notes still work. When everything is full, new groups cannot begin and existing ones go on, so the total can end up slightly above the limit. A group counts from the first time it is opened with this version.
 
+## Ideas and problems
+
+What people send from Settings goes into the D1 database `chapter-ideas`, for the live site and staging together. `sites` and `builds` say where and in which version it was written, `ideas` holds the text, and `addresses` the emails of those who want an answer. Read them with `pnpm dashboard`, or in Cloudflare under **Storage & databases** → **D1**. Deleting an idea deletes its address too.
+
+`pnpm dev` keeps a copy of its own on your computer. New tables are a new file in `migrations/`. Put them into the real database before the version that needs them goes out:
+
+```sh
+pnpm exec cf d1 migrations apply 30787877-bbbf-489f-bf70-ddfb592ab2a5
+```
+
 ## Watching it
 
-`pnpm dashboard` puts everything on one page and opens it: what people did, requests and errors, AI, storage, updates and CI builds, for the live site and for staging, over the last seven days. It reads Cloudflare through the signed-in `cf` CLI and writes `.cache/dashboard.html`, which stays on your computer. Run it again for fresh numbers. The same charts can be made by hand in Cloudflare with the queries in [dashboard.md](dashboard.md).
+`pnpm dashboard` puts everything on one page and opens it: what people did, what they wrote to us, requests and errors, AI, storage, updates and CI builds, for the live site and for staging, over the last seven days. It reads Cloudflare through the signed-in `cf` CLI and writes `.cache/dashboard.html`, which stays on your computer. Run it again for fresh numbers. The same charts can be made by hand in Cloudflare with the queries in [dashboard.md](dashboard.md).
 
 `pnpm stats` shows how Chapter is used: groups, people and notes day by day, what people do, the AI, what was turned away and the storage in use. `pnpm stats 30` covers 30 days, up to 92. It reads Workers Analytics Engine, where `worker/stats.js` writes one line for every event: its kind, a code for the group, and a code for the person that changes every day. No names, words or invitation links are recorded.
 

@@ -1,8 +1,9 @@
-// Everything about Chapter on one page: use, AI, storage, updates and CI builds. pnpm dashboard
+// Everything about Chapter on one page: use, what people wrote to us, AI, storage, updates and CI builds. pnpm dashboard
 // Reads Cloudflare through the signed-in cf CLI, writes .cache/dashboard.html and opens it.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { IDEAS_DB } from './ideas-db.mjs';
 
 const root = new URL('../', import.meta.url);
 const DAY = 864e5, DAYS = 7;
@@ -26,7 +27,7 @@ const account = process.env.CLOUDFLARE_ACCOUNT_ID || accounts[0]?.id;
 const sql = async (query, since = first) => (await cf('sql', 'query', query, '--scope-account', account, '--time-since', stamp(since), '--time-until', stamp(now))).data;
 const day = "toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day";
 
-async function read(worker, dataset) {
+async function read(worker, dataset, site) {
   const from = `FROM logs.workersLogs WHERE scriptName = '${worker}' AND attributes['event'] = 'room.command'`;
   const own = `FROM events.analyticsEngine.${dataset}`;
   const asked = {
@@ -39,6 +40,8 @@ async function read(worker, dataset) {
     kinds: sql(`SELECT blob2 AS what, COUNT(*) AS n ${own} WHERE blob1 = 'add-note' GROUP BY what ORDER BY n DESC LIMIT 10`),
     refused: sql(`SELECT blob2 AS what, COUNT(*) AS n ${own} WHERE blob1 IN ('refused', 'storage-full', 'ai-limit') GROUP BY what ORDER BY n DESC LIMIT 6`),
     storage: sql(`SELECT argMax(double1, timestamp) AS bytes, argMax(double4, timestamp) AS photos, COUNT(*) AS n ${own} WHERE blob1 = 'storage' LIMIT 1`, now - 90 * DAY),
+    ideas: cf('d1', 'query', IDEAS_DB.id, '--sql', `SELECT i.kind, i.device, i.body, i.sent_at, b.version, b.revision, a.email, COUNT(*) OVER () AS n, (SELECT COUNT(*) FROM ideas) AS everywhere
+      FROM ideas i JOIN sites s ON s.id = i.site_id JOIN builds b ON b.id = i.build_id LEFT JOIN addresses a ON a.idea_id = i.id WHERE s.name = '${site}' ORDER BY i.id DESC LIMIT 50`).then((r) => (Array.isArray(r) ? r[0] : r).results),
     updates: cf('workers', 'deployments', 'list', '--worker', worker).then((r) => (r.deployments ?? r).slice(0, 5)),
     builds: cf('workers', 'get', worker).then((w) => cf('builds', 'list', '--worker', w.id, '--per-page', '5')),
   };
@@ -86,6 +89,14 @@ function bars(title, rows, names = {}) {
 const card = (title, note, body) => `<section class="card"><h2>${title}</h2>${note ? `<p class="note">${note}</p>` : ''}${body}</section>`;
 const tile = (label, value, under, meter) => `<div class="tile"><h2>${label}</h2><p class="value">${value}</p>${meter === undefined ? '' : `<span class="meter"><i style="width:${Math.min(100, Math.max(meter * 100, meter > 0 ? 1.5 : 0))}%"></i></span>`}<p class="note">${under}</p></div>`;
 
+// What people sent with Settings → Ideas and problems.
+function ideas(rows) {
+  if (!rows) return card('Ideas and problems', '', '<p class="none">Cloudflare did not answer this one.</p>');
+  if (!rows.length) return card('Ideas and problems', '', '<p class="none">Nobody has sent one yet.</p>');
+  const { n, everywhere } = rows[0];
+  return card('Ideas and problems', `${n > rows.length ? `The newest ${rows.length} of ${num(n)}` : some(n, 'message')}. ${num(everywhere)} of 2,000 places are taken, from both sites.`, `<ul class="ideas">${rows.map((r) => `<li><p>${esc(r.body)}</p><small>${r.kind === 'problem' ? '<b class="bad">Problem</b>' : '<b class="good">Idea</b>'}<span>${when(r.sent_at)}</span><span>${r.device === 'phone' ? 'Phone' : 'Computer'}</span><span>${esc([r.version, r.revision].filter(Boolean).join(', '))}</span>${r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : ''}</small></li>`).join('')}</ul>`);
+}
+
 function page(id, name, data) {
   const did = data.did ?? [], requests = data.requests ?? [];
   const count = (...what) => sum(did.filter((r) => what.includes(r.what)));
@@ -107,6 +118,7 @@ function page(id, name, data) {
     ${tile('AI today', data.ai ? num(today) : '–', 'of 10,000 free, whole account', today / 10000)}
   </div>
   ${columns('What people did', '', data.did, DID)}
+  ${ideas(data.ideas)}
   <div class="pair">
     ${columns('Requests', 'Refused means the site said no, for example to a wrong address. Nothing broke.', data.requests, [['errors', 8, broke], ['answered', 1, (r) => !broke(r) && !(r.code >= 400)], ['refused', 0, (r) => !broke(r) && r.code >= 400]])}
     ${columns('AI', 'In neurons, the unit Cloudflare counts. The whole account, with testing on this computer.', data.ai, [['used', 1, () => true]])}
@@ -119,7 +131,7 @@ function page(id, name, data) {
 }
 
 const font = (path) => new URL(`node_modules/@fontsource-variable/${path}`, root).href;
-const [live, staging] = await Promise.all([read('chapter-council', 'chapter'), read('chapter-staging', 'chapter_staging')]);
+const [live, staging] = await Promise.all([read('chapter-council', 'chapter', 'live'), read('chapter-staging', 'chapter_staging', 'staging')]);
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Chapter dashboard</title><style>
 @font-face { font-family: 'Chapter Sans'; src: url('${font('dm-sans/files/dm-sans-latin-wght-normal.woff2')}'); font-weight: 100 1000; }
 @font-face { font-family: 'Chapter Serif'; src: url('${font('fraunces/files/fraunces-latin-wght-normal.woff2')}'); font-weight: 100 900; }
@@ -149,6 +161,7 @@ h2 { font: 600 17px/1.3 'Chapter Serif', Georgia, serif; color: var(--ink); } .t
 details { margin-top: 12px; font-size: 14px; } summary { color: var(--soft); cursor: pointer; padding: 6px 0; width: max-content; } table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; } th, td { text-align: right; padding: 6px 8px; border-top: 1px solid var(--line); font-weight: 400; } th { color: var(--soft); } :is(th, td):first-child { text-align: left; padding-left: 0; }
 .bars li { display: grid; grid-template-columns: 130px 1fr auto; gap: 12px; align-items: center; margin-top: 10px; } .bars i { display: block; height: 14px; border-radius: 0 4px 4px 0; background: #257de0; }
 .rows li { display: grid; grid-template-columns: 108px 1fr auto; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); } .rows li:first-child { border: 0; } .rows span:first-child { color: var(--soft); } .rows span { overflow-wrap: anywhere; }
+.ideas li { padding: 14px 0; border-top: 1px solid var(--line); } .ideas li:first-child { border: 0; } .ideas p { max-width: 72ch; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; } .ideas small { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 5px; color: var(--soft); font-size: 14px; } .ideas a { color: var(--ink); }
 .good { color: #1d6b3a; font-weight: 600; } .bad { color: #a32626; font-weight: 600; } .wait { color: var(--soft); font-weight: 600; } :focus-visible { outline: 3px solid #257de0; outline-offset: 2px; }
 @media (max-width: 480px) { body { padding: 20px 12px 48px; } .plot { padding-left: 36px; } .lines b { width: 28px; } .days em { font-size: 11px; } .rows li { grid-template-columns: 1fr auto; } .rows span:nth-child(2) { grid-row: 2; grid-column: 1 / -1; } .tiles { grid-template-columns: 1fr 1fr; gap: 10px; } .tile { padding: 14px; } .tile:last-child { grid-column: 1 / -1; } .value { font-size: 28px; } }
 </style></head><body><header><h1>Chapter</h1><p>Last seven days, read ${when(now)}</p><div class="switch" role="group" aria-label="Which site"><button type="button" data-show="live" aria-pressed="true">Live</button><button type="button" data-show="staging" aria-pressed="false">Staging</button></div></header>
