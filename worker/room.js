@@ -36,17 +36,6 @@ export class CouncilRoom extends DurableObject {
     if (feedPath.test(url.pathname)) return this.readFeed(url);
     const [, room, endpoint] = url.pathname.match(roomPattern);
     const create = request.method === 'PUT' && !endpoint;
-    // The open room of the first version, wiped with everything in it. To be taken out once it has run.
-    if (room === 'demo') {
-      if (this.state) {
-        for (const socket of this.ctx.getWebSockets()) socket.close(1000, 'gone');
-        await this.ctx.storage.deleteAlarm();
-        await this.ctx.storage.deleteAll();
-        this.state = undefined;
-        await budgetOf(this.env, this.ctx).drop(this.group);
-      }
-      return json({ error: 'This group does not exist. Check your invitation link.' }, 404);
-    }
     if (!this.state) {
       if (!create) return json({ error: 'This group does not exist. Check your invitation link.' }, 404);
       if (create && !(await this.ask('group')))
