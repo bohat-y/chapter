@@ -2,11 +2,13 @@ import { feedPath } from './feed.js';
 export { CouncilRoom } from './room.js';
 export { Budget } from './budget.js';
 export { World } from './world.js';
+export { Handover } from './handover.js';
 import { worldOf } from './world.js';
 import { json, roomPattern, failure } from './protocol.js';
 import { handleScan } from './scan.js';
 import { handleSuggest } from './suggest.js';
 import { handleIdea } from './ideas.js';
+import { handleHandover } from './handover.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -16,6 +18,7 @@ export default {
     if (url.pathname === '/api/scan') return handleScan(request, env, ctx);
     if (url.pathname === '/api/suggest') return handleSuggest(request, env, ctx);
     if (url.pathname === '/api/ideas') return handleIdea(request, env);
+    if (url.pathname === '/api/handover') return handleHandover(request, env, ctx);
     if (url.pathname === '/api/world') {
       if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
       return json({ countries: await worldOf(env, ctx).countries() });

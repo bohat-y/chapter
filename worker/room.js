@@ -272,7 +272,9 @@ export class CouncilRoom extends DurableObject {
     try {
       const identity = await this.authenticate(data?.auth);
       metrics.person = await codeFor(identity.id);
-      const { command, photos } = unpack(data?.command, this.state);
+      const { command: asked, photos } = unpack(data?.command, this.state);
+      // Who they are from now on has to be proven as well.
+      const command = asked?.type === 'hand-over' ? { type: 'hand-over', to: await this.authenticate(asked.to) } : asked;
       if (photos.size) {
         for (const { data } of photos.values()) arriving += data.length;
         this.arriving += arriving;
@@ -298,6 +300,11 @@ export class CouncilRoom extends DurableObject {
         const saveStart = Date.now(), before = this.state;
         await tracing.enterSpan('room.save', () =>
           this.keep(next, photos, [], () => {
+            if (command.type === 'hand-over') {
+              const from = 'subscription:' + identity.id, to = 'subscription:' + command.to.id, feed = this.kv.get(from);
+              if (feed && !this.kv.get(to)) this.kv.put(to, feed);
+              this.kv.delete(from);
+            }
             if (command.type !== 'edit-note') return;
             const previous = before.topics
               .find((t) => t.id === command.topicId)

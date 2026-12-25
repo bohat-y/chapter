@@ -296,6 +296,28 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
       }
       case 'delete-theme': { const i = state.themes.findIndex(t => t.id === command.themeId); if (i < 0) fail('This idea could not be found.'); state.themes.splice(i, 1); break; }
       case 'import-gathering': importGathering(state, command, identity, now, uuid); break;
+      // You were somebody else on this device until you brought over who you are on another one: two seats
+      // become one, and what was written from either is yours. The server has checked both.
+      case 'hand-over': {
+        const { id, secretHash } = command.to ?? {};
+        if (!secretHash || id === identity.id) fail('Please rejoin the gathering.', 403);
+        const other = state.members.find(m => m.id === id);
+        if (other && other.secretHash !== secretHash) fail('This identity belongs to another participant.', 403);
+        if (other) state.members.splice(state.members.indexOf(member), 1); else Object.assign(member, { id, secretHash });
+        const moved = who => who === identity.id ? id : who, once = list => [...new Set(list.map(moved))];
+        for (const t of state.topics) {
+          // Two answers for one evening: the one given as who you are now counts.
+          if (t.attending) { const { yes, no } = t.attending, answered = [...yes, ...no].includes(id), left = list => answered ? list.filter(who => who !== identity.id) : list.map(moved); t.attending = { yes: left(yes), no: left(no) }; }
+          for (const n of t.notes) {
+            n.authorId = moved(n.authorId);
+            for (const r of Object.keys(n.reactions ?? {})) n.reactions[r] = once(n.reactions[r]);
+            for (const r of n.replies ?? []) r.authorId = moved(r.authorId);
+          }
+        }
+        for (const t of state.themes) t.authorId = moved(t.authorId);
+        if (state.arrangedBy) state.arrangedBy = moved(state.arrangedBy);
+        break;
+      }
       default: fail('Unknown action.');
     }
   }

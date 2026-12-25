@@ -1,6 +1,7 @@
 // Exercise the compiled Worker through its public HTTP and WebSocket routes.
 import { photos } from './photos.runtime.js';
 import { world } from './world.runtime.js';
+import { handover } from './handover.runtime.js';
 export default {
   async test(_controller, env) {
     const base = 'https://chapter.test/api/rooms/integration';
@@ -121,5 +122,6 @@ export default {
     socket.close(1000);
     await photos(env, expect);
     await world(env, expect);
+    await handover(env, expect);
   },
 };

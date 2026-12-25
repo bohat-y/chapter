@@ -35,6 +35,7 @@ export default defineConfig(({ mode, isPreview }) => {
         SCAN_LIMIT: bindings.rateLimit({ namespace: '241216', simple: { limit: 6, period: 60 } }),
         PHOTO_LIMIT: bindings.rateLimit({ namespace: '241226', simple: { limit: 40, period: 60 } }),
         IDEA_LIMIT: bindings.rateLimit({ namespace: '241225', simple: { limit: 5, period: 60 } }),
+        HANDOVER_LIMIT: bindings.rateLimit({ namespace: '241227', simple: { limit: 12, period: 60 } }), // guessing a code
         // For everything together, in worker/budget.js: 80% of the storage may be photos.
         STORAGE_MB: bindings.text('1000'),
         AI_NEURONS_A_DAY: bindings.text('9000'), // Cloudflare gives 10,000 a day for free
@@ -51,6 +52,7 @@ export default defineConfig(({ mode, isPreview }) => {
               }),
               BUDGET: bindings.durableObject({ worker: name, exportName: 'Budget' }),
               WORLD: bindings.durableObject({ worker: name, exportName: 'World' }),
+              HANDOVER: bindings.durableObject({ worker: name, exportName: 'Handover' }),
               // On your own computer this is a local copy, never the real one.
               IDEAS: bindings.d1(IDEAS_DB),
             }
@@ -63,6 +65,7 @@ export default defineConfig(({ mode, isPreview }) => {
         }),
         Budget: exports.durableObject({ storage: 'sqlite' }),
         World: exports.durableObject({ storage: 'sqlite' }),
+        Handover: exports.durableObject({ storage: 'sqlite' }),
       },
     },
   };
