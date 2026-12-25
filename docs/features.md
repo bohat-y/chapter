@@ -13,7 +13,7 @@
 
 ## Privacy
 
-A group is private by its link. There are no accounts: anyone with the link can read and join, and each browser keeps its own key to the notes it wrote. Clearing the browser's storage loses that key, and it can't be recovered. The example group is shared by everyone on the same site, so start your own for anything real.
+A group is private by its link. There are no accounts: anyone with the link can read and join, and each browser keeps its own key to the notes it wrote. Clearing the browser's storage loses that key, and it can't be recovered. The example group lives only in your browser and starts over when you reload it, so start your own for anything real.
 
 A message under **Ideas and problems** holds what you wrote, your email if you gave one, the app version, which site it was and whether you used a phone or a computer. It says nothing about who you are or which group you are in.
 

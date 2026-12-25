@@ -2,9 +2,9 @@
 <h1 align="center">Chapter</h1>
 <p align="center">One shared notebook for people talking around a table.</p>
 <p align="center">
-  <a href="https://github.com/bohat-y/chapter/actions/workflows/ci.yml"><img src="https://github.com/bohat-y/chapter/actions/workflows/ci.yml/badge.svg?branch=overhaul" alt="CI"></a>
+  <a href="https://github.com/bohat-y/chapter/actions/workflows/ci.yml"><img src="https://github.com/bohat-y/chapter/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://chapter-council.bohatyrr.workers.dev"><img src="https://img.shields.io/website?url=https%3A%2F%2Fchapter-council.bohatyrr.workers.dev%2Fapi%2Fhealth&label=live" alt="Live site"></a>
-  <img src="https://img.shields.io/github/package-json/v/bohat-y/chapter/overhaul?label=version" alt="Version">
+  <img src="https://img.shields.io/github/package-json/v/bohat-y/chapter/main?label=version" alt="Version">
 </p>
 
 Everyone opens the same link on their own phone and writes while you talk. The question of the evening stays on top, notes appear for everybody at once, and they are still there next week. There are no accounts and nothing to install.
@@ -18,7 +18,7 @@ Everyone opens the same link on their own phone and writes while you talk. The q
 
 ## Requirements
 
-- [Node.js](https://nodejs.org) 26 (22.23+ and 24.22+ work too)
+- [Node.js](https://nodejs.org) 26.12 or newer (22.23+ and 24.22+ work too)
 - [pnpm](https://pnpm.io/installation) 10
 - A free [Cloudflare](https://dash.cloudflare.com/sign-up) account, only to put it online or to use the AI features
 
