@@ -31,6 +31,11 @@ export class Budget extends DurableObject {
     record(this.env, 'storage', { amount: next.notes + next.photos, photos: next.photos, groups: next.groups });
     return true;
   }
+  // Only for the open room of the first version.
+  drop(id) {
+    this.sql.exec('DELETE FROM groups WHERE id = ?', id);
+    this.sum = this.sql.exec('SELECT COUNT(*) AS groups, COALESCE(SUM(notes), 0) AS notes, COALESCE(SUM(photos), 0) AS photos FROM groups').one();
+  }
   // AI is counted in Cloudflare's own unit, at the most a run can take. Their day begins at midnight UTC.
   spend(neurons) {
     const day = new Date().toISOString().slice(0, 10);
