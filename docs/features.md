@@ -2,6 +2,7 @@
 
 - **Notes** of any kind: a thought, a question, a verse, a photo, a drawing or a prayer. Reply, react, highlight words, edit your own and look back at earlier versions. Everything you delete can be undone.
 - **Live.** What one person writes appears for everyone. Without a connection, notes wait on your device and go out later.
+- **On all your devices.** Be the same person on your phone and your computer. One shows a code, the other scans or types it.
 - **Bible verses** open where you write them: "John 3:16", "1 Cor 13:4-7", "Ps 23 (KJV)". Four public-domain versions are built in: World English Bible, King James, American Standard and Bible in Basic English.
 - **Gatherings** in a month calendar: one day, every week or several days in a row, with a time, a place and who is coming. Add one to your own calendar, or start one from a photo of a question sheet.
 - **Library.** Past gatherings become books, one for each month.
@@ -13,7 +14,9 @@
 
 ## Privacy
 
-A group is private by its link. There are no accounts: anyone with the link can read and join, and each browser keeps its own key to the notes it wrote. Clearing the browser's storage loses that key, and it can't be recovered. The example group lives only in your browser and starts over when you reload it, so start your own for anything real.
+A group is private by its link. There are no accounts: anyone with the link can read and join, and each browser keeps its own key to the notes it wrote. **Settings → Use on another device** copies the key, your groups and your highlights to another browser, so that both are you. Clearing a browser's storage loses its key, and only another device of yours can bring it back. The example group lives only in your browser and starts over when you reload it, so start your own for anything real.
+
+The code works once and for ten minutes. Until then the server keeps the copy encrypted with that code, and deletes it as soon as it has arrived. Whoever uses the code becomes you, and a device can't be shut out again afterwards, so show it to nobody else. Notes are the same on both devices from then on. Groups and highlights you add later are not, until you bring them over with a new code.
 
 A message under **Ideas and problems** holds what you wrote, your email if you gave one, the app version, which site it was and whether you used a phone or a computer. It says nothing about who you are or which group you are in.
 

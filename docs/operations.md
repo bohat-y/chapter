@@ -1,6 +1,6 @@
 # Running it
 
-One Cloudflare Worker serves the app and the API. Each group is one SQLite-backed Durable Object that keeps the notebook, checks every change and sends it to everyone over WebSockets. A second kind, `World` (`worker/world.js`), counts active groups by country for the map. One small D1 database keeps what people write to us. The settings are in `cloudflare.config.ts`.
+One Cloudflare Worker serves the app and the API. Each group is one SQLite-backed Durable Object that keeps the notebook, checks every change and sends it to everyone over WebSockets. A second kind, `World` (`worker/world.js`), counts active groups by country for the map. A third, `Handover` (`worker/handover.js`), holds what one device leaves for another, for ten minutes at most. One small D1 database keeps what people write to us. The settings are in `cloudflare.config.ts`.
 
 ## Two sites
 
@@ -29,7 +29,7 @@ Both run every check first, build for that one site and upload exactly that. Add
 | Deploy command | `pnpm run deploy` | `pnpm run deploy --mode staging` |
 | Builds for other branches | off | off |
 
-To go back, open the Worker's **Deployments** and roll back to an earlier version. That changes the code, not the notes. Cloudflare refuses this across a change of Durable Object classes, so the live site can't go back to a version from before 25 December 2026, when `Budget` and `World` were added. A group's data can be put back to a moment in the last 30 days with [point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api).
+To go back, open the Worker's **Deployments** and roll back to an earlier version. That changes the code, not the notes. Cloudflare refuses this across a change of Durable Object classes, so a site can't go back to a version from before its newest class. That is `Handover`, added on 25 December 2026. A group's data can be put back to a moment in the last 30 days with [point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api).
 
 `cf` sends usage statistics to Cloudflare unless `DO_NOT_TRACK=1` is set.
 
@@ -45,9 +45,15 @@ Cloudflare has no hard limit you can set on stored data, so one small object, `B
 | About 9,000 of the 10,000 AI neurons Cloudflare gives a day for free. Each run is counted at the most it can cost. | `AI_NEURONS_A_DAY` in `cloudflare.config.ts` |
 | 2,000 ideas in all, 100 a day from one site, 2,000 characters each: about 16 MB at the very most | a trigger and checks in the database itself, `migrations/0001_ideas.sql` |
 | 200 photos in a group, 20 an hour from one person, 30 days to put a deleted one back | `LIMITS` in `shared/state.js` |
-| 40 photos, 10 new groups, 6 AI requests and 5 ideas a minute, from one address and Cloudflare location | rate limits in `cloudflare.config.ts` |
+| 40 photos, 10 new groups, 12 device codes, 6 AI requests and 5 ideas a minute, from one address and Cloudflare location | rate limits in `cloudflare.config.ts` |
 
 When photos are full, notes still work. When everything is full, new groups cannot begin and existing ones go on, so the total can end up slightly above the limit. A group counts from the first time it is opened with this version.
+
+## Another device
+
+**Settings → Use on another device** makes a code of 8 letters and numbers. The key, name, groups and highlights of that person go into a `Handover` object, encrypted with the code. The code itself is not stored: the object's name and the encryption key are both derived from it. It works once. The object empties itself when the other device has everything, or after ten minutes.
+
+If the other device was somebody else in one of the groups, that person's notes, replies, reactions and answers move over (`hand-over` in `shared/state.js`), so nobody sits at the table twice.
 
 ## Ideas and problems
 
