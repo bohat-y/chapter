@@ -13,7 +13,7 @@ Open http://127.0.0.1:4174. You land in an example group with made-up people. **
 
 This is the real server: `pnpm dev` runs the Worker and its Durable Objects in Cloudflare's local runtime. What you write stays in `.cloudflare/state/` on your computer.
 
-**Suggest verses** and **From a photo** use Cloudflare's AI even here. They need `pnpm exec cf auth login` and count towards your free daily allowance. Everything else works without an account.
+You don't need a Cloudflare account for this. Only **Suggest verses** and **From a photo** are off without one, because they use Cloudflare's AI. To turn them on, run `pnpm exec cf auth login` and start again. They count towards your free daily allowance.
 
 ## On your phone
 

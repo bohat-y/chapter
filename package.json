@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "cf dev",
-    "dev:phone": "CHAPTER_PHONE=1 cf dev",
+    "dev": "node scripts/dev.mjs",
+    "dev:phone": "CHAPTER_PHONE=1 node scripts/dev.mjs",
     "build": "cf build",
     "deploy": "pnpm check && node scripts/release.mjs",
     "test": "node --test tests/*.test.js",

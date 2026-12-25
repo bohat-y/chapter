@@ -37,7 +37,8 @@ export default defineConfig(({ mode, isPreview }) => {
         STORAGE_MB: bindings.text('1000'),
         AI_NEURONS_A_DAY: bindings.text('9000'), // Cloudflare gives 10,000 a day for free
         STATS: bindings.analyticsEngineDataset({ name: isStaging ? 'chapter_staging' : 'chapter' }),
-        AI: bindings.ai({ dev: { remote: true } }),
+        // Only scripts/dev.mjs turns this off, for someone who is not signed in to Cloudflare.
+        ...(process.env.CHAPTER_AI === '0' ? {} : { AI: bindings.ai({ dev: { remote: true } }) }),
         // Binds to this env's own Worker, so staging resolves to its own DO namespace.
         ...(bindRooms
           ? {
