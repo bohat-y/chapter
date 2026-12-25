@@ -214,7 +214,7 @@
     </div>
     <div class="world-foot">
       {#if near}<button type="button" class="chip" onclick={whole}>{@html icon('globe')}Whole globe</button>
-      {:else}<p class="quiet">{circle.data?.offMap ? 'Your group is hidden here.' : 'Only the country is known, never a name or a link.'}{#if !example} <button type="button" class="link" onclick={() => circle.go('settings', 'group', wide)}>{circle.data?.offMap ? 'Change' : 'Hide our group'}</button>{/if}</p>{/if}
+      {:else}<p class="quiet">{circle.data?.offMap ? 'Your group is hidden here.' : 'Only the country is known, never a name or a link.'}{#if !example}{' '}<button type="button" class="link" onclick={() => circle.go('settings', 'group', wide)}>{circle.data?.offMap ? 'Change' : 'Hide our group'}</button>{/if}</p>{/if}
       {#if places?.length > 1 && !flat}
         <button type="button" class="round" aria-label="Previous country" onclick={() => step(-1)}>{@html icon('left')}</button>
         {#if at >= 0}<span>{at + 1} of {places.length}</span>{/if}
