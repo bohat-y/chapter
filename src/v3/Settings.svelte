@@ -20,6 +20,7 @@
   import Bust from './Bust.svelte';
   import Thing from './Thing.svelte';
   import Groups from './Groups.svelte';
+  import Idea from './Idea.svelte';
   let { wide, onperson, oninvite } = $props();
 
   const me = $derived(circle.me);
@@ -29,16 +30,19 @@
   const feedKey = `chapter.feed.${room}.${identity.id}`;
   let feed = $state(storage.get(feedKey, ''));
 
-  const TITLES = { you: 'Your name and picture', groups: 'Switch or add a group', group: 'Group name and people', notebook: 'Export or import notebook', bin: 'Deleted and hidden notes', feed: 'RSS / Atom feed', reading: 'Reading and writing', bible: 'Bible version', motion: 'Look and animation', about: 'About Chapter' };
-  const SIGNS = { group: 'people', notebook: 'export', bin: 'trash', feed: 'link', reading: 'text', bible: 'book', motion: 'spark', groups: 'tiles', about: 'arch' };
+  const TITLES = { you: 'Your name and picture', groups: 'Switch or add a group', group: 'Group name and people', notebook: 'Export or import notebook', bin: 'Deleted and hidden notes', feed: 'RSS / Atom feed', reading: 'Reading and writing', bible: 'Bible version', motion: 'Look and animation', about: 'About Chapter', idea: 'Ideas and problems' };
+  const SIGNS = { group: 'people', notebook: 'export', bin: 'trash', feed: 'link', reading: 'text', bible: 'book', motion: 'spark', groups: 'tiles', about: 'arch', idea: 'reply' };
+  // Places of their own, only listed here on a phone. A computer has them in its menu.
+  const PLACES = { present: ['screen', 'Big screen'], map: ['globe', 'World map'] };
   const BUILD = __BUILD__;
   const page = $derived(TITLES[circle.page] ? circle.page : wide ? 'you' : '');
   const device = $derived(wide ? 'computer' : 'phone');
-  // What the group shares, then what only this phone remembers, whatever group you are in.
+  // What the group shares, what only this phone remembers whatever group you are in, and the app itself.
   const parts = $derived([
     [circle.data.name, [
       ['groups', ''],
       ['group', circle.members.length === 1 ? 'Only you' : `${circle.members.length} people`],
+      ...(wide ? [] : [['present', '']]),
       ['notebook', ''],
       ['bin', circle.bin.length || 'None'],
       ...(example ? [] : [['feed', feed ? 'On' : 'Off']]),
@@ -47,7 +51,11 @@
       ['reading', taste.size === 'normal' ? '' : `${SIZES.find(([id]) => id === taste.size)[1]} text`],
       ['bible', VERSIONS[version].short],
       ['motion', `${taste.people === 'low' ? 'Low poly' : 'Ink'}${taste.quiet || taste.speed === 1 ? '' : `, ${speedName(taste.speed)}`}`],
-      ...(wide ? [['about', BUILD.version]] : []),
+    ]],
+    ['Chapter', [
+      ...(wide ? [] : [['map', '']]),
+      ['about', BUILD.version],
+      ['idea', ''],
     ]],
   ]);
 
@@ -238,6 +246,9 @@
 {#snippet way(to, value)}
   <li><a class="way" href="#settings-{to}" aria-current={page === to ? 'page' : null} onclick={(e) => open(e, to)}><span class="way-sign">{@html icon(SIGNS[to])}</span><b>{TITLES[to]}</b>{#if value}<small>{value}</small>{/if}{@html icon('right')}</a></li>
 {/snippet}
+{#snippet place(to)}
+  <li><a class="way" href="#{to}" onclick={(e) => { e.preventDefault(); circle.go(to); }}><span class="way-sign">{@html icon(PLACES[to][0])}</span><b>{PLACES[to][1]}</b>{@html icon('right')}</a></li>
+{/snippet}
 {#snippet turnOn(key, title, about, off = false)}
   <label class="switch-row"><span><b>{title}</b><small>{about}</small></span><input type="checkbox" switch role="switch" checked={taste[key] && !off} disabled={off} onchange={(e) => taste.turn(key, e.currentTarget.checked)} /></label>
 {/snippet}
@@ -253,13 +264,8 @@
       <div class="plate"><b>{circle.called}</b><a class="btn" class:primary={page === 'you'} href="#settings-you" aria-current={page === 'you' ? 'page' : null} onclick={(e) => open(e, 'you')}>{@html icon('edit')}Edit name and picture</a></div>
       {#each parts as [title, lines]}
         <h2 class="part">{title}</h2>
-        <ul class="ways">{#each lines as [to, value] (to)}{@render way(to, value)}{/each}</ul>
+        <ul class="ways">{#each lines as [to, value] (to)}{#if PLACES[to]}{@render place(to)}{:else}{@render way(to, value)}{/if}{/each}</ul>
       {/each}
-      {#if !wide}
-        <!-- A computer has these in its menu. -->
-        <h2 class="part">More</h2>
-        <ul class="ways">{#each [['map', 'globe', 'World map'], ['present', 'screen', 'Big screen']] as [view, sign, title]}<li><a class="way" href="#{view}" onclick={(e) => { e.preventDefault(); circle.go(view); }}><span class="way-sign">{@html icon(sign)}</span><b>{title}</b>{@html icon('right')}</a></li>{/each}{@render way('about', BUILD.version)}</ul>
-      {/if}
     </div>
 
     <div class="folio-room" inert={!wide && !page} bind:this={leaf}>
@@ -412,6 +418,11 @@
                   {#if BUILD.on}<div><dt>Updated</dt><dd>{fmt(BUILD.on, { day: 'numeric', month: 'long', year: 'numeric' })}</dd></div>{/if}
                   {#if BUILD.from}<div><dt>Build</dt><dd>{BUILD.from}</dd></div>{/if}
                 </dl>
+              </div>
+
+            {:else if shown === 'idea'}
+              <div class="folio-body">
+                <Idea {device} build={BUILD} />
               </div>
 
             {:else if shown === 'groups'}

@@ -971,6 +971,14 @@ body:has(.world)::before { display: none; }
 .plate .icon { width: 19px; height: 19px; }
 .page-you > .plate-scene { height: 150px; }
 .plate-scene .logo { width: 84px; align-self: center; filter: drop-shadow(0 3px 0 rgb(41 61 53 / 0.28)); }
+.idea { display: grid; gap: 20px; }
+.idea textarea { min-height: 148px; max-height: 46dvh; field-sizing: content; }
+.idea .label > span:empty { display: none; }
+.idea-sent { display: grid; justify-items: center; gap: 10px; padding: 34px 0; text-align: center; }
+.idea-sent > span { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--ink); color: var(--on-ink); }
+.idea-sent > span .icon { width: 30px; height: 30px; }
+.idea-sent h3 { color: var(--ink); font: 500 23px/1.25 var(--serif); outline: none; }
+.idea-sent .btn { margin-top: 10px; }
 .facts { margin: 0; font-size: 16px; }
 .facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 13px 16px; }
 .facts dt { color: var(--soft); }
@@ -1098,20 +1106,25 @@ input[switch]:checked::before { translate: 20px; }
 .spread .folio-body { padding: 14px 34px 8px 38px; }
 .spread .contents .ways { margin: 0 34px 0 20px; }
 .spread .contents .plate { padding: 13px 34px 0 24px; }
-.spread :is(.contents, .page-about) .plate-scene { height: 118px; }
+.spread .page-about .plate-scene { height: 118px; }
+.spread .contents .plate-scene { height: 88px; }
+.spread .contents .plate-scene > * { zoom: 0.76; }
 .spread .logo { width: 72px; }
-.spread .part { margin: 15px 34px 6px 26px; }
-.spread .contents .way { min-height: 45px; padding-block: 5px; }
+.spread .part { margin: 11px 34px 5px 26px; }
+.spread .contents .way { min-height: 41px; padding-block: 3px; }
 .spread .cast-edge { height: 68px; }
 /* The whole list fits on small laptops too, with all its rows (a real group has one more than the example). */
 @media (max-height: 860px) {
   .spread { padding-block: 16px; }
-  .spread :is(.contents, .page-about) .plate-scene { height: 86px; }
+  .spread .page-about .plate-scene { height: 86px; }
   .spread .logo { width: 56px; }
-  .spread .contents .plate-scene > * { zoom: 0.75; }
-  .spread .contents .way { min-height: 41px; padding-block: 3px; }
 }
-@media (max-height: 760px) { .spread .contents .plate-scene { display: none; } }
+@media (max-height: 815px) { .spread .contents .plate-scene { display: none; } }
+@media (max-height: 735px) {
+  .spread .part { margin-block: 8px 3px; }
+  .spread .contents .way { min-height: 38px; padding-block: 2px; }
+  .spread .contents .way-sign { width: 32px; height: 32px; }
+}
 
 /* ---- Library. The page decides where books and shelves are; two canvases draw them there. */
 .lib-app { position: relative; min-height: 100dvh; padding-bottom: calc(40px + env(safe-area-inset-bottom)); overflow: clip; }
