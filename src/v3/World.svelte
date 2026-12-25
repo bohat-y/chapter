@@ -14,6 +14,7 @@
   let { wide } = $props();
 
   const TOUCH = 36; // pixels two pins need between them
+  const sideways = matchMedia('(max-width: 959px) and (max-height: 560px) and (orientation: landscape)');
   const you = here();
   let places = $state.raw(null); // from west to east; null until they are here
   let failed = $state(false);
@@ -53,7 +54,9 @@
   // What the header and the card leave of the picture.
   function free() {
     const c = card.getBoundingClientRect(), top = head.getBoundingClientRect().bottom + 6;
-    return innerWidth < 960 ? { top, bottom: c.top - 34 } : { top, left: innerWidth * 0.04, right: c.left - 20, bottom: innerHeight - 34 };
+    if (innerWidth >= 960) return { top, left: innerWidth * 0.04, right: c.left - 20, bottom: innerHeight - 34 };
+    // On a phone held sideways the card stands at the left, under the title.
+    return sideways.matches ? { top: 8, left: c.right + 8, right: innerWidth - 8, bottom: c.bottom } : { top, bottom: c.top - 34 };
   }
   function place() {
     if (!globe) return;
@@ -206,13 +209,13 @@
         <p>Start a group and it appears here.</p>
       {:else}
         <p><b>{count(total)} in {places.length === 1 ? nameOf(places[0].country) : `${places.length} countries`}</b></p>
-        <p>Active in the last 30 days. {wide ? 'Point at' : 'Tap'} a number to see more.</p>
+        <p>Active in the last 30 days. {flat ? '' : `${wide ? 'Point at' : 'Tap'} a number to see more.`}</p>
       {/if}
     </div>
     <div class="world-foot">
       {#if near}<button type="button" class="chip" onclick={whole}>{@html icon('globe')}Whole globe</button>
       {:else}<p class="quiet">{circle.data?.offMap ? 'Your group is hidden here.' : 'Only the country is known, never a name or a link.'}{#if !example} <button type="button" class="link" onclick={() => circle.go('settings', 'group', wide)}>{circle.data?.offMap ? 'Change' : 'Hide our group'}</button>{/if}</p>{/if}
-      {#if places?.length > 1}
+      {#if places?.length > 1 && !flat}
         <button type="button" class="round" aria-label="Previous country" onclick={() => step(-1)}>{@html icon('left')}</button>
         {#if at >= 0}<span>{at + 1} of {places.length}</span>{/if}
         <button type="button" class="round" aria-label="Next country" onclick={() => step(1)}>{@html icon('right')}</button>

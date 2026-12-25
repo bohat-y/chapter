@@ -12,11 +12,12 @@
   const answers = $derived(question ? circle.live.filter((n) => n.questionId === question.id).length : 0);
   const go = (by) => onmove(Math.max(0, Math.min(count - 1, index + by)));
   const link = shareLink();
-  let width = $state(innerWidth);
-  const room = $derived(Math.max(4, Math.floor(width / 120)));
+  let width = $state(innerWidth), height = $state(innerHeight);
+  const room = $derived(Math.max(4, Math.floor(width / Math.min(120, height * 0.25 + 8))));
   const crowd = $derived(circle.members.slice(0, circle.members.length > room ? room - 1 : room));
   const more = $derived(circle.members.length - crowd.length);
-  const size = $derived(Math.min(200, (width - (more ? 72 : 10)) / crowd.length));
+  // On a phone held sideways the people make room for the question.
+  const size = $derived(Math.min(200, height * 0.25, (width - (more ? 72 : 10)) / crowd.length));
   // Things stand in the gaps between people.
   const gaps = $derived(crowd.length > 3 ? [[1, 'cup'], [Math.floor(crowd.length / 2), 'candle'], [crowd.length - 1, 'book']] : crowd.length > 1 ? [[1, 'candle']] : []);
   const at = (gap) => `left: calc(50% + ${(gap - crowd.length / 2) * size - (more ? 31 : 0)}px)`;
@@ -47,7 +48,7 @@
   });
 </script>
 
-<svelte:window onkeydown={key} bind:innerWidth={width} />
+<svelte:window onkeydown={key} bind:innerWidth={width} bind:innerHeight={height} />
 
 <div class="present">
   <header>
