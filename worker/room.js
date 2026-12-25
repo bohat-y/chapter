@@ -3,6 +3,7 @@ import { DurableObject, tracing } from 'cloudflare:workers';
 import { createState, publicState, applyCommand, CommandError, LIMITS } from '../shared/state.js';
 import { unpack, allow, moveOut, due, purge, photosIn, withAddresses } from './photos.js';
 import { budgetOf } from './budget.js';
+import { worldOf, countryOf } from './world.js';
 import { record, codeFor, detailOf } from './stats.js';
 import { json, roomPattern, readCommand, parseCommand, failure } from './protocol.js';
 
@@ -65,7 +66,7 @@ export class CouncilRoom extends DurableObject {
     if (request.method !== 'POST' || endpoint !== 'command')
       return json({ error: 'Method not allowed.' }, 405);
     try {
-      const state = await this.command(await readCommand(request), 'http');
+      const state = await this.command(await readCommand(request), 'http', countryOf(request));
       return json({ ok: true, state });
     } catch (error) {
       const result = failure(error);
@@ -154,6 +155,27 @@ export class CouncilRoom extends DurableObject {
     }
   }
 
+  // The world map counts a group once a day, from when there are two of you and somebody does something.
+  async chart(country) {
+    const at = (this.at ??= this.kv.get('on-map') ?? { day: '' }), day = new Date().toISOString().slice(0, 10);
+    const note = (next) => this.kv.put('on-map', (this.at = next));
+    try {
+      this.world ??= worldOf(this.env, this.ctx); // one stub, so that what is said last arrives last
+      if (this.state.offMap) {
+        if (!at.day) return;
+        await this.world.leave(this.group);
+        if (this.at === at) note({ day: '' });
+      } else if (at.day !== day && country && this.state.members.length > 1 && this.room !== 'demo') {
+        note({ day }); // written down first: whoever hides the group meanwhile must know it is there
+        await this.world.mark(this.group, country);
+      }
+    } catch (error) {
+      this.world = null;
+      if (!this.state.offMap) note(at);
+      console.error('world map unreachable', String(error?.message ?? error)); // tried again with the next change
+    }
+  }
+
   async memberRequest(endpoint, data, url) {
     const identity = await this.authenticate(data?.auth);
     const member = this.state.members.find(
@@ -211,7 +233,7 @@ export class CouncilRoom extends DurableObject {
       return json({ error: 'This room has too many open connections.' }, 429);
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ last: 0, count: 0 });
+    server.serializeAttachment({ last: 0, count: 0, country: countryOf(request) });
     server.send(JSON.stringify({ type: 'state', state: this.shown() }));
     record(this.env, 'open', { group: this.group.slice(0, 12), people: this.state.members.length });
     this.ctx.waitUntil(this.tell());
@@ -244,7 +266,7 @@ export class CouncilRoom extends DurableObject {
     return { id: auth.id, secretHash };
   }
 
-  async command(data, transport) {
+  async command(data, transport, country) {
     const started = Date.now();
     const metrics = { event: 'room.command', transport, group: this.group.slice(0, 12) };
     let arriving = 0;
@@ -297,6 +319,7 @@ export class CouncilRoom extends DurableObject {
         Object.assign(metrics, this.broadcast(committed, identity.id, command.type));
       });
       metrics.status = 200;
+      if (command.type !== 'join') this.ctx.waitUntil(this.chart(country));
       return committed;
     } catch (error) {
       metrics.status = error instanceof CommandError ? error.status : 500;
@@ -337,7 +360,7 @@ export class CouncilRoom extends DurableObject {
       ws.serializeAttachment(rate);
       if (rate.count > 90) throw new CommandError('Please wait a moment before trying again.', 429);
       const data = parseCommand(message);
-      await this.command(data, 'socket');
+      await this.command(data, 'socket', rate.country);
       ws.send(JSON.stringify({ type: 'ack', id: data.id }));
     } catch (error) {
       const result = failure(error);

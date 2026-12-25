@@ -782,15 +782,37 @@ body:has(.world)::before { display: none; }
 .globe canvas { position: absolute; inset: 0; touch-action: none; cursor: grab; }
 .globe canvas:active { cursor: grabbing; }
 .lamp { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; will-change: transform; }
-.lamp i { position: relative; width: 17px; height: 17px; border: 2px solid var(--raised); border-radius: 50%; background: var(--wine); box-shadow: 0 0 0 1px var(--stroke); }
-.lamp i::after { content: ''; position: absolute; inset: -9px; border: 2px solid var(--wine); border-radius: 50%; opacity: 0.35; }
+.lamp i { position: relative; display: grid; place-items: center; min-width: var(--size); height: var(--size); padding: 0 5px; border: 2px solid var(--raised); border-radius: 20px; background: var(--wine); box-shadow: 0 0 0 1px var(--stroke); color: #fff; font: 700 14px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.lamp i::after { content: ''; position: absolute; inset: -7px; border: 2px solid var(--wine); border-radius: 24px; opacity: 0; }
+.lamp.lit i::after { opacity: 0.35; }
+/* What a mouse sees on its way; a tap shows the same in the card. */
+.lamp-more { --shift: 0px; position: absolute; z-index: 1; left: 50%; bottom: calc(100% - 4px); display: none; width: max-content; max-width: 230px; padding: 8px 13px 9px; translate: calc(-50% + var(--shift)) 0; border: 1.4px solid var(--stroke); border-radius: 12px; background: var(--raised); box-shadow: 0 8px 16px -8px rgb(60 38 16 / 0.55); color: var(--soft); font-size: 14px; line-height: 1.4; text-align: left; }
+.lamp-more.under { top: calc(100% - 4px); bottom: auto; }
+.lamp-more b { display: block; color: var(--ink); font-size: 15px; font-weight: 650; }
+.lamp-more small { display: block; font-size: 13.5px; }
+.lamp-more > span { display: flex; justify-content: space-between; gap: 18px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.lamp:is(:hover, :focus-visible) { z-index: 3; }
+.lamp:focus-visible .lamp-more { display: block; }
+@media (hover: hover) and (pointer: fine) { .lamp:hover .lamp-more { display: block; } }
 .lamp.on { z-index: 1; }
-.lamp.on i { width: 25px; height: 25px; border-width: 5px; }
-.lamp.you .fig { border: 2px solid var(--raised); border-radius: 50%; background: var(--raised); box-shadow: 0 0 0 1.5px var(--stroke), 0 3px 7px rgb(53 40 22 / 0.4); box-sizing: content-box; }
+.lamp.on i { background: var(--ink); box-shadow: 0 0 0 1px var(--stroke), 0 0 0 5px var(--yours); }
+.lamp.on i::after { display: none; }
+/* The numbers that the one you tapped fell apart into, and the one under the mouse. */
+.lamp.part i { box-shadow: 0 0 0 1px var(--stroke), 0 0 0 4px var(--yours); }
+.lamp.part i::after { display: none; }
+@media (hover: hover) and (pointer: fine) { .lamp:hover i { box-shadow: 0 0 0 1px var(--stroke), 0 0 0 4px var(--raised); } }
+.lamp-name { position: absolute; left: 50%; top: calc(50% + var(--size) / 2 + 3px); translate: -50% 0; opacity: 0; color: #fff; font: 650 13.5px/19px var(--sans); white-space: nowrap; text-shadow: 0 0 3px #12241f, 0 0 3px #12241f, 0 1px 5px #12241f; pointer-events: none; }
+.lamp.over .lamp-name { top: auto; bottom: calc(50% + var(--size) / 2 + 3px); }
+.world.near .lamp.named .lamp-name { opacity: 1; }
+.lamp.you .fig { border: 2px solid var(--raised); border-radius: 50%; background: var(--yours); box-shadow: 0 0 0 1.5px var(--stroke), 0 3px 7px rgb(53 40 22 / 0.4); box-sizing: content-box; }
 .lamp.away { visibility: hidden; opacity: 0; }
 .world-card { position: relative; flex: none; margin: 0 10px max(10px, env(safe-area-inset-bottom)); padding: 14px 8px 8px 18px; border: 1.5px solid var(--stroke); border-radius: 16px; background: var(--raised); box-shadow: 0 10px 18px -8px rgb(60 38 16 / 0.55); }
-.world-people { position: absolute; right: 18px; bottom: 100%; display: flex; }
-.world-people span + span { margin-left: -12px; }
+/* Close up the rings go behind the title. */
+.world h1 span { border-radius: 22px; transition: background-color calc(0.3s * var(--brisk)), box-shadow calc(0.3s * var(--brisk)); }
+.world.near h1 span { background: #fbf3e1; box-shadow: 0 0 0 7px #fbf3e1; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.world-near { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.world-near .chip b { margin-left: 6px; font: inherit; font-weight: 700; color: var(--wine); }
+.world .link { padding: 0; font-size: inherit; }
 .world-text { min-height: 72px; padding-right: 10px; }
 .world-text p:first-child { display: flex; align-items: baseline; gap: 9px; font-size: 18px; }
 .world-text b { color: var(--ink); font: 500 20px/1.2 var(--serif); }
@@ -798,7 +820,9 @@ body:has(.world)::before { display: none; }
 .world-text p + p { margin-top: 2px; line-height: 1.4; }
 .world-foot { display: flex; align-items: center; margin-top: 4px; }
 .world-foot .quiet { flex: 1; color: var(--soft); }
-.world-foot .round { color: var(--soft); }
+.world-foot .round, .world-foot > span { color: var(--soft); }
+.world-foot > span { font-size: 14px; font-variant-numeric: tabular-nums; }
+.world-foot .chip { margin-right: auto; }
 .places { width: min(100% - 20px, 620px); min-height: 0; margin: 0 auto auto; overflow: auto; }
 .places li { display: grid; grid-template-columns: 1fr auto; padding: 10px 0; }
 .places li + li { border-top: 1px solid var(--line); }
@@ -1278,9 +1302,10 @@ input[switch]:checked::before { translate: 20px; }
   @keyframes appear { from { opacity: 0; } }
   .more:popover-open { animation: settle calc(0.2s * var(--brisk)) var(--glide); }
   .present-q { animation: settle calc(0.5s * var(--slow)) var(--glide); }
-  .lamp i { transition: width calc(0.2s * var(--brisk)), height calc(0.2s * var(--brisk)), border-width calc(0.2s * var(--brisk)); }
+  .lamp i { transition: background-color calc(0.2s * var(--brisk)); }
+  .lamp-name { transition: opacity calc(0.2s * var(--brisk)); }
   .lamp.on i { animation: pop calc(0.6s * var(--slow)) var(--spring); }
-  .lamp i::after { animation: pulse calc(2.6s * var(--slow)) ease-out infinite; }
+  .lamp.lit i::after { animation: pulse calc(2.6s * var(--slow)) ease-out infinite; }
   @keyframes pulse { from { opacity: 0.55; scale: 0.5; } to { opacity: 0; scale: 1.35; } }
   .scanning i { position: absolute; inset: 0 0 auto; height: 3px; background: var(--ink); box-shadow: 0 0 18px 4px color-mix(in oklab, var(--ink) 60%, transparent); animation: sweep calc(2.2s * var(--slow)) ease-in-out infinite alternate; }
   @keyframes sweep { to { top: 100%; } }

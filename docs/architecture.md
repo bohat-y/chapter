@@ -173,6 +173,8 @@ to the `D1` binding). D1 is a read model for cross-cutting queries; it is never
 the source of truth for a room, and it only ever holds what a circle chose to
 publish.
 
+*(Built 2026-12-25: the world map counts active groups by country, and nothing more. Each group's Durable Object tells one small ledger, `worker/world.js`, its country and the day, once a day, and any member can turn that off in Settings. The directory above, with a city and a topic, is not built and stays opt-in.)*
+
 *(Decided 2026-12-24: photos are kept one by one in the group's own Durable Object instead, with one limit for the project; see "Storage and limits" in the README. R2 stays the next step if that is outgrown.)*
 
 **R2 — one bucket for media.** Sketches and photos (today base64 in the DO,

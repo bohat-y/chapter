@@ -144,6 +144,13 @@
     if (!groupName.trim()) return (groupName = circle.data.name);
     if (groupName.trim() !== circle.data.name && (await circle.attempt(() => circle.command({ type: 'rename-circle', name: groupName })))) circle.say('Saved');
   }
+  let hiding = $state(false);
+  async function count(e) {
+    const box = e.currentTarget, shown = box.checked;
+    hiding = true;
+    if (!(await circle.attempt(() => circle.command({ type: 'world-map', shown })))) box.checked = !shown;
+    hiding = false;
+  }
   function leave() {
     forget(room);
     location.href = location.pathname;
@@ -379,6 +386,7 @@
                 </ul>
                 {#if !example}<button type="button" class="btn block" onclick={oninvite}>{@html icon('invite')}Invite someone</button>{/if}
                 {#if !example}
+                  <label class="switch-row card"><span><b>Count us on the world map</b><small>Only as one more group in your country. No name, no notes, no link.</small></span><input type="checkbox" switch role="switch" checked={!circle.data.offMap} disabled={hiding} onchange={count} /></label>
                   <button type="button" class="btn block warn" onclick={leave}>{@html icon('close')}Remove from this {device}</button>
                   <p class="sees">Only takes {circle.data.name} off your list. The notes stay, and your invitation link opens it again.</p>
                 {/if}

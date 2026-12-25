@@ -196,6 +196,8 @@ export function applyCommand(original, command, identity, now = Date.now(), uuid
     switch (command.type) {
       case 'profile': member.name = text(command.name, 30); member.persona = PERSONAS.includes(command.persona) ? command.persona : member.persona; if ('tag' in command) { if (['guest', 'speaker'].includes(command.tag)) member.tag = command.tag; else delete member.tag; } if ('image' in command) { const img = avatarImage(command.image); if (img) member.image = img; else delete member.image; } break;
       case 'rename-circle': state.name = text(command.name, 60); break;
+      // The world map counts groups by country. Any member can take the group off it, for everyone.
+      case 'world-map': if (command.shown === false) state.offMap = true; else delete state.offMap; break;
       case 'create-topic': {
         // "Every week" plans a short run of gatherings at once (up to 12).
         const first = command.date === undefined ? isoDay(now) : day(command.date), long = lasting(command, first), title = text(command.title, 100), extra = { ...long, ...details(command) };

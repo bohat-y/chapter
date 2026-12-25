@@ -1,5 +1,6 @@
 // Exercise the compiled Worker through its public HTTP and WebSocket routes.
 import { photos } from './photos.runtime.js';
+import { world } from './world.runtime.js';
 export default {
   async test(_controller, env) {
     const base = 'https://chapter.test/api/rooms/integration';
@@ -119,5 +120,6 @@ export default {
     expect(preview.members.length === 0 && preview.topics[0].notes.length === 0, 'preview must start empty');
     socket.close(1000);
     await photos(env, expect);
+    await world(env, expect);
   },
 };

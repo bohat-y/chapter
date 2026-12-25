@@ -59,7 +59,7 @@ export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () =>
     const p = M.at(globe, ...v.map((n) => n * height)), o = M.at(globe, 0, 0, 0), n = p.map((a, i) => a - o[i]), to = eye.map((a, i) => a - p[i]);
     const facing = (n[0] * to[0] + n[1] * to[1] + n[2] * to[2]) / (Math.hypot(...n) * Math.hypot(...to));
     const w = (eye[2] - p[2]) / eye[2];
-    return { x: eye[0] + (p[0] - eye[0]) / w, y: -(eye[1] + (p[1] - eye[1]) / w), facing, visible: facing > 0.16 };
+    return { x: eye[0] + (p[0] - eye[0]) / w, y: -(eye[1] + (p[1] - eye[1]) / w), facing, visible: facing > 0.3 };
   }
 
   function draw(now) {
@@ -167,6 +167,10 @@ export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () =>
     camera,
     project,
     wake,
+    // Pixels from its middle to its edge, zoomed in or not.
+    get radius() {
+      return size.radius * camera.zoom;
+    },
     get turning() {
       return turning;
     },

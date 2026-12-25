@@ -1,6 +1,6 @@
 # Running it
 
-One Cloudflare Worker serves the app and the API. Each group is one SQLite-backed Durable Object that keeps the notebook, checks every change and sends it to everyone over WebSockets. There is no other database. The settings are in `cloudflare.config.ts`.
+One Cloudflare Worker serves the app and the API. Each group is one SQLite-backed Durable Object that keeps the notebook, checks every change and sends it to everyone over WebSockets. A second kind, `World` (`worker/world.js`), counts active groups by country for the map. There is no other database. The settings are in `cloudflare.config.ts`.
 
 ## Two sites
 

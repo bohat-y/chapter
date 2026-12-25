@@ -47,6 +47,7 @@ export default defineConfig(({ mode, isPreview }) => {
                 exportName: 'CouncilRoom',
               }),
               BUDGET: bindings.durableObject({ worker: name, exportName: 'Budget' }),
+              WORLD: bindings.durableObject({ worker: name, exportName: 'World' }),
             }
           : {}),
         ASSETS: bindings.assets(),
@@ -56,6 +57,7 @@ export default defineConfig(({ mode, isPreview }) => {
           storage: 'sqlite',
         }),
         Budget: exports.durableObject({ storage: 'sqlite' }),
+        World: exports.durableObject({ storage: 'sqlite' }),
       },
     },
   };

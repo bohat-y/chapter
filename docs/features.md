@@ -5,6 +5,7 @@
 - **Bible verses** open where you write them: "John 3:16", "1 Cor 13:4-7", "Ps 23 (KJV)". Four public-domain versions are built in: World English Bible, King James, American Standard and Bible in Basic English.
 - **Gatherings** in a month calendar: one day, every week or several days in a row, with a time, a place and who is coming. Add one to your own calendar, or start one from a photo of a question sheet.
 - **Library.** Past gatherings become books, one for each month.
+- **World map.** How many groups are active in each country. Any member can take their group off it in Settings.
 - **Shared screen** for showing the question to the whole room.
 - **Your data is yours.** Export the whole notebook with its photos, and import it again.
 - **Feed.** Follow a group's notes in a feed reader through a private link that you can switch off.
@@ -12,6 +13,8 @@
 ## Privacy
 
 A group is private by its link. There are no accounts: anyone with the link can read and join, and each browser keeps its own key to the notes it wrote. Clearing the browser's storage loses that key, and it can't be recovered. The example group is shared by everyone on the same site, so start your own for anything real.
+
+The world map knows one thing about a group: the country its last writer of the day was in, worked out by Cloudflare from the connection. It counts groups of two or more people who did something in the last 30 days. It never gets a name, a note, a city or a link, and forgets a group that hides or goes quiet.
 
 ## Limits
 

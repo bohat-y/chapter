@@ -1,6 +1,8 @@
 import { feedPath } from './feed.js';
 export { CouncilRoom } from './room.js';
 export { Budget } from './budget.js';
+export { World } from './world.js';
+import { worldOf } from './world.js';
 import { json, roomPattern, failure } from './protocol.js';
 import { handleScan } from './scan.js';
 import { handleSuggest } from './suggest.js';
@@ -12,6 +14,12 @@ export default {
       return json({ ok: true, transport: 'websocket', storage: 'durable-object' });
     if (url.pathname === '/api/scan') return handleScan(request, env, ctx);
     if (url.pathname === '/api/suggest') return handleSuggest(request, env, ctx);
+    if (url.pathname === '/api/world') {
+      if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
+      const response = json({ countries: await worldOf(env, ctx).countries() });
+      response.headers.set('Cache-Control', 'public, max-age=60');
+      return response;
+    }
     const feed = url.pathname.match(feedPath);
     const match = url.pathname.match(roomPattern);
     if (feed || match) {
