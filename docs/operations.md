@@ -29,7 +29,7 @@ Both run every check first, build for that one site and upload exactly that. Add
 | Deploy command | `pnpm run deploy` | `pnpm run deploy --mode staging` |
 | Builds for other branches | off | off |
 
-To go back, open the Worker's **Deployments** and roll back to an earlier version. That changes the code, not the notes. A group's data can be put back to a moment in the last 30 days with [point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api).
+To go back, open the Worker's **Deployments** and roll back to an earlier version. That changes the code, not the notes. Cloudflare refuses this across a change of Durable Object classes, so the live site can't go back to a version from before 25 December 2026, when `Budget` and `World` were added. A group's data can be put back to a moment in the last 30 days with [point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api).
 
 `cf` sends usage statistics to Cloudflare unless `DO_NOT_TRACK=1` is set.
 
