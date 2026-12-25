@@ -12,3 +12,7 @@ screenshots/
 /target
 .agents/
 door-opening.gif
+# Pictures taken while working
+/review-*/
+/shots/
+/*.png
