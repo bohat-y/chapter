@@ -113,8 +113,10 @@
   $effect(() => {
     if (outside) return;
     scrollTo(0, 0);
-    // Your own new group: see the table first, then how to bring the others in.
-    if (circle.begun) setTimeout(() => !sheet && !writer && (sheet = 'invite'), calm() ? 0 : lasts(1700));
+    // Your own new group: see the table first, then how to bring the others in. Once, not again
+    // whenever the speed changes, and only if you are still at the table.
+    const invite = () => circle.view === 'room' && !document.querySelector('dialog[open]') && (sheet = 'invite');
+    if (circle.begun) untrack(() => setTimeout(invite, calm() ? 0 : lasts(1700)));
   });
   // Once the question has scrolled away, the header takes over reminding you of it.
   $effect(() => {
