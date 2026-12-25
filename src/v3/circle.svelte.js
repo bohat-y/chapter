@@ -4,14 +4,17 @@ import { roomClient } from '../room-client.js';
 import { storage, room, identity, moveTo, uuid } from '../session.js';
 import { dayOf, daysTo, isLong } from '../calendar.js';
 import { orderedNotes } from '../../shared/state.js';
+import { GROUPS } from '../../shared/handover.js';
 import { look, freeChoice } from './people.js';
 import { whatsNew } from './news.js';
 import { taste, lasts } from './taste.svelte.js';
 
 const params = new URLSearchParams(location.search);
-export let example = params.has('example');
+// `#me` is for bringing over who you are on another device (handover.js), with or without the code in it.
+export const bringing = /^#me(-|$)/.test(location.hash);
+export let example = !bringing && params.has('example');
 // The bare address is the front door; a circle always has its own link.
-export let home = !example && !params.has('room');
+export let home = !example && (bringing || !params.has('room'));
 // `join=arch` shows the invitation again, also to someone who is already in.
 export const replay = params.get('join') === 'arch';
 
@@ -19,9 +22,8 @@ export const replay = params.get('join') === 'arch';
 const CIRCLES = 'chapter.circles';
 export const myCircles = () => storage.get(CIRCLES, []);
 export const forget = (id) => storage.set(CIRCLES, myCircles().filter((c) => c.room !== id));
-export function remember(id, name) {
-  storage.set(CIRCLES, [{ room: id, name }, ...myCircles().filter((c) => c.room !== id)].slice(0, 12));
-}
+export const keepCircles = (list) => storage.set(CIRCLES, list.slice(0, GROUPS));
+export const remember = (id, name) => keepCircles([{ room: id, name }, ...myCircles().filter((c) => c.room !== id)]);
 
 const BEGUN = 'chapter.begun'; // the group you just started from within another
 
@@ -254,6 +256,23 @@ class Circle {
         this.begun = true;
         enter();
       });
+    });
+  }
+  // Into a group where you have a seat already, from the front door and without leaving the page.
+  async arrive(id, reveal) {
+    moveTo(id);
+    this.room = id;
+    this.hidden = storage.get('chapter.hidden.' + id, []);
+    this.waiting = storage.get('chapter.waiting.' + id, []) ?? [];
+    this.client = roomClient(id, identity, this.#events);
+    await this.client.load();
+    if (!this.me) throw new Error('No seat here.');
+    await this.client.command({ type: 'join', name: this.me.name, persona: this.me.persona });
+    await reveal(() => {
+      history.replaceState(null, '', location.pathname + '?room=' + id);
+      this.#search = location.search;
+      home = false;
+      this.#enter();
     });
   }
   // The groups you can switch to. In the example those are examples too, and then your own.
@@ -493,9 +512,12 @@ export const circle = new Circle();
 export { identity, storage, room };
 
 // The address to share. `pnpm dev:phone` swaps localhost for this computer's network address.
-export function shareLink() {
+function address() {
   const lan = typeof __NETWORK_ADDRESSES__ !== 'undefined' ? __NETWORK_ADDRESSES__[0] : '';
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
   const origin = local && lan ? `${location.protocol}//${lan}:${location.port}` : location.origin;
-  return `${origin}${location.pathname}?room=${room}`;
+  return origin + location.pathname;
 }
+export const shareLink = () => `${address()}?room=${room}`;
+// After the #, so that the code is never sent along when the page is asked for.
+export const handoverLink = (code) => `${address()}#me-${code}`;

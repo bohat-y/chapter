@@ -1,18 +1,20 @@
 <script>
   // The front door. Invited: write your name and knock. New here: come in and look around,
-  // or start a group of your own.
-  import { flushSync, onMount, untrack } from 'svelte';
-  import { circle, identity, home, example, replay, room, myCircles } from './circle.svelte.js';
+  // or start a group of your own. Or be who you are on another device.
+  import { flushSync, onMount, tick, untrack } from 'svelte';
+  import { circle, identity, home, example, replay, room, myCircles, bringing } from './circle.svelte.js';
   import { icon } from './icons.js';
   import { freeChoice, look, nameOfPersona, calm } from './people.js';
   import Door from './Door.svelte';
   import Figure from './Figure.svelte';
   import Choices from './Choices.svelte';
+  import { lookAt, take } from './handover.js';
+  import { tidy, spaced, CODE } from '../../shared/handover.js';
   let { onin } = $props();
 
   // Each step is its own address, so Back always goes where you expect:
-  // hello (the front door) → start (?start), or join (a group's link).
-  const step = !home ? 'join' : new URLSearchParams(location.search).has('start') ? 'start' : 'hello';
+  // hello (the front door) → start (?start) or me (#me, a code from another device), or join (a group's link).
+  const step = bringing ? 'me' : !home ? 'join' : new URLSearchParams(location.search).has('start') ? 'start' : 'hello';
   const mineBefore = myCircles();
   const members = home ? [] : circle.members.filter((m) => m.id !== identity.id && m.name !== 'You');
   let name = $state(identity.name ?? '');
@@ -25,7 +27,7 @@
   let input = $state(null);
   let door = $state(null);
   let going = $state(false); // the scene has taken over; the form steps aside
-  let kept = 0; // the notebook behind it keeps room for a scrollbar; the scene stays as wide as it was
+  let kept = $state(0); // the notebook behind it keeps room for a scrollbar; the scene stays as wide as it was
   let since = 0;
 
   // The arch fills whatever the form leaves free, also with the keyboard up. Once you knock it
@@ -51,6 +53,82 @@
   const taken = members.map((m) => look(m).persona);
   const typed = $derived(name.trim());
   const twin = $derived(typed && members.some((m) => m.id !== identity.id && m.name.toLowerCase() === typed.toLowerCase()) && typed);
+  // ---- Who you are on another device: its code, then whether that is you
+  const device = matchMedia('(min-width: 960px)').matches ? 'computer' : 'phone';
+  const was = mineBefore.length ? identity.name : '';
+  let who = $state.raw(null); // { id, name, persona, image, groups, marks }
+  let company = $state.raw([]); // who is at the table you are going to
+  let code = $state('');
+  if (bringing) {
+    code = spaced(tidy(location.hash.slice(4)));
+    history.replaceState(history.state, '', '#me'); // not something to keep in the history
+  }
+  const more = $derived(who ? who.groups.length - 1 : 0);
+  function typing(e) {
+    code = /#me-(\S+)/.exec(code)?.[1] ?? code; // the whole link, pasted
+    const next = tidy(code);
+    problem = /[aeiou01]/i.test(code) ? 'A code never has A, E, I, O, U, 0 or 1. Please look again.' : '';
+    // Not while somebody corrects a letter in the middle.
+    if (e.currentTarget.selectionStart === code.length) code = spaced(next);
+    if (next.length === CODE && !e.inputType?.startsWith('delete')) find();
+  }
+  async function find(e) {
+    e?.preventDefault();
+    if (busy) return;
+    if (tidy(code).length !== CODE) {
+      problem = `The code has ${CODE} letters and digits.`;
+      return input?.focus();
+    }
+    busy = true;
+    problem = '';
+    try {
+      const found = await lookAt(tidy(code));
+      who = found.id === identity.id ? { ...found, name: identity.name } : found; // another group may know you by another name
+      input?.blur();
+      tick().then(() => form.querySelector('h1')?.focus());
+    } catch (error) {
+      problem = error.message;
+    }
+    busy = false;
+  }
+  async function thatIsMe() {
+    if (busy) return;
+    busy = true;
+    problem = '';
+    const show = !calm();
+    if (show) begin();
+    const knocked = show ? door.knock() : null;
+    let rooms;
+    try {
+      rooms = await take(tidy(code));
+    } catch (error) {
+      await knocked;
+      door?.reset();
+      over();
+      problem = error.message;
+      busy = going = false;
+      if (![404, 410].includes(error.status)) return;
+      who = null; // somebody was faster, or it ran out: this needs another code
+      code = '';
+      return tick().then(() => input?.focus());
+    }
+    // From here on you are who you are; if the way in fails, its own address will do.
+    const to = room || rooms[0] || ''; // from an invitation you go to that group
+    try {
+      await circle.arrive(to, async (enter) => {
+        company = circle.members.filter((m) => m.id !== identity.id && m.name !== 'You');
+        who = { ...who, ...look(circle.me), name: circle.me.name };
+        if (show) {
+          await knocked;
+          await door.open();
+        }
+        await walkIn(enter);
+      });
+      circle.stir(identity.id, 'hop');
+    } catch {
+      location.replace(location.pathname + (to ? `?room=${to}` : ''));
+    }
+  }
   const HELLO = [
     // the three you meet in the example, so the table you see is the one you get
     { id: 'sample-mara', look: { persona: 'dorothy' }, name: '' },
@@ -58,8 +136,9 @@
     { id: 'sample-jonah', look: { persona: 'peter' }, name: '' },
   ];
   // The table inside: a few who are already here, and the seat kept for you.
-  const seats = $derived(step === 'hello' ? HELLO : [...members.slice(-3).map((m) => ({ id: m.id, look: look(m), name: m.name })), { id: 'you', you: true, look: { persona }, name: typed }]);
-  const sign = $derived(step === 'hello' ? 'Chapter' : step === 'start' ? circleName.trim() || 'Our group' : circle.data.name);
+  const others = $derived(step === 'me' ? company : members);
+  const seats = $derived(step === 'hello' ? HELLO : [...others.slice(-3).map((m) => ({ id: m.id, look: look(m), name: m.name })), { id: 'you', you: true, look: who ?? { persona }, name: who?.name ?? typed }]);
+  const sign = $derived(step === 'hello' ? 'Chapter' : step === 'me' ? circle.data?.name ?? ((!room && who?.groups[0]) || 'Chapter') : step === 'start' ? circleName.trim() || 'Our group' : circle.data.name);
 
   function begin() {
     since = performance.now();
@@ -82,7 +161,11 @@
   }
   // A tap hurries the scene along, but not the tap that started it.
   const hurry = () => going && performance.now() - since > 350 && door?.skip();
-  onMount(() => void (step === 'hello' && import('./example.js'))); // so walking in never waits
+  onMount(() => {
+    if (step === 'hello') import('./example.js'); // so walking in never waits
+    if (step === 'me' && code) find();
+    else if (step === 'me') input?.focus();
+  });
   async function go(e) {
     e.preventDefault();
     if (busy) return;
@@ -136,6 +219,7 @@
     }
   }
   const href = untrack(() => location.pathname);
+  const away = location.pathname + location.search; // without the #, so it loads anew
 </script>
 
 <svelte:window bind:innerHeight={screenTall} onpageshow={(e) => e.persisted && location.reload()} />
@@ -143,7 +227,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="welcome" class:going style:width={going ? `${kept}px` : null} bind:this={page} bind:clientWidth={screenWide} bind:clientHeight={pageTall} onclick={hurry}>
   <div class="stage" style="--high: {high}" bind:this={stage} bind:clientWidth={wide} bind:clientHeight={tall}></div>
-  {#if wide}<Door bind:this={door} {...spot} moving={going} {sign} {seats} ajar={step === 'hello'} kicker={step === 'join' ? 'You’re invited to' : ''} greeting={step === 'start' ? 'Come in!' : `Come in, ${typed || 'friend'}!`} />{/if}
+  {#if wide}<Door bind:this={door} {...spot} moving={going} {sign} {seats} ajar={step === 'hello'} kicker={step === 'join' ? 'You’re invited to' : ''} greeting={step === 'start' ? 'Come in!' : `Come in, ${who?.name ?? (typed || 'friend')}!`} />{/if}
 
   <main class="porch" bind:this={form} bind:clientHeight={formTall} inert={going}>
     <p class="sr" role="status">{going ? 'Opening the door…' : ''}</p>
@@ -161,6 +245,27 @@
         <a class="btn big block ghost" href="?example" onclick={lookAround}>Look at an example</a>
       </div>
       {#if !mineBefore.length}<p class="quiet">Been invited? Open the link you were sent, or point your camera at the code.</p>{/if}
+      <a class="link back other" href="#me">{@html icon('devices')}I use Chapter on another device</a>
+    {:else if step === 'me' && who}
+      <div class="is-it"><Figure look={who} size={74} shade /></div>
+      <h1 tabindex="-1">{who.id === identity.id ? `You’re ${who.name} here already` : 'Did you make this code?'}</h1>
+      <p class="lead">{#if who.id === identity.id}This brings over the groups and highlights you added on your other device.{:else}It’s for <b>{who.name}</b>{#if who.groups[0]}{' '}in <b>{who.groups[0]}</b>{more > 0 ? ` and ${more} more ${more === 1 ? 'group' : 'groups'}` : ''}{/if}. If somebody else sent it to you, say no: they could change everything you write.{/if}</p>
+      {#if was && who.id !== identity.id}<p class="lead">Your groups and notes from here{was === who.name ? '' : `, as ${was},`} come along. This can’t be undone.</p>{/if}
+      <div class="stack">
+        {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+        <button type="button" class="btn primary big block" disabled={busy} onclick={thatIsMe}>{who.id === identity.id ? 'Bring them over' : 'Yes, I made it'}</button>
+        <a class="btn big block ghost" href={away}>{who.id === identity.id ? 'Not now' : 'No, it was sent to me'}</a>
+      </div>
+    {:else if step === 'me'}
+      <h1>Use Chapter on this {device}</h1>
+      <p class="lead" id="where">On your other device, open Settings (in the Menu on a computer), then “Use on another device”. Type the code it shows.</p>
+      <form onsubmit={find}>
+        <label class="sr" for="code">The code from your other device</label>
+        <input id="code" class="input code" bind:this={input} bind:value={code} oninput={typing} placeholder="XXXX XXXX" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="where" aria-invalid={!!problem} />
+        {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+        <button type="submit" class="btn primary big block" disabled={busy}>Continue</button>
+        <a class="link back" href={away}>{@html icon('left')}Back</a>
+      </form>
     {:else}
       <form onsubmit={go}>
         {#if step === 'start'}
@@ -177,7 +282,7 @@
         {#if choosing}
           <div id="figures"><Choices bind:persona {taken} onpick={() => turn++} /></div>
         {:else if twin}
-          <p class="quiet" role="status">There’s already a {twin} here. Add an initial so people can tell you apart.</p>
+          <p class="quiet" role="status">There’s already a {twin} here. If that’s you, <a class="link" href="#me">use your other device’s code</a>. If not, add an initial.</p>
         {:else}
           <p class="quiet">Tap your figure to change it.</p>
         {/if}

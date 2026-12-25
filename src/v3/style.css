@@ -202,6 +202,13 @@ textarea.input { resize: none; line-height: 1.45; }
 .centre { text-align: center; }
 .back { text-decoration: none; display: inline-flex; align-items: center; gap: 4px; justify-self: center; min-height: 40px; }
 .back .icon { width: 18px; }
+.other { display: flex; justify-content: center; gap: 7px; margin-top: 6px; color: var(--ink); font-size: 15px; text-decoration: underline; text-decoration-color: #cbb98f; text-underline-offset: 3px; }
+.other .icon { width: 20px; height: 20px; }
+/* One field, not eight: then pasting and correcting work as everywhere else. */
+.porch .input.code { font-size: 25px; font-weight: 600; letter-spacing: 0.14em; text-align: center; text-transform: uppercase; }
+.input.code::placeholder { opacity: 0.35; }
+.is-it { display: grid; justify-items: center; height: 74px; line-height: 0; }
+.porch h1:focus { outline: 0; }
 /* The scene has taken over. It lies under the notebook (which is there already, but still
    clear as glass) until the table has moved to its place. */
 .welcome.going { position: fixed; inset: 0; z-index: 0; min-height: 0; }
@@ -221,8 +228,11 @@ textarea.input { resize: none; line-height: 1.45; }
 @media (max-height: 520px) {
   .porch { padding-block: 8px 12px; }
   .porch form { gap: 8px; }
-  .porch .quiet.centre, .porch .back { display: none; }
+  .porch .quiet.centre { display: none; }
   .porch .input, .porch .btn.big, .my-figure { min-height: 48px; height: 48px; }
+}
+@media (max-height: 520px) and (orientation: portrait) {
+  .porch .back:not(.other) { display: none; }
 }
 
 .arch { position: absolute; left: 0; top: 0; width: 390px; height: 540px; transform-origin: 0 0; color: var(--ink); pointer-events: none; -webkit-user-select: none; user-select: none; }
@@ -1036,6 +1046,8 @@ body:has(.world)::before { display: none; }
 .doing { display: grid; gap: 12px; padding: 16px; }
 .doing > * + * { border: 0; }
 .doing h3 { font-size: 20px; }
+p.code { padding: 14px 6px 13px; border-radius: 12px; background: var(--sunk); color: var(--ink); font: 600 30px/1.1 var(--sans); letter-spacing: 0.1em; text-align: center; white-space: nowrap; -webkit-user-select: all; user-select: all; }
+.big-line { font-size: 23px; line-height: 1.2; }
 .doing .sees { margin-top: -8px; }
 .doing .ghost { margin: -8px 0 -6px; }
 .file:has(:focus-visible) { outline: 2px solid var(--wine); outline-offset: 2px; }
@@ -1115,7 +1127,7 @@ input[switch]:checked::before { translate: 20px; }
 
 /* On a wide screen the book lies open on the table. */
 .spread { display: grid; place-items: center; padding: 28px; background: repeating-linear-gradient(90deg, transparent 0 258px, rgb(120 78 40 / 0.4) 258px 260px, transparent 260px 571px), linear-gradient(#ddb680, #cfa36c); }
-.spread .opened { width: min(1060px, 100%); height: min(780px, 100%); border: 1.6px solid var(--stroke); border-radius: 16px; background: var(--ink); box-shadow: 0 2px 0 #1c2b25, 0 34px 60px -22px rgb(53 30 10 / 0.7); }
+.spread .opened { width: min(1060px, 100%); height: min(822px, 100%); border: 1.6px solid var(--stroke); border-radius: 16px; background: var(--ink); box-shadow: 0 2px 0 #1c2b25, 0 34px 60px -22px rgb(53 30 10 / 0.7); }
 .spread .folio { inset: 0; border-radius: 0 7px 7px 0; padding-bottom: 16px; }
 .spread .contents, .spread .folio-room { inset: 13px auto 13px 15px; width: calc(50% - 15px); }
 .spread .folio-room { left: 50%; }
@@ -1141,8 +1153,8 @@ input[switch]:checked::before { translate: 20px; }
   .spread .page-about .plate-scene { height: 86px; }
   .spread .logo { width: 56px; }
 }
-@media (max-height: 815px) { .spread .contents .plate-scene { display: none; } }
-@media (max-height: 735px) {
+@media (max-height: 852px) { .spread .contents .plate-scene { display: none; } }
+@media (max-height: 766px) {
   .spread .part { margin-block: 8px 3px; }
   .spread .contents .way { min-height: 38px; padding-block: 2px; }
   .spread .contents .way-sign { width: 32px; height: 32px; }

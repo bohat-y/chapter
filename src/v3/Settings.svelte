@@ -21,6 +21,7 @@
   import Thing from './Thing.svelte';
   import Groups from './Groups.svelte';
   import Idea from './Idea.svelte';
+  import Devices from './Devices.svelte';
   let { wide, onperson, oninvite } = $props();
 
   const me = $derived(circle.me);
@@ -30,8 +31,8 @@
   const feedKey = `chapter.feed.${room}.${identity.id}`;
   let feed = $state(storage.get(feedKey, ''));
 
-  const TITLES = { you: 'Your name and picture', groups: 'Switch or add a group', group: 'Group name and people', notebook: 'Export or import notebook', bin: 'Deleted and hidden notes', feed: 'RSS / Atom feed', reading: 'Reading and writing', bible: 'Bible version', motion: 'Look and animation', about: 'About Chapter', idea: 'Ideas and problems' };
-  const SIGNS = { group: 'people', notebook: 'export', bin: 'trash', feed: 'link', reading: 'text', bible: 'book', motion: 'spark', groups: 'tiles', about: 'arch', idea: 'reply' };
+  const TITLES = { you: 'Your name and picture', groups: 'Switch or add a group', group: 'Group name and people', notebook: 'Export or import notebook', bin: 'Deleted and hidden notes', feed: 'RSS / Atom feed', reading: 'Reading and writing', bible: 'Bible version', motion: 'Look and animation', device: 'Use on another device', about: 'About Chapter', idea: 'Ideas and problems' };
+  const SIGNS = { group: 'people', notebook: 'export', bin: 'trash', feed: 'link', reading: 'text', bible: 'book', motion: 'spark', groups: 'tiles', about: 'arch', idea: 'reply', device: 'devices' };
   // Places of their own, only listed here on a phone. A computer has them in its menu.
   const PLACES = { present: ['screen', 'Big screen'], map: ['globe', 'World map'] };
   const BUILD = __BUILD__;
@@ -51,6 +52,7 @@
       ['reading', taste.size === 'normal' ? '' : `${SIZES.find(([id]) => id === taste.size)[1]} text`],
       ['bible', VERSIONS[version].short],
       ['motion', `${taste.people === 'low' ? 'Low poly' : 'Ink'}${taste.quiet || taste.speed === 1 ? '' : `, ${speedName(taste.speed)}`}`],
+      ...(example ? [] : [['device', '']]),
     ]],
     ['Chapter', [
       ...(wide ? [] : [['map', '']]),
@@ -424,6 +426,9 @@
               <div class="folio-body">
                 <Idea {device} build={BUILD} />
               </div>
+
+            {:else if shown === 'device'}
+              <Devices {wide} />
 
             {:else if shown === 'groups'}
               <div class="folio-body">
