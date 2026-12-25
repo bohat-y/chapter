@@ -1,6 +1,7 @@
 // Small behaviours shared by the note list, the open note and the writing page.
-import { hydrateVerses, trunc } from '../content.js';
+import { hydrateVerses, trunc, textOf } from '../content.js';
 import { storage, room } from '../session.js';
+import { follow } from './marks.js';
 import { findReferences, refKey, parseKey, passage, setPreferredVersion, versionName } from '../bible.js';
 
 // Fill in quoted passages whenever the text changes.
@@ -41,24 +42,14 @@ export async function suggestVerses(text) {
 
 // Colours you marked words with. They stay on this device.
 const KEY = () => 'chapter.notehl.' + room;
-export const COLORS = ['gold', 'rose', 'sky', 'sage'];
+export { HIGHLIGHTS as COLORS } from '../../shared/handover.js';
 export const loadMarks = () => storage.get(KEY(), {});
 export const saveMarks = (all) => storage.set(KEY(), all);
-export function mark(list, start, end, color) {
-  const rest = (list ?? []).filter((h) => h.end <= start || h.start >= end);
-  return color ? [...rest, { start, end, color }] : rest;
-}
-// Keep marks on the same words while the text around them changes.
-export function shiftMarks(list, before, after) {
-  if (!list.length) return list;
-  const min = Math.min(before.length, after.length);
-  let head = 0;
-  while (head < min && before[head] === after[head]) head++;
-  let tail = 0;
-  while (tail < min - head && before.at(-1 - tail) === after.at(-1 - tail)) tail++;
-  const end = before.length - tail;
-  const by = after.length - before.length;
-  return list.flatMap((h) => (h.end <= head ? h : h.start >= end ? { ...h, start: h.start + by, end: h.end + by } : []));
+export { mark, shiftMarks } from './marks.js';
+// All of yours, wherever their notes have changed. The same object when nothing moved.
+export function followMarks(all, notes) {
+  const moved = notes.filter((n) => all[n.id]?.length).map((n) => [n.id, follow(all[n.id], textOf(n))]).filter(([id, list]) => list !== all[id]);
+  return moved.length ? { ...all, ...Object.fromEntries(moved) } : all;
 }
 // Where a selection sits in an element's plain text.
 export function selectionIn(selector) {

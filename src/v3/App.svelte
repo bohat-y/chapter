@@ -5,7 +5,7 @@
   import { icon } from './icons.js';
   import { startBlinking } from './people.js';
   import { taste, calm, lasts, briskly, stayAwake } from './taste.svelte.js';
-  import { loadMarks, saveMarks } from './note-tools.js';
+  import { loadMarks, saveMarks, followMarks } from './note-tools.js';
   import { daysTo, localDay, fmt } from '../calendar.js';
   import Welcome from './Welcome.svelte';
   import Ask from './Ask.svelte';
@@ -62,6 +62,11 @@
   // They may have come back with an imported file, in Settings.
   $effect(() => {
     if (circle.view === 'room') marks = loadMarks();
+  });
+  $effect(() => {
+    void marks; // new ones as well
+    const all = loadMarks(), next = followMarks(all, circle.data?.topics.flatMap((t) => t.notes) ?? []);
+    if (next !== all) saveMarks((marks = next));
   });
   $effect(() => {
     void topicId, circle.joined; // only once you are in is it clear whose table this is
@@ -191,7 +196,7 @@
 {#snippet next()}{#each circle.meanwhile as other (other.id)}<Next topic={other} onclick={() => circle.openTopic(other.id)} />{/each}{#if circle.next}<Next topic={circle.next} onclick={() => circle.openTopic(circle.next.id)} />{/if}{/snippet}
 
 {#if circle.joined && !['map', 'present', 'settings'].includes(circle.view)}<Aloft {wide} />{/if}
-{#if outside}<Welcome onin={() => (outside = false)} />{/if}
+{#if outside}<Welcome onin={() => { outside = false; marks = loadMarks(); }} />{/if}
 {#if !circle.joined}
   <!-- still at the door -->
 {:else if circle.view === 'plan'}
