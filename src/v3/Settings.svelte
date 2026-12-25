@@ -387,7 +387,7 @@
                 <label class="label">Group name, the same for everyone<input class="input" bind:value={groupName} maxlength="60" enterkeyhint="done" onchange={renameGroup} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>
                 <ul class="faces">
                   {#each circle.members as m (m.id)}
-                    <li><button type="button" class:you={m.id === identity.id} onclick={(e) => (m.id === identity.id ? open(e, 'you') : onperson(m.id))}><span class="face"><Bust stand look={circle.look(m.id)} size={68} shade={m.id === identity.id} /></span><span class="face-name">{m.id === identity.id ? circle.called : circle.name(m.id)}</span>{#if m.id === identity.id || circle.role(m.id)}<span class="face-tag">{[m.id === identity.id && 'You', circle.role(m.id)].filter(Boolean).join(', ')}</span>{/if}</button></li>
+                    <li><button type="button" class:you={m.id === identity.id} onclick={(e) => (m.id === identity.id ? open(e, 'you') : onperson(m.id))}><span class="face"><Bust stand look={circle.look(m.id)} size={68} shade={m.id === identity.id} /></span><span class="face-name">{m.id === identity.id ? circle.called : circle.name(m.id)}</span>{#if circle.role(m.id) || (m.id === identity.id && circle.called !== 'You')}<span class="face-tag">{[m.id === identity.id && circle.called !== 'You' && 'You', circle.role(m.id)].filter(Boolean).join(', ')}</span>{/if}</button></li>
                   {/each}
                 </ul>
                 {#if !example}<button type="button" class="btn block" onclick={oninvite}>{@html icon('invite')}Invite someone</button>{/if}

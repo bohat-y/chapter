@@ -2,7 +2,7 @@
   // The front door. Invited: write your name and knock. New here: come in and look around,
   // or start a group of your own.
   import { flushSync, onMount, untrack } from 'svelte';
-  import { circle, identity, home, example, myCircles } from './circle.svelte.js';
+  import { circle, identity, home, example, replay, room, myCircles } from './circle.svelte.js';
   import { icon } from './icons.js';
   import { freeChoice, look, nameOfPersona, calm } from './people.js';
   import Door from './Door.svelte';
@@ -183,7 +183,7 @@
         {/if}
         {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
         <button type="submit" class="btn primary big block" disabled={busy}>{@html icon(step === 'start' ? 'plus' : 'knock')}{step === 'start' ? 'Start the group' : 'Knock'}</button>
-        {#if step === 'join'}<p class="quiet centre">{example ? 'This is the example. Nothing is saved.' : 'Anyone with this link can read what’s written inside.'}</p>{:else}<a class="link back" {href}>{@html icon('left')}Back</a>{/if}
+        {#if step === 'join'}<p class="quiet centre">{example ? 'This is the example. Nothing is saved.' : 'Anyone with this link can read what’s written inside.'}</p>{#if replay}<a class="link back" href={example ? '?example' : `?room=${room}`}>{@html icon('left')}Only a preview, go back</a>{/if}{:else}<a class="link back" {href}>{@html icon('left')}Back</a>{/if}
       </form>
     {/if}
   </main>
