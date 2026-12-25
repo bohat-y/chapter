@@ -29,8 +29,9 @@
   const feedKey = `chapter.feed.${room}.${identity.id}`;
   let feed = $state(storage.get(feedKey, ''));
 
-  const TITLES = { you: 'Your name and picture', groups: 'Switch or add a group', group: 'Group name and people', notebook: 'Export or import notebook', bin: 'Deleted and hidden notes', feed: 'RSS / Atom feed', reading: 'Reading and writing', bible: 'Bible version', motion: 'Look and animation' };
-  const SIGNS = { group: 'people', notebook: 'export', bin: 'trash', feed: 'link', reading: 'text', bible: 'book', motion: 'spark', groups: 'tiles' };
+  const TITLES = { you: 'Your name and picture', groups: 'Switch or add a group', group: 'Group name and people', notebook: 'Export or import notebook', bin: 'Deleted and hidden notes', feed: 'RSS / Atom feed', reading: 'Reading and writing', bible: 'Bible version', motion: 'Look and animation', about: 'About Chapter' };
+  const SIGNS = { group: 'people', notebook: 'export', bin: 'trash', feed: 'link', reading: 'text', bible: 'book', motion: 'spark', groups: 'tiles', about: 'arch' };
+  const BUILD = __BUILD__;
   const page = $derived(TITLES[circle.page] ? circle.page : wide ? 'you' : '');
   const device = $derived(wide ? 'computer' : 'phone');
   // What the group shares, then what only this phone remembers, whatever group you are in.
@@ -46,6 +47,7 @@
       ['reading', taste.size === 'normal' ? '' : `${SIZES.find(([id]) => id === taste.size)[1]} text`],
       ['bible', VERSIONS[version].short],
       ['motion', `${taste.people === 'low' ? 'Low poly' : 'Ink'}${taste.quiet || taste.speed === 1 ? '' : `, ${speedName(taste.speed)}`}`],
+      ...(wide ? [['about', BUILD.version]] : []),
     ]],
   ]);
 
@@ -249,7 +251,7 @@
       {#if !wide}
         <!-- A computer has these in its menu. -->
         <h2 class="part">More</h2>
-        <ul class="ways">{#each [['map', 'globe', 'World map'], ['present', 'screen', 'Big screen']] as [view, sign, title]}<li><a class="way" href="#{view}" onclick={(e) => { e.preventDefault(); circle.go(view); }}><span class="way-sign">{@html icon(sign)}</span><b>{title}</b>{@html icon('right')}</a></li>{/each}</ul>
+        <ul class="ways">{#each [['map', 'globe', 'World map'], ['present', 'screen', 'Big screen']] as [view, sign, title]}<li><a class="way" href="#{view}" onclick={(e) => { e.preventDefault(); circle.go(view); }}><span class="way-sign">{@html icon(sign)}</span><b>{title}</b>{@html icon('right')}</a></li>{/each}{@render way('about', BUILD.version)}</ul>
       {/if}
     </div>
 
@@ -390,6 +392,18 @@
                 {/if}
                 <p class="sees told" role="status">{told}</p>
                 <p class="sees">{feed ? 'Anyone who has this link can read the group’s notes. Turn it off and it stops working.' : 'For people who follow news in an app like Feedly or NetNewsWire: the group’s notes, replies and gatherings then show up there. Nothing is shared until you turn it on.'}</p>
+              </div>
+
+            {:else if shown === 'about'}
+              <div class="plate-scene"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#293d35" /><path d="M12 30V17a8 8 0 0 1 16 0v13M17 30V18a3 3 0 0 1 6 0v12" fill="none" stroke="#f3d79f" stroke-width="2" /></svg></div>
+              <div class="folio-body">
+                <p>One shared page for people who meet and talk. Everyone writes on their own phone, and the notes are still there next time.</p>
+                <p>There are no accounts. Whoever has your group’s link can read it and write in it.</p>
+                <dl class="card facts">
+                  <div><dt>Version</dt><dd>{BUILD.version}</dd></div>
+                  {#if BUILD.on}<div><dt>Updated</dt><dd>{fmt(BUILD.on, { day: 'numeric', month: 'long', year: 'numeric' })}</dd></div>{/if}
+                  {#if BUILD.from}<div><dt>Build</dt><dd>{BUILD.from}</dd></div>{/if}
+                </dl>
               </div>
 
             {:else if shown === 'groups'}

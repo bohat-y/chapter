@@ -18,7 +18,7 @@ pnpm run deploy --mode staging   # staging
 pnpm run deploy                  # live
 ```
 
-Both run every check first, build for that one site and upload exactly that. Add `--dry-run` to stop before the upload. The version is tagged with the commit it came from.
+Both run every check first, build for that one site and upload exactly that. Add `--dry-run` to stop before the upload. The version is tagged with the commit it came from. The app shows the same commit under **Settings → About Chapter**.
 
 [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) does the same on each push once a Worker is connected to this repository (Worker → **Settings** → **Builds** → **Connect**):
 

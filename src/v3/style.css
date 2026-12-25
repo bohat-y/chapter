@@ -946,6 +946,11 @@ body:has(.world)::before { display: none; }
 .plate .btn.primary { background: var(--ink); }
 .plate .icon { width: 19px; height: 19px; }
 .page-you > .plate-scene { height: 150px; }
+.plate-scene .logo { width: 84px; align-self: center; filter: drop-shadow(0 3px 0 rgb(41 61 53 / 0.28)); }
+.facts { margin: 0; font-size: 16px; }
+.facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 13px 16px; }
+.facts dt { color: var(--soft); }
+.facts dd { margin: 0; color: var(--ink); font-weight: 550; text-align: right; -webkit-user-select: text; user-select: text; }
 
 /* Buttons that lead to a page, in one card per kind. */
 .part { margin: 20px 20px 7px; overflow: hidden; color: var(--soft); font: 600 14px/1.4 var(--sans); letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
@@ -1069,18 +1074,20 @@ input[switch]:checked::before { translate: 20px; }
 .spread .folio-body { padding: 14px 34px 8px 38px; }
 .spread .contents .ways { margin: 0 34px 0 20px; }
 .spread .contents .plate { padding: 13px 34px 0 24px; }
-.spread .contents .plate-scene { height: 118px; }
+.spread :is(.contents, .page-about) .plate-scene { height: 118px; }
+.spread .logo { width: 72px; }
 .spread .part { margin: 15px 34px 6px 26px; }
 .spread .contents .way { min-height: 45px; padding-block: 5px; }
 .spread .cast-edge { height: 68px; }
-/* The whole list fits on small laptops too. */
-@media (max-height: 740px) {
+/* The whole list fits on small laptops too, with all its rows (a real group has one more than the example). */
+@media (max-height: 860px) {
   .spread { padding-block: 16px; }
-  .spread .contents .plate-scene { height: 86px; }
+  .spread :is(.contents, .page-about) .plate-scene { height: 86px; }
+  .spread .logo { width: 56px; }
   .spread .contents .plate-scene > * { zoom: 0.75; }
-  .spread .contents .way { min-height: 42px; padding-block: 3px; }
+  .spread .contents .way { min-height: 41px; padding-block: 3px; }
 }
-@media (max-height: 660px) { .spread .contents .plate-scene { display: none; } }
+@media (max-height: 760px) { .spread .contents .plate-scene { display: none; } }
 
 /* ---- Library. The page decides where books and shelves are; two canvases draw them there. */
 .lib-app { position: relative; min-height: 100dvh; padding-bottom: calc(40px + env(safe-area-inset-bottom)); overflow: clip; }
