@@ -16,19 +16,22 @@ export async function world(env, expect) {
   const write = async (room, topicId, country, who = 'anna', app) => { await send(app ?? env.APP, room, who, { type: 'add-note', topicId, body: 'Hello' }, country); await wait(30); };
 
   await env.APP.fetch(base + 'rooms/map-alone', { method: 'PUT' });
-  const alone = (await send(env.APP, 'map-alone', 'anna', { type: 'join', name: 'Anna' }, 'NO')).topics[0].id;
-  await write('map-alone', alone, 'NO');
+  await wait(30);
+  expect(!(await map()).NO, 'a group with nobody in it is not on the map');
+  await send(env.APP, 'map-alone', 'anna', { type: 'join', name: 'Anna' }, 'NO');
+  await wait(30);
+  expect((await map()).NO?.groups === 1, 'with its first person it is');
+  await send(env.APP, 'map-alone', 'anna', { type: 'join', name: 'Anna' }, 'SE');
   const quiet = await begin('map-quiet', 'NO');
-  expect(!(await map()).NO, 'one person, or nobody writing, is not on the map');
-  await write('map-quiet', quiet, 'NO');
-  expect((await map()).NO?.groups === 1, 'two people and a note are');
+  await wait(30);
+  expect((await map()).NO?.groups === 2 && !(await map()).SE, 'once each, where the day began');
 
   const rooms = { DE: 3, PL: 1, US: 2 }, topics = {};
   for (const [country, n] of Object.entries(rooms)) for (let i = 0; i < n; i++) await write(`map-${country.toLowerCase()}-${i}`, (topics[country + i] = await begin(`map-${country.toLowerCase()}-${i}`, country)), country);
   await write('map-de-0', topics.DE0, 'DE', 'ben');
   let now = await map();
   expect(now.DE.groups === 3 && now.PL.groups === 1 && now.US.groups === 2, 'several in one country, others elsewhere: ' + JSON.stringify(now));
-  expect(now.DE.week === 3 && now.DE.last === new Date().toISOString().slice(0, 10), 'and when they last wrote');
+  expect(now.DE.week === 3 && now.DE.last === new Date().toISOString().slice(0, 10), 'and when somebody was last there');
   expect(Object.keys(now.DE).sort().join() === 'country,groups,last,week', 'nothing else is told');
 
   for (const country of ['XX', 'T1', undefined]) { const room = 'map-nowhere-' + (country ?? 'none').toLowerCase(); await write(room, await begin(room, country), country); }
@@ -45,10 +48,11 @@ export async function world(env, expect) {
   // Written and hidden at the same moment.
   await Promise.all([send(env.APP, 'map-quiet', 'ben', { type: 'world-map', shown: false }, 'NO'), write('map-quiet', quiet, 'NO')]);
   await wait(60);
-  expect(!(await map()).NO, 'hiding wins');
+  expect((await map()).NO?.groups === 1, 'hiding wins');
 
   // Through a socket the country is the one it was opened from.
-  const place = await begin('map-socket', 'KE');
+  const place = await begin('map-socket');
+  expect(!(await map()).KE, 'no country yet');
   const socket = (await env.APP.fetch(base + 'rooms/map-socket/socket', { headers: { Upgrade: 'websocket' }, cf: { country: 'KE' } })).webSocket;
   socket.accept();
   const done = new Promise((yes, no) => socket.addEventListener('message', (e) => { const said = JSON.parse(e.data); if (said.type === 'ack') yes(); if (said.type === 'error') no(new Error(said.message)); }));

@@ -155,7 +155,7 @@ export class CouncilRoom extends DurableObject {
     }
   }
 
-  // The world map counts a group once a day, from when there are two of you and somebody does something.
+  // The world map counts a group on every day that somebody in it opens it or does something.
   async chart(country) {
     const at = (this.at ??= this.kv.get('on-map') ?? { day: '' }), day = new Date().toISOString().slice(0, 10);
     const note = (next) => this.kv.put('on-map', (this.at = next));
@@ -165,7 +165,7 @@ export class CouncilRoom extends DurableObject {
         if (!at.day) return;
         await this.world.leave(this.group);
         if (this.at === at) note({ day: '' });
-      } else if (at.day !== day && country && this.state.members.length > 1 && this.room !== 'demo') {
+      } else if (at.day !== day && country && this.room !== 'demo') {
         note({ day }); // written down first: whoever hides the group meanwhile must know it is there
         await this.world.mark(this.group, country);
       }
@@ -319,7 +319,7 @@ export class CouncilRoom extends DurableObject {
         Object.assign(metrics, this.broadcast(committed, identity.id, command.type));
       });
       metrics.status = 200;
-      if (command.type !== 'join') this.ctx.waitUntil(this.chart(country));
+      this.ctx.waitUntil(this.chart(country)); // opening a group is a `join` too
       return committed;
     } catch (error) {
       metrics.status = error instanceof CommandError ? error.status : 500;

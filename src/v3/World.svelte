@@ -203,7 +203,7 @@
         <p class="quiet">Looking for groups…</p>
       {:else if !places.length}
         <p><b>No groups here yet</b></p>
-        <p>A group appears once two people are in it and one of them writes something.</p>
+        <p>Start a group and it appears here.</p>
       {:else}
         <p><b>{count(total)} in {places.length === 1 ? nameOf(places[0].country) : `${places.length} countries`}</b></p>
         <p>Active in the last 30 days. {wide ? 'Point at' : 'Tap'} a number to see more.</p>

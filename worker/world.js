@@ -1,9 +1,9 @@
 // Which countries have groups that are active, for the world map. A group is one line here: its
-// country and the day it last did something. Never its name, its people, a city or its link.
+// country and the day somebody in it was last here. Never its name, its people, a city or its link.
 import { DurableObject } from 'cloudflare:workers';
 
 export const worldOf = (env, ctx) => (env.WORLD ?? ctx.exports.World).getByName('all');
-export const DAYS = 30; // this long after the last word a group is still on the map
+export const DAYS = 30; // this long after the last visit a group is still on the map
 const dayOf = (now) => new Date(now).toISOString().slice(0, 10);
 // Cloudflare works the country out from the connection. It says XX or T1 (Tor) when it cannot.
 export const countryOf = (request) => (/^[A-Z]{2}$/.test(request.cf?.country ?? '') && request.cf.country !== 'XX' ? request.cf.country : '');
@@ -22,7 +22,7 @@ export class World extends DurableObject {
     this.sql.exec('DELETE FROM groups WHERE id = ?', id);
     this.shown = null;
   }
-  // [{ country, groups, week, last }], the most groups first. `week`: how many of them did something in the last seven days.
+  // [{ country, groups, week, last }], the most groups first. `week`: how many of them were here in the last seven days.
   countries(now = Date.now()) {
     const today = dayOf(now);
     if (this.shown?.day !== today) {

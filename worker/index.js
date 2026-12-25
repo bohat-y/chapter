@@ -16,9 +16,7 @@ export default {
     if (url.pathname === '/api/suggest') return handleSuggest(request, env, ctx);
     if (url.pathname === '/api/world') {
       if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
-      const response = json({ countries: await worldOf(env, ctx).countries() });
-      response.headers.set('Cache-Control', 'public, max-age=60');
-      return response;
+      return json({ countries: await worldOf(env, ctx).countries() });
     }
     const feed = url.pathname.match(feedPath);
     const match = url.pathname.match(roomPattern);

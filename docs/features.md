@@ -14,7 +14,7 @@
 
 A group is private by its link. There are no accounts: anyone with the link can read and join, and each browser keeps its own key to the notes it wrote. Clearing the browser's storage loses that key, and it can't be recovered. The example group is shared by everyone on the same site, so start your own for anything real.
 
-The world map knows one thing about a group: the country its last writer of the day was in, worked out by Cloudflare from the connection. It counts groups of two or more people who did something in the last 30 days. It never gets a name, a note, a city or a link, and forgets a group that hides or goes quiet.
+The world map knows one thing about a group: the country of the first person to open it that day, worked out by Cloudflare from the connection. It counts groups that somebody opened in the last 30 days, from the moment they are made. It never gets a name, a note, a city or a link, and forgets a group that hides or goes quiet.
 
 ## Limits
 
