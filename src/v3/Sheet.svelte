@@ -62,7 +62,6 @@
   <div class="sheet-body">
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <header class="sheet-head" onpointerdown={start} onpointermove={move} onpointerup={end} onpointercancel={end}>
-      <span class="grip" aria-hidden="true"></span>
       {#if face}{@render face()}{/if}
       <!-- svelte-ignore a11y_autofocus -->
       <h2 id="{uid}-title" tabindex="-1" autofocus>{title}</h2>

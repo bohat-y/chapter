@@ -62,7 +62,10 @@ html:has(.welcome) { background: var(--porch); }
    mouse: a phone draws its own, over the page. */
 @media (hover: hover) and (pointer: fine) {
   html, .sheet-scroll, .folio, .field textarea, .places, .edit textarea, .replying textarea { scrollbar-color: var(--bar) transparent; }
-  html:has(.room, .welcome) { scrollbar-gutter: stable; }
+  html:has(.room) { scrollbar-gutter: stable; }
+  /* Behind a popup the page's own bar goes, and its place turns as dark as the page. Only a plain
+     colour reaches that place: `--shade` over the wall. */
+  html:has(dialog[open]) { background-color: color-mix(in srgb, #2a241c 36%, #f4e9d0); scrollbar-color: transparent transparent; }
   @supports not (scrollbar-color: auto) {
     ::-webkit-scrollbar { width: 13px; height: 13px; }
     ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 7px; background: var(--bar) content-box; }
@@ -91,7 +94,8 @@ img, svg { display: block; max-width: 100%; }
 :focus-visible { outline: 2px solid var(--wine); outline-offset: 2px; }
 :is(input, textarea, select):focus-visible { outline-color: var(--ink); }
 .icon { width: 20px; height: 20px; flex: none; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The margin takes back the pixel: at the end of a page it would be one too many. */
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .opening { min-height: 100dvh; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; color: var(--soft); }
 .opening h1 { color: var(--ink); font-size: 22px; }
@@ -176,7 +180,8 @@ textarea.input { resize: none; line-height: 1.45; }
 .choices .fig { margin-bottom: 0; }
 
 /* Arriving: the arch, and a small porch in front of it */
-.welcome { display: flex; flex-direction: column; justify-content: center; height: var(--visible, 100dvh); min-height: 380px; padding-top: env(safe-area-inset-top); background: var(--porch); overflow: clip; }
+/* `relative`, or nothing here cuts off the scenery, which is far bigger than the screen. */
+.welcome { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: max(380px, var(--visible, 100dvh)); padding-top: env(safe-area-inset-top); background: var(--porch); overflow: clip; }
 /* As tall as the biggest door; in a taller window the whole scene sits in the middle. */
 .stage { position: relative; flex: 1 1 0; min-height: 150px; max-height: calc(var(--high) * 1.3px + 6px); }
 .porch { position: relative; z-index: 2; flex: none; width: min(100%, 448px); margin: 0 auto; padding: 12px 24px max(20px, env(safe-area-inset-bottom)); --gutter: 24px; }
@@ -199,7 +204,7 @@ textarea.input { resize: none; line-height: 1.45; }
 .back .icon { width: 18px; }
 /* The scene has taken over. It lies under the notebook (which is there already, but still
    clear as glass) until the table has moved to its place. */
-.welcome.going { position: fixed; inset: 0; z-index: 0; height: auto; }
+.welcome.going { position: fixed; inset: 0; z-index: 0; min-height: 0; }
 .going .porch { position: absolute; left: 0; right: 0; top: var(--porch-top); opacity: 0; }
 .arriving .room { position: relative; z-index: 1; pointer-events: none; }
 .arriving .room :is(.trying-bar, header, .notes, .council, .side > *) { opacity: 0; }
@@ -476,7 +481,7 @@ mark { color: inherit; background: none; border-radius: 3px; box-decoration-brea
 
 /* Writing */
 dialog { color: var(--text); overscroll-behavior: contain; }
-dialog::backdrop { background: var(--shade); overscroll-behavior: contain; }
+dialog::backdrop { background: var(--shade); overflow: hidden; overscroll-behavior: contain; }
 /* Where a dialog lies is said for the closed one too: it is still on its way out then, and would
    jump to the top left corner. Safari also takes it off the top layer at once, hence the z-index. */
 .writer, .sheet { position: fixed; z-index: 40; }
@@ -559,10 +564,23 @@ dialog::backdrop { background: var(--shade); overscroll-behavior: contain; }
 .sheet-head h2:focus { outline: 0; }
 .sheet-head > .fig { margin: -3px 10px -3px -4px; }
 .sheet-head h2 { flex: 1; min-width: 0; font-size: 21px; line-height: 1.25; letter-spacing: -0.01em; }
-.grip { position: absolute; top: 7px; left: 50%; width: 34px; height: 4px; margin-left: -17px; border-radius: 2px; background: #d6c9ab; }
 .sheet-scroll { --gutter: 20px; display: grid; gap: 16px; align-content: start; min-height: 0; padding: 4px 20px 24px; overflow-y: auto; overscroll-behavior: contain; }
 .sheet-foot { flex: none; padding: 10px 16px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .sheet-foot:not(:has(*)) { display: none; }
+/* No scrollbar in a popup. Where there is more to read, that edge gets a line and a shadow; a
+   browser that can't tie those to the scrolling keeps its scrollbar. */
+@supports (timeline-scope: --popup) {
+  .sheet-body, .writer-page { timeline-scope: --popup; }
+  .sheet-scroll, .field textarea { scroll-timeline: --popup; scrollbar-width: none; }
+  :is(.edit, .replying) textarea { scrollbar-width: none; }
+  .sheet-body, .sheet-foot { position: relative; }
+  .sheet-head::after, .sheet-foot::before, .sheet-body:not(:has(> .sheet-foot > *))::after, .field::before, .field::after { content: ''; position: absolute; z-index: 3; left: 0; right: 0; height: 12px; opacity: 0; pointer-events: none; animation: more-there linear both; animation-timeline: --popup; }
+  .sheet-head::after, .field::before { top: 100%; border-top: 1px solid var(--bar); background: linear-gradient(rgb(53 40 22 / 0.13), transparent); animation-range: 0 20px; }
+  .field::before { top: 0; }
+  .sheet-foot::before, .sheet-body::after, .field::after { bottom: 100%; border-bottom: 1px solid var(--bar); background: linear-gradient(transparent, rgb(53 40 22 / 0.13)); animation-direction: reverse; animation-range: calc(100% - 20px) 100%; }
+  .sheet-body::after, .field::after { bottom: 0; }
+  @keyframes more-there { to { opacity: 1; } }
+}
 .sheet-scroll:last-child { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
 .sheet .plate-scene { height: 168px; margin: 0 -20px; border-top: 1px solid var(--line); }
 .sheet h3 { margin-top: 4px; color: var(--soft); font: 600 14px/1.4 var(--sans); letter-spacing: 0; }
@@ -820,9 +838,8 @@ body:has(.world)::before { display: none; }
 
 /* More room: people and question on the left, a board of notes on the right */
 @media (min-width: 760px) {
-  .sheet { inset: 0; margin: auto; height: fit-content; width: min(100% - 48px, 520px); max-height: min(86dvh, 780px); }
+  .sheet { inset: 0; margin: auto; height: fit-content; width: min(100% - 48px, 520px); max-height: min(100dvh - 48px, 780px); }
   .sheet-body { border: 1.6px solid var(--stroke); border-radius: 20px; }
-  .grip { display: none; }
   .sheet-head { touch-action: auto; }
   .writer { margin: auto; width: min(100% - 48px, 660px); height: min(560px, 80dvh); border-radius: 22px; }
   .writer-page { height: 100%; inset: 0; }
@@ -1233,6 +1250,7 @@ input[switch]:checked::before { translate: 20px; }
   .writer.reveal[open]::after { content: ''; position: absolute; inset: 0; background: var(--ink); pointer-events: none; animation: clear calc(0.3s * var(--brisk)) calc(0.06s * var(--brisk)) ease-out forwards; }
   @keyframes open { from { clip-path: circle(26px at var(--from-x) var(--from-y)); } to { clip-path: circle(150vmax at var(--from-x) var(--from-y)); } }
   @keyframes clear { to { opacity: 0; } }
+  html:has(.room) { transition: background-color calc(0.24s * var(--brisk)); }
   .writer::backdrop, .sheet::backdrop { transition: opacity calc(0.24s * var(--brisk)), overlay calc(0.24s * var(--brisk)) allow-discrete, display calc(0.24s * var(--brisk)) allow-discrete; opacity: 0; }
   .writer[open]::backdrop, .sheet[open]::backdrop { opacity: 1; }
   @starting-style { .writer[open]::backdrop, .sheet[open]::backdrop { opacity: 0; } }

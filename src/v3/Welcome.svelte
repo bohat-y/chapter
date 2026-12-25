@@ -25,11 +25,12 @@
   let input = $state(null);
   let door = $state(null);
   let going = $state(false); // the scene has taken over; the form steps aside
+  let kept = 0; // the notebook behind it keeps room for a scrollbar; the scene stays as wide as it was
   let since = 0;
 
   // The arch fills whatever the form leaves free, also with the keyboard up. Once you knock it
   // moves to the middle of the whole screen.
-  let wide = $state(0), tall = $state(0), top = $state(0), screenWide = $state(0), screenTall = $state(0);
+  let wide = $state(0), tall = $state(0), top = $state(0), screenWide = $state(0), screenTall = $state(0), pageTall = $state(0), formTall = $state(0);
   let stage = $state.raw(), page = $state.raw(), form = $state.raw();
   // Only an invitation has a line above the sign.
   const high = step === 'join' ? 540 : 508;
@@ -41,8 +42,9 @@
     const k = Math.min(screenWide / 390, (screenTall - 24) / high, 1.3);
     return { k, x: (screenWide - 390 * k) / 2, y: (screenTall - high * k) / 2 - (540 - high) * k };
   });
+  // The stage sits in the middle, so it moves with anything that changes height, also when it stays as tall itself.
   $effect(() => {
-    void tall;
+    void [tall, pageTall, formTall];
     top = stage?.offsetTop ?? 0;
   });
 
@@ -62,6 +64,7 @@
   function begin() {
     since = performance.now();
     page.style.setProperty('--porch-top', `${form.offsetTop}px`);
+    kept = screenWide;
     going = true;
     circle.arriving = true;
     document.documentElement.classList.add('arriving');
@@ -138,11 +141,11 @@
 <svelte:window bind:innerHeight={screenTall} onpageshow={(e) => e.persisted && location.reload()} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="welcome" class:going bind:this={page} bind:clientWidth={screenWide} onclick={hurry}>
+<div class="welcome" class:going style:width={going ? `${kept}px` : null} bind:this={page} bind:clientWidth={screenWide} bind:clientHeight={pageTall} onclick={hurry}>
   <div class="stage" style="--high: {high}" bind:this={stage} bind:clientWidth={wide} bind:clientHeight={tall}></div>
   {#if wide}<Door bind:this={door} {...spot} moving={going} {sign} {seats} ajar={step === 'hello'} kicker={step === 'join' ? 'You’re invited to' : ''} greeting={step === 'start' ? 'Come in!' : `Come in, ${typed || 'friend'}!`} />{/if}
 
-  <main class="porch" bind:this={form} inert={going}>
+  <main class="porch" bind:this={form} bind:clientHeight={formTall} inert={going}>
     <p class="sr" role="status">{going ? 'Opening the door…' : ''}</p>
     {#if step === 'hello'}
       <h1>Take notes together, while you talk</h1>
