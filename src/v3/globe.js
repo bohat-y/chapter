@@ -15,7 +15,17 @@ const EYE = [1.05, 6.4]; // how far above the globe's middle you look from, and 
 export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () => 1, room, start = { lat: 20, lon: 10 } } = {}) {
   const brush = painter(canvas);
   if (!brush) return null;
-  const parts = { planet: buildPlanet(bytes(LAND)), clouds: buildClouds(), meridian: meridian(), cradle: cradle(), hoop: hoop(sunVector()), foot: foot() };
+  const parts = { clouds: buildClouds(), meridian: meridian(), cradle: cradle(), foot: foot() };
+  // Night and the sun follow the clock for as long as the map is open.
+  const OFTEN = 6e5;
+  let told = 0;
+  function tell() {
+    const now = new Date();
+    told = +now;
+    parts.planet = buildPlanet(bytes(LAND));
+    parts.hoop = hoop(sunVector(now), sunVector(new Date(told + 91 * 864e5), now));
+  }
+  tell();
   const wheels = train();
 
   const camera = { lat: start.lat, lon: start.lon, zoom: 1 };
@@ -65,14 +75,14 @@ export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () =>
   function draw(now) {
     if (brush.lost()) return;
     const { whole, ring, poles, globe, eye } = place(), s = scale(), r = size.radius;
-    const list = [[parts.planet, globe], [parts.hoop, globe], [parts.meridian, poles], [parts.cradle, ring], [parts.foot, whole]];
+    const list = [[parts.planet, globe, 'planet'], [parts.hoop, globe, 'hoop'], [parts.meridian, poles], [parts.cradle, ring], [parts.foot, whole]];
     for (const w of wheels) list.push([w.shape, M.all(whole, M.move(w.x, w.y, w.z), M.ry(w.turned(camera.lon * RAD)))]);
     const light = { dark: 0.72, blur: 1.6, push: 0.02 * s };
     brush.clear();
     brush.lamp([...list, [parts.clouds, M.mul(poles, M.ry((drift - camera.lon) * RAD))]], lampAt([size.x, -size.y - 0.35 * r, 0], 2.1 * r, 2.3 * r, 3.6 * r), 1024);
     brush.blob(M.all(whole, M.move(0.62, -0.3, -1.04), M.size(3.7)), eye, 0.2); // its shadow on the wall
     brush.mesh(parts.table, whole, eye, light);
-    for (const [shape, at] of list) brush.mesh(shape, at, eye, light);
+    for (const [shape, at, live] of list) brush.mesh(shape, at, eye, { ...light, live });
     brush.mesh(parts.clouds, M.mul(poles, M.ry((drift - camera.lon) * RAD)), eye, { ...light, dark: 0.3 });
     onFrame?.(now);
   }
@@ -117,6 +127,7 @@ export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () =>
       if (Math.abs(swing) + Math.abs(swung) > 0.002) moving = true;
       else swing = swung = 0;
     }
+    if (!drag && !flight && Date.now() - told >= OFTEN) tell();
     draw(now);
     if (moving && !document.hidden) wake();
     else {
@@ -126,6 +137,7 @@ export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () =>
   }
   const wake = () => (raf ||= requestAnimationFrame(frame));
   brush.again = wake;
+  const clock = setInterval(wake, OFTEN);
 
   // Dragging: the ground follows the finger, and keeps going a little when let go.
   const down = (e) => {
@@ -193,6 +205,7 @@ export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () =>
     },
     destroy() {
       cancelAnimationFrame(raf);
+      clearInterval(clock);
       listeners.abort();
       observer.disconnect();
       brush.end();

@@ -6,7 +6,7 @@
 - **Bible verses** open where you write them: "John 3:16", "1 Cor 13:4-7", "Ps 23 (KJV)". Four public-domain versions are built in: World English Bible, King James, American Standard and Bible in Basic English.
 - **Gatherings** in a month calendar: one day, every week or several days in a row, with a time, a place and who is coming. Add one to your own calendar, or start one from a photo of a question sheet.
 - **Library.** Past gatherings become books, one for each month.
-- **World map.** How many groups are active in each country. Any member can take their group off it in Settings.
+- **World map.** How many groups are active in each country. Any member can take their group off it in Settings. The globe shows where it is day and night now, with a small sun over the place where it is midday.
 - **Shared screen** for showing the question to the whole room.
 - **Your data is yours.** Export the whole notebook with its photos, and import it again.
 - **Ideas and problems.** Anyone can write to the people who make Chapter, from Settings and without an account.

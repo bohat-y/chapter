@@ -73,16 +73,21 @@ export function cradle() {
   lathe(s, [[0.03, 1.25], [0.022, 1.27]], 10, DEEP);
   return s.done(true);
 }
-// The sun's yearly path, a thin hoop that travels with the ground under it. `sun` points to
-// where it is noon now; a bead sits there.
-export function hoop(sun) {
+// The sun's yearly path, a thin hoop that travels with the ground under it. The small sun is where
+// it is noon now; `later` is a place further along the path, which gives the hoop its tilt.
+export function hoop(sun, later) {
   const s = shape(13, FINE);
-  // Stand the hoop so that it passes over that place, as level as it can.
-  const up = [-sun[0] * sun[1], 1 - sun[1] * sun[1], -sun[2] * sun[1]], l = Math.hypot(...up), n = up.map((v) => v / l);
-  const side = [n[1] * sun[2] - n[2] * sun[1], n[2] * sun[0] - n[0] * sun[2], n[0] * sun[1] - n[1] * sun[0]];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const up = cross(sun, later), l = Math.hypot(...up), n = up.map((v) => v / l), side = cross(n, sun);
   const lay = ([x, y, z]) => [0, 1, 2].map((k) => sun[k] * y + side[k] * x + n[k] * z);
   band(s, 1.035, 1.05, 0.03, 84, BRASS, lay);
-  s.lump(...sun.map((v) => v * 1.05), 0.042, SUN);
+  const middle = sun.map((v) => v * 1.055);
+  s.lump(...middle, 0.055, SUN);
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * TAU, out = side.map((v, i) => v * Math.cos(a) + n[i] * Math.sin(a)), across = cross(sun, out);
+    const p = (r, w, h) => middle.map((v, i) => v + out[i] * r + across[i] * w + sun[i] * h);
+    s.cap([p(0.064, -0.016, 0), p(0.064, 0, -0.014), p(0.064, 0.016, 0), p(0.064, 0, 0.014)], p(0.118, 0, 0), SUN);
+  }
   return s.done(true);
 }
 // Where the foot stands, and how far below the globe's middle its front edge is seen.

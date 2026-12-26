@@ -184,12 +184,13 @@ export function buildClouds(count = 13) {
   return new Float32Array(out);
 }
 
-// Where the sun stands overhead, good to about a degree.
-export function sunVector(date = new Date()) {
-  const dayOfYear = (Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) - Date.UTC(date.getUTCFullYear(), 0, 0)) / 864e5;
-  const declination = -23.44 * Math.cos(((dayOfYear + 10) / 365.25) * 2 * Math.PI);
-  const hours = date.getUTCHours() + date.getUTCMinutes() / 60;
-  const b = ((dayOfYear - 81) / 364) * 2 * Math.PI;
-  const equation = (9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b)) / 60;
-  return toVector(declination, -15 * (hours + equation - 12));
+// Where the sun stands overhead. Its path through the year, as it lies over the ground `now`, is the
+// same with another `day`.
+const TILT = 23.44 * RAD;
+const since = (date) => date.getTime() / 864e5 - 10957.5; // days from noon on 1 January 2000
+export function sunVector(day = new Date(), now = day) {
+  const d = since(day), g = (357.53 + 0.9856 * d) * RAD;
+  const along = (280.46 + 0.98565 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD;
+  const turned = 280.46 + 360.98564737 * since(now);
+  return toVector(Math.asin(Math.sin(TILT) * Math.sin(along)) / RAD, Math.atan2(Math.cos(TILT) * Math.sin(along), Math.cos(along)) / RAD - turned);
 }
