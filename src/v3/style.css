@@ -339,7 +339,9 @@ textarea.input { resize: none; line-height: 1.45; }
 :root:has(.dock) { --dock: 64px; }
 :root:has(.dock) :is(.room, .page, .lib-app, .folio) { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
 /* While you type, the room above the keyboard is for what you type. */
-@media (pointer: coarse) { :root:has(.page :is(input, textarea):focus, .folio .input:focus) .dock { display: none; } }
+@media (pointer: coarse) { :root:has(.page :is(input, textarea):focus, .folio .input:focus) .dock { visibility: hidden; transition-delay: 0s; } }
+/* Back a moment later: tapping Send ends the typing, and the bar must not come up under that finger. */
+.dock { transition: visibility 0s 0.4s; }
 :root:has(.dock) .world-card { margin-bottom: calc(76px + env(safe-area-inset-bottom)); }
 
 
