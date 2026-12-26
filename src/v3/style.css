@@ -548,7 +548,8 @@ dialog::backdrop { background: var(--shade); overflow: hidden; overscroll-behavi
 .field.marking textarea { pointer-events: none; caret-color: transparent; }
 .field.marking .field-back { pointer-events: auto; }
 .field textarea::selection { background: rgb(41 61 53 / 0.2); }
-.marks.floating { position: sticky; z-index: 2; bottom: 0; flex-wrap: wrap; justify-content: space-between; gap: 10px 14px; margin: 0 -6px; padding: 10px 14px 12px; border-radius: 14px; background: var(--sunk); }
+/* `auto`: with a least height of its own, a long note would squeeze it to that. */
+.marks.floating { position: sticky; z-index: 2; bottom: -14px; min-height: auto; flex-wrap: wrap; justify-content: space-between; gap: 10px min(14px, 2.2vw); margin: 0 -6px; padding: 10px 14px 12px; border-radius: 14px; background: var(--sunk); box-shadow: 0 0 0 1px var(--line), 0 4px 16px rgb(53 40 22 / 0.18); }
 .marks p { flex: 1 0 100%; color: var(--ink); font-weight: 600; line-height: 1.35; }
 .marks small { display: block; color: var(--soft); font-size: 13px; font-weight: 400; }
 .dot[aria-pressed='true'] { outline: 2px solid var(--ink); outline-offset: 3px; }
