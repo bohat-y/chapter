@@ -1,0 +1,19 @@
+/* privacy.html and terms.html: a sheet of the same paper, readable without the app. */
+@import '@fontsource-variable/dm-sans';
+@import '@fontsource-variable/fraunces/opsz.css';
+* { box-sizing: border-box; }
+html { background: #efe6d3; color: #2c2a26; font: 17px/1.6 'DM Sans Variable', system-ui, sans-serif; text-size-adjust: 100%; -webkit-text-size-adjust: 100%; }
+body { display: grid; width: min(100%, 700px); min-height: 100dvh; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom)); grid-template-rows: auto 1fr auto; gap: 18px; }
+a { color: #8a4145; font-weight: 600; text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid #8a4145; outline-offset: 3px; border-radius: 4px; }
+header a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: #293d35; font: 500 21px/1 'Fraunces Variable', Georgia, serif; text-decoration: none; }
+header svg { width: 34px; }
+main { align-self: start; padding: 34px clamp(20px, 6vw, 48px) 40px; border: 1px solid #dfd2b6; border-radius: 20px; background: #fffdf7; box-shadow: 0 1px 0 #e6dcc4; }
+h1, h2 { margin: 0; color: #293d35; line-height: 1.2; text-wrap: balance; }
+h1 { font: 500 clamp(30px, 7vw, 38px)/1.15 'Fraunces Variable', Georgia, serif; letter-spacing: -0.015em; }
+h2 { margin: 30px 0 4px; font-size: 18px; font-weight: 650; }
+p { margin: 0; }
+.draft { margin: 18px 0 0; padding: 13px 16px 14px; border-radius: 13px; background: #efe7d5; color: #4f4c43; font-size: 16px; line-height: 1.5; }
+.draft b { color: #293d35; }
+footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 26px; font-size: 15.5px; }
+footer a { display: inline-flex; align-items: center; min-height: 44px; }

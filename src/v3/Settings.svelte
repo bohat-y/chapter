@@ -20,7 +20,8 @@
   import Bust from './Bust.svelte';
   import Thing from './Thing.svelte';
   import Groups from './Groups.svelte';
-  import Idea from './Idea.svelte';
+  import Help from './Help.svelte';
+  import About from './About.svelte';
   import Devices from './Devices.svelte';
   let { wide, onperson, oninvite } = $props();
 
@@ -31,8 +32,8 @@
   const feedKey = `chapter.feed.${room}.${identity.id}`;
   let feed = $state(storage.get(feedKey, ''));
 
-  const TITLES = { you: 'Your name and picture', groups: 'Switch or add a group', group: 'Group name and people', notebook: 'Export or import notebook', bin: 'Deleted and hidden notes', feed: 'RSS / Atom feed', reading: 'Reading and writing', bible: 'Bible version', motion: 'Look and animation', device: 'Use on another device', about: 'About Chapter', idea: 'Ideas and problems' };
-  const SIGNS = { group: 'people', notebook: 'export', bin: 'trash', feed: 'link', reading: 'text', bible: 'book', motion: 'spark', groups: 'tiles', about: 'arch', idea: 'reply', device: 'devices' };
+  const TITLES = { you: 'Your name and picture', groups: 'Switch or add a group', group: 'Group name and people', notebook: 'Export or import notebook', bin: 'Deleted and hidden notes', feed: 'RSS / Atom feed', reading: 'Reading and writing', bible: 'Bible version', motion: 'Look and animation', device: 'Use on another device', help: 'Help & feedback', about: 'About Chapter' };
+  const SIGNS = { group: 'people', notebook: 'export', bin: 'trash', feed: 'link', reading: 'text', bible: 'book', motion: 'spark', groups: 'tiles', about: 'arch', help: 'question', device: 'devices' };
   // Places of their own, only listed here on a phone. A computer has them in its menu.
   const PLACES = { present: ['screen', 'Big screen'], map: ['globe', 'World map'] };
   const BUILD = __BUILD__;
@@ -56,8 +57,8 @@
     ]],
     ['Chapter', [
       ...(wide ? [] : [['map', '']]),
+      ['help', ''],
       ['about', BUILD.version],
-      ['idea', ''],
     ]],
   ]);
 
@@ -411,21 +412,10 @@
               </div>
 
             {:else if shown === 'about'}
-              <div class="plate-scene"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#293d35" /><path d="M12 30V17a8 8 0 0 1 16 0v13M17 30V18a3 3 0 0 1 6 0v12" fill="none" stroke="#f3d79f" stroke-width="2" /></svg></div>
-              <div class="folio-body">
-                <p>One shared page for people who meet and talk. Everyone writes on their own phone, and the notes are still there next time.</p>
-                <p>There are no accounts. Whoever has your group’s link can read it and write in it.</p>
-                <dl class="card facts">
-                  <div><dt>Version</dt><dd>{BUILD.version}</dd></div>
-                  {#if BUILD.on}<div><dt>Updated</dt><dd>{fmt(BUILD.on, { day: 'numeric', month: 'long', year: 'numeric' })}</dd></div>{/if}
-                  {#if BUILD.from}<div><dt>Build</dt><dd>{BUILD.from}</dd></div>{/if}
-                </dl>
-              </div>
+              <About build={BUILD} />
 
-            {:else if shown === 'idea'}
-              <div class="folio-body">
-                <Idea {device} build={BUILD} />
-              </div>
+            {:else if shown === 'help'}
+              <Help {wide} {device} build={BUILD} />
 
             {:else if shown === 'device'}
               <Devices {wide} />

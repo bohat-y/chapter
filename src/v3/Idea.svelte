@@ -4,22 +4,25 @@
   import { tick } from 'svelte';
   import { storage } from '../session.js';
   import { icon } from './icons.js';
+  import { calm } from './taste.svelte.js';
   let { device, build } = $props();
   const uid = $props.id();
   const DRAFT = 'chapter.idea', MOST = 2000;
 
   const kept = storage.get(DRAFT) ?? {};
-  let kind = $state(kept.kind === 'problem' ? 'problem' : 'idea');
+  let kind = $state(['idea', 'problem'].includes(kept.kind) ? kept.kind : ''); // the form unfolds once you choose
   let body = $state(kept.body ?? '');
   let email = $state(kept.email ?? '');
   let wrong = $state.raw({}); // { body, email, sending }
   let busy = $state(false);
   let sent = $state(false);
-  let text = $state(), address = $state(), thanks = $state();
+  let form = $state(), choices = $state(), text = $state(), address = $state(), thanks = $state();
 
   $effect(() => {
     storage.set(DRAFT, body || email ? { kind, body, email } : null);
   });
+  // The rest of the form comes up below what you chose, so make sure it can be seen.
+  const unfolded = () => tick().then(() => form.scrollIntoView({ block: 'nearest', behavior: calm() ? 'instant' : 'smooth' }));
   async function send(e) {
     e.preventDefault();
     if (busy) return;
@@ -37,7 +40,7 @@
       const response = await fetch('/api/ideas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, body, email, device, version: build.version, revision: build.commit }) });
       if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'It couldn’t be sent just now. Please try again in a moment.');
       body = email = '';
-      kind = 'idea';
+      kind = '';
       sent = true;
       await tick();
       thanks.focus();
@@ -50,7 +53,7 @@
   async function again() {
     sent = false;
     await tick();
-    text.focus();
+    choices.querySelector('input').focus();
   }
 </script>
 
@@ -61,11 +64,11 @@
     <button type="button" class="btn" onclick={again}>Send another one</button>
   </div>
 {:else}
-  <form class="idea" novalidate onsubmit={send}>
-    <p class="sees">This goes to the people who make Chapter, not to your group.</p>
-    <fieldset class="label"><legend class="sr">What is it?</legend>
-      <div class="seg">{#each [['idea', 'An idea'], ['problem', 'A problem']] as [value, says]}<label><input type="radio" name="kind" {value} bind:group={kind} />{says}</label>{/each}</div>
+  <form class="idea" novalidate onsubmit={send} bind:this={form}>
+    <fieldset class="picks" bind:this={choices}><legend class="sr">What do you want to tell us?</legend>
+      {#each [['idea', 'light', 'Suggest an idea'], ['problem', 'alert', 'Report a problem']] as [value, sign, says]}<label class="pick"><input type="radio" name="kind" {value} bind:group={kind} onchange={unfolded} />{@html icon(sign)}{says}</label>{/each}
     </fieldset>
+    {#if kind}<div class="unfold">
     <div class="label">
       <label for="{uid}-body">{kind === 'idea' ? 'What would make Chapter better?' : 'What went wrong, and when?'}</label>
       <textarea class="input" id="{uid}-body" rows="5" maxlength={MOST} required bind:this={text} bind:value={body} aria-invalid={!!wrong.body} aria-describedby="{uid}-body-about" oninput={() => (wrong = {})}></textarea>
@@ -78,6 +81,7 @@
     </div>
     {#if wrong.sending}<p class="problem" role="alert">{wrong.sending}</p>{/if}
     <button type="submit" class="btn primary block" disabled={busy}>{busy ? 'Sending…' : 'Send'}</button>
-    <p class="sees">We get what you write here, the app version and that you use a {device}. Not your name, your group or your notes.</p>
+    <p class="sees">Only we see this, not your group. We get what you write here, the app version and that you use a {device}. Not your name, your group or your notes.</p>
+    </div>{/if}
   </form>
 {/if}

@@ -1019,10 +1019,6 @@ body:has(.world)::before { display: none; }
 .idea-sent > span .icon { width: 30px; height: 30px; }
 .idea-sent h3 { color: var(--ink); font: 500 23px/1.25 var(--serif); outline: none; }
 .idea-sent .btn { margin-top: 10px; }
-.facts { margin: 0; font-size: 16px; }
-.facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 13px 16px; }
-.facts dt { color: var(--soft); }
-.facts dd { margin: 0; color: var(--ink); font-weight: 550; text-align: right; -webkit-user-select: text; user-select: text; }
 
 /* Buttons that lead to a page, in one card per kind. */
 .part { margin: 20px 20px 7px; overflow: hidden; color: var(--soft); font: 600 14px/1.4 var(--sans); letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
@@ -1036,6 +1032,33 @@ body:has(.world)::before { display: none; }
 .way-sign { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--sunk); }
 .way-sign .icon { width: 20px; height: 20px; }
 .way:active:not(.here) { background: var(--sunk); }
+/* A place kept free: to be seen, not pressed. */
+.soon { margin: 0; color: var(--soft); }
+.soon .way-sign { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.tag { flex: none; padding: 3px 9px 4px; border-radius: 9px; background: var(--sunk); color: var(--soft); font-size: 13px; font-weight: 600; line-height: 1.3; }
+/* Help and About: short lists under small headings. */
+.folio .hub { gap: 8px; padding-inline: 14px; }
+.hub > .part { margin: 14px 6px 0; }
+.hub > .part:first-child { margin-top: 0; }
+.hub > p { margin: 0 6px; }
+.version { padding: 16px 0 6px; color: var(--soft); font-size: 14px; line-height: 1.6; text-align: center; -webkit-user-select: text; user-select: text; }
+details + details { border-top: 1px solid var(--line); }
+details > summary.way { list-style: none; cursor: pointer; }
+details > summary.way::-webkit-details-marker { display: none; }
+details > summary .icon { margin-left: 0; }
+details[open] > summary .icon { rotate: 180deg; }
+details > p { padding: 0 16px 16px; font-size: 15.5px; line-height: 1.5; }
+details .link { font-size: inherit; }
+.picks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pick { position: relative; display: grid; place-items: center; align-content: center; gap: 5px; min-height: 78px; padding: 10px 6px; border: 1px solid #dfd2b6; border-radius: 16px; background: var(--raised); box-shadow: 0 1px 0 #e6dcc4; color: var(--ink); font-size: 16px; font-weight: 550; line-height: 1.25; text-align: center; cursor: pointer; }
+@media (max-width: 350px) { .pick { font-size: 15px; } }
+.pick input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.pick .icon { width: 23px; height: 23px; }
+.pick:has(:checked) { border-color: var(--ink); background: var(--ink); color: var(--on-ink); box-shadow: none; }
+.pick:has(:focus-visible) { outline: 2px solid var(--wine); outline-offset: 2px; }
+.unfold { display: grid; gap: 18px; }
+.unfold > .sees, .unfold .label > label { padding: 0 6px; }
+.hub .idea { gap: 18px; scroll-margin: 70px 0 calc(var(--dock, 0px) + 20px); }
 .way:focus-visible { outline-offset: -3px; border-radius: 14px; }
 .way:not(:has(.way-sign)) { padding-left: 16px; }
 .way[aria-current] { background: var(--ink); color: var(--on-ink); }
@@ -1151,6 +1174,9 @@ input[switch]:checked::before { translate: 20px; }
 .spread .page-about .plate-scene { height: 118px; }
 .spread .contents .plate-scene { height: 88px; }
 .spread .contents .plate-scene > * { zoom: 0.76; }
+.spread .hub { padding-inline: 38px 34px; }
+.spread .hub > .part { margin: 14px 6px 0; }
+.spread .hub > .part:first-child { margin-top: 0; }
 .spread .logo { width: 72px; }
 .spread .part { margin: 11px 34px 5px 26px; }
 .spread .contents .way { min-height: 41px; padding-block: 3px; }

@@ -27,6 +27,7 @@ export default defineConfig(({ command, mode }) => {
   const addresses = phone ? Object.values(networkInterfaces()).flat().filter(a => a?.family === 'IPv4' && !a.internal).map(a => a.address) : [];
   return {
     plugins: [svelte(), cloudflare()],
+    environments: { client: { build: { rollupOptions: { input: ['index.html', 'privacy.html', 'terms.html'] } } } },
     server: { host: phone ? '0.0.0.0' : '127.0.0.1', port: 4174, strictPort: true, allowedHosts: ['.trycloudflare.com'] },
     define: { __NETWORK_ADDRESSES__: JSON.stringify(addresses), __BUILD__: JSON.stringify(build(command, mode)) },
   };
