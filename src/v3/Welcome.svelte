@@ -118,11 +118,7 @@
       await circle.arrive(to, async (enter) => {
         company = circle.members.filter((m) => m.id !== identity.id && m.name !== 'You');
         who = { ...who, ...look(circle.me), name: circle.me.name };
-        if (show) {
-          await knocked;
-          await door.open();
-        }
-        await walkIn(enter);
+        await walkIn(enter, knocked);
       });
       circle.stir(identity.id, 'hop');
     } catch {
@@ -152,10 +148,15 @@
     circle.arriving = false;
     document.documentElement.classList.remove('arriving', 'landing');
   }
-  // The notebook is put behind the scene while you walk in; then the scene goes.
-  async function walkIn(enter) {
-    if (going) await door.enter(() => flushSync(enter));
-    else enter();
+  // The notebook is put behind the scene while the doors are still shut and nothing moves, so
+  // nothing stutters on the way in; then the scene goes.
+  async function walkIn(enter, knocked) {
+    await knocked;
+    if (going) {
+      flushSync(enter);
+      if (knocked) await door.open();
+      await door.enter();
+    } else enter();
     over();
     onin();
   }
@@ -181,16 +182,8 @@
     const show = !calm();
     if (show) begin();
     const knocked = show ? door.knock() : null;
-    const opened = async () => {
-      if (!show) return;
-      await knocked;
-      await door.open();
-    };
     try {
-      const reveal = async (enter) => {
-        await opened();
-        await walkIn(enter);
-      };
+      const reveal = (enter) => walkIn(enter, knocked);
       if (step === 'start') await circle.start(typed, persona, circleName.trim(), reveal);
       else await circle.join(typed, persona, reveal);
       circle.stir(identity.id, 'hop');

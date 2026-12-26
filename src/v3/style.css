@@ -221,7 +221,8 @@ textarea.input { resize: none; line-height: 1.45; }
 .landing .room :is(.trying-bar, header, .notes, .side > :not(.council)) { opacity: 1; }
 .arriving :is(.council, .side) { z-index: 2; }
 .landing .welcome { background: none; }
-.arriving .dock { display: none; }
+.arriving:not(.landing) .dock { display: none; }
+.landing .dock { pointer-events: none; }
 @media (max-height: 700px) {
   .porch h1 { font-size: 23px; }
   .porch .lead { margin: 6px 0 14px; font-size: 15px; }
@@ -1297,14 +1298,20 @@ input[switch]:checked::before { translate: 20px; }
   @keyframes rustle { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(2deg); } }
   .leak { animation: leak calc(4s * var(--slow)) ease-in-out infinite; }
   @keyframes leak { 50% { opacity: 0.8; } }
-  .porch { transition: opacity calc(0.25s * var(--brisk)); }
+  .porch { transition: opacity calc(0.16s * var(--brisk)); }
   /* Once you knock, the door moves to the middle of the screen, also while the keyboard still slides away. */
-  .arch.moving { transition: transform calc(0.6s * var(--slow)) cubic-bezier(0.4, 0, 0.2, 1); }
-  .landing .room :is(.trying-bar, header, .notes) { transition: opacity calc(0.4s * var(--slow)) calc(0.2s * var(--slow)) ease-out; }
+  .arch.moving { transition: transform calc(0.42s * var(--slow)) cubic-bezier(0.25, 0.7, 0.2, 1); }
+  .landing .room :is(.trying-bar, header, .notes) { transition: opacity calc(0.26s * var(--slow)) calc(0.17s * var(--slow)) ease-out; }
   /* The question is laid out once the table stands. */
-  .landing .room .side > :not(.council) { transition: opacity calc(0.2s * var(--slow)) calc(0.44s * var(--slow)) ease-out; }
-  /* While you walk, nothing in the picture is redrawn. */
-  .walking :is(.steam, .flame, circle.flicker), .walking li:not(.you) .fig-all { animation-play-state: paused; }
+  .landing .room .side > :not(.council) { transition: opacity calc(0.2s * var(--slow)) calc(0.26s * var(--slow)) ease-out; }
+  /* From the first knock on, small things that would have to be redrawn in every frame hold still. */
+  .arriving :is(.steam, .flame, circle.flicker), .arriving .room .fig-all { animation-play-state: paused; }
+  /* On an empty page you come up from behind the line once you have sat down, not twice at a time. */
+  .arriving .ledge .fig { visibility: hidden; }
+  .arriving .ledge :is(.fig, .fig *) { animation-name: none; }
+  .landing .dock { animation: dock-in calc(0.3s * var(--slow)) calc(0.12s * var(--slow)) cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+  @keyframes dock-in { from { transform: translateY(calc(100% + 34px)); } }
+  .party .fig.hop .fig-all { animation-duration: calc(0.5s * var(--slow)); }
 
   /* A note that arrives makes its own room, and its author hops. */
   .note.fresh { animation: settle calc(0.5s * var(--slow)) var(--glide); }

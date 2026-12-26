@@ -3,9 +3,12 @@
   // doors. Inside: this group's people around a table, with a seat kept for you.
   // The parent directs it: knock() → open() → enter(). Tapping hurries it along.
   //
+  // It has to feel quick: every part starts fast and settles softly, and the next one begins
+  // before the last has come to rest. In all about a second and a half.
+  //
   // Everything that moves is a layer of its own that only slides, turns, grows or fades, so
-  // the graphics chip moves it alone. Nothing is repainted on the way, and the notebook can be
-  // built behind the scene (`mount`) while you walk in.
+  // the graphics chip moves it alone. Nothing is repainted on the way.
+  import { flushSync } from 'svelte';
   import { lasts } from './taste.svelte.js';
   import Figure from './Figure.svelte';
   import Thing from './Thing.svelte';
@@ -13,7 +16,7 @@
 
   let ring = $state.raw(), pair = $state.raw(), left = $state.raw(), right = $state.raw(), board = $state.raw();
   let leak = $state.raw(), dusk = $state.raw(), spill = $state.raw(), hello = $state.raw(), clock = $state.raw();
-  let inner = $state.raw(), outer = $state.raw(), scenery = $state.raw(), party = $state.raw();
+  let inner = $state.raw(), outer = $state.raw(), scenery = $state.raw(), party = $state.raw(), legs = $state.raw();
   // The room inside is drawn at the size it has once you are in: 1.5 times as large as from the porch.
   const NEAR = 1.5;
   const pitch = $derived((seats.length > 3 ? 62 : 74) * NEAR);
@@ -25,7 +28,6 @@
   let looking = $state(false); // the people inside heard you
   let glad = $state(false);
   let seated = $state(false);
-  let walking = $state(false);
 
   const STONES = [
     ['M65 302L43 302A152 152 0 0 1 52.2 250L72.8 257.5A130 130 0 0 0 65 302Z', '#d8c6a2'], ['M72.8 257.5L52.2 250A152 152 0 0 1 78.6 204.3L95.4 218.4A130 130 0 0 0 72.8 257.5Z', '#e2d3b4'],
@@ -59,14 +61,14 @@
     live = [];
     hurry = false;
     for (const hit of [0, 1]) {
-      run(ring, [{ transform: 'scaleY(1)', easing: 'cubic-bezier(.2,.7,.4,1)' }, { transform: 'scaleY(.3)', offset: 0.58, easing: 'cubic-bezier(.7,0,1,.7)' }, { transform: 'scaleY(1.05)', offset: 0.86 }, { transform: 'scaleY(1)' }], { duration: 300 });
-      await wait(258);
+      run(ring, [{ transform: 'scaleY(1)', easing: 'cubic-bezier(.2,.7,.4,1)' }, { transform: 'scaleY(.3)', offset: 0.45, easing: 'cubic-bezier(.7,0,1,.7)' }, { transform: 'scaleY(1.05)', offset: 0.75 }, { transform: 'scaleY(1)' }], { duration: 150 });
+      await wait(110);
       try { navigator.vibrate?.(14); } catch {}
-      run(pair, [{ transform: 'none' }, { transform: 'translate(-1.6px, 0.6px)', offset: 0.3 }, { transform: 'translate(0.9px, 0)', offset: 0.65 }, { transform: 'none' }], { duration: 190 });
-      run(board, [{ rotate: '0deg' }, { rotate: `${hit ? -1.6 : 1.8}deg` }, { rotate: '-.6deg' }, { rotate: '0deg' }], { duration: 520 });
-      run(leak, [{ opacity: 0.5 }, { opacity: 0.95 }, { opacity: 0.5 }], { duration: 300 });
-      run(words[hit], [{ opacity: 0, transform: 'translate(0, 8px) scale(.6)' }, { opacity: 1, transform: 'none', offset: 0.28, easing: 'linear' }, { opacity: 1, transform: 'translate(3px, -5px)', offset: 0.6 }, { opacity: 0, transform: 'translate(7px, -16px)' }], { duration: 860 });
-      await wait(hit ? 60 : 130);
+      run(pair, [{ transform: 'none' }, { transform: 'translate(-1.6px, 0.6px)', offset: 0.3 }, { transform: 'translate(0.9px, 0)', offset: 0.65 }, { transform: 'none' }], { duration: 140 });
+      run(board, [{ rotate: '0deg' }, { rotate: `${hit ? -1.6 : 1.8}deg` }, { rotate: '-.6deg' }, { rotate: '0deg' }], { duration: 400 });
+      run(leak, [{ opacity: 0.5 }, { opacity: 0.95 }, { opacity: 0.5 }], { duration: 180 });
+      run(words[hit], [{ opacity: 0, transform: 'translate(0, 8px) scale(.6)' }, { opacity: 1, transform: 'none', offset: 0.3, easing: 'linear' }, { opacity: 1, transform: 'translate(2px, -2px)', offset: 0.65 }, { opacity: 0, transform: 'translate(3px, -4px)' }], { duration: 230 });
+      await wait(hit ? 30 : 50);
     }
     looking = true;
   }
@@ -75,29 +77,29 @@
   export function reset() {
     for (const a of live) a.cancel();
     live = [];
-    looking = glad = seated = walking = false;
+    looking = glad = seated = false;
   }
 
   // One door turned on its hinge, seen from the middle of the doorway. Each carries its own
   // perspective, because nested 3D is where browsers disagree.
   const turned = (side, degrees) => `translate(${side * -130}px, -34px) perspective(620px) translate(${side * 130}px, 34px) rotateY(${side * degrees}deg)`;
-  // When cubic-bezier(.45,0,.2,1) has covered this much of the way.
+  // When cubic-bezier(.35,0,.15,1) has covered this much of the way.
   function moment(way) {
     let a = 0, b = 1, u = 0.5;
     for (let i = 0; i < 24; i++, u = (a + b) / 2) if (3 * (1 - u) * u * u + u ** 3 < way) a = u; else b = u;
-    return 3 * (1 - u) ** 2 * u * 0.45 + 3 * (1 - u) * u * u * 0.2 + u ** 3;
+    return 3 * (1 - u) ** 2 * u * 0.35 + 3 * (1 - u) * u * u * 0.15 + u ** 3;
   }
 
   export async function open() {
     // The latch gives, then the doors swing with their own weight.
     const swing = (side, over, rest) => [
-      { transform: turned(side, 0), easing: 'cubic-bezier(.3,.6,.6,1)' },
-      { transform: turned(side, 7), offset: 0.14, easing: 'cubic-bezier(.45,0,.2,1)' },
-      { transform: turned(side, over), offset: 0.84, easing: 'ease-in-out' },
+      { transform: turned(side, 0), easing: 'ease-out' },
+      { transform: turned(side, 6), offset: 0.08, easing: 'cubic-bezier(.35,0,.15,1)' },
+      { transform: turned(side, over), offset: 0.74, easing: 'ease-in-out' },
       { transform: turned(side, rest) },
     ];
     // Past this angle we look at the other side of the door.
-    const flip = (over) => 0.14 + 0.7 * moment((78 - 7) / (over - 7));
+    const flip = (over) => 0.08 + 0.66 * moment((78 - 6) / (over - 6));
     const leaf = (el, side, over, rest, options) => {
       const [near, far] = el.children;
       const offset = flip(over);
@@ -106,63 +108,68 @@
       run(far, [{ opacity: 0 }, { opacity: 0, offset }, { opacity: 1, offset }, { opacity: 1 }], { ...options, easing: 'linear' });
     };
     // The light in the gap is gone before the doors show who sits behind them.
-    run(leak, [{ opacity: 0.6, transform: 'scaleX(1)' }, { opacity: 1, transform: 'scaleX(3)', offset: 0.5 }, { opacity: 0, transform: 'scaleX(8)' }], { duration: 420 });
-    run(dusk, [{ opacity: 1 }, { opacity: 0 }], { duration: 800, delay: 120 });
-    run(spill, [{ opacity: 0, transform: 'scaleY(.1)' }, { opacity: 1, transform: 'none' }], { duration: 900, delay: 160 });
-    for (const s of shades) run(s, [{ opacity: 0 }, { opacity: 0.34, offset: 0.5 }, { opacity: 0.12 }], { duration: 1200 });
-    leaf(left, -1, 117, 112, { duration: 1220, easing: 'linear' });
-    leaf(right, 1, 114, 110, { duration: 1280, delay: 60, easing: 'linear' });
-    await wait(430);
+    run(leak, [{ opacity: 0.6, transform: 'scaleX(1)' }, { opacity: 1, transform: 'scaleX(3)', offset: 0.5 }, { opacity: 0, transform: 'scaleX(8)' }], { duration: 170 });
+    run(dusk, [{ opacity: 1 }, { opacity: 0 }], { duration: 340, delay: 40 });
+    run(spill, [{ opacity: 0, transform: 'scaleY(.1)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 70 });
+    for (const s of shades) run(s, [{ opacity: 0 }, { opacity: 0.34, offset: 0.5 }, { opacity: 0.12 }], { duration: 560 });
+    leaf(left, -1, 117, 112, { duration: 560, easing: 'linear' });
+    leaf(right, 1, 114, 110, { duration: 590, delay: 30, easing: 'linear' });
+    run(hello, [{ opacity: 0, transform: 'translate(-50%, 14px) scale(.8)' }, { opacity: 1, transform: 'translate(-50%, -2px) scale(1.04)', offset: 0.6 }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 280, delay: 150 });
+    await wait(130);
     glad = true;
-    run(hello, [{ opacity: 0, transform: 'translate(-50%, 14px) scale(.8)' }, { opacity: 1, transform: 'translate(-50%, -2px) scale(1.04)', offset: 0.6 }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 400 });
-    await wait(620);
+    await wait(230);
   }
 
-  const frames = (n) => new Promise((done) => { const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); });
-  // You walk in and take your seat, and the table comes with you into the notebook.
-  const WALK = 1250;
-  export async function enter(mount) {
-    walking = true;
-    const step = { duration: WALK, easing: 'cubic-bezier(.5,0,.2,1)' };
+  // You walk in and take your seat, and the table goes with you to its place in the notebook,
+  // all in one movement. The notebook is there already, still clear as glass.
+  const WALK = 820, LIFT = 340; // the table leaves the floor while you are still walking
+  export async function enter() {
+    flushSync(() => (seated = true)); // the table is as tall as who sits at it, so before measuring
+    const step = { duration: WALK, easing: 'cubic-bezier(.3,0,.1,1)' };
     const wide = Math.max(3.4, (1.5 * innerWidth) / (260 * k));
-    run(hello, [{ opacity: ajar ? 0 : 1 }, { opacity: 0 }], { duration: 300, delay: 380 });
+    const table = document.querySelector('.room .council');
+    const fly = table && flight(table);
+    run(hello, [{ opacity: ajar ? 0 : 1 }, { opacity: 0 }], { duration: 200, delay: 200 });
     run(inner, [{ transform: `scale(${1 / NEAR})` }, { transform: 'scale(1)' }], step);
     run(outer, [{ transform: 'scale(1)' }, { transform: `scale(${wide})` }], step);
-    run(outer, [{ opacity: 1 }, { opacity: 0 }], { duration: 320, delay: WALK * 0.5 });
-    await wait(90);
-    seated = true;
-    await wait(640);
-    mount();
-    await frames(3); // the notebook has been laid out and painted, out of sight
-    await wait(230);
-    await land();
+    run(outer, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: WALK * 0.24 });
+    // The room is gone before the notebook shows, and the legs before they would cross it.
+    run(scenery, [{ opacity: 1 }, { opacity: 0 }], { duration: 180, delay: LIFT - 30 });
+    run(legs, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, delay: LIFT });
+    // The table in here and the table in there show the same people. One fades into the other
+    // while both travel the same way, so you see one table move.
+    run(table, [{ opacity: 0 }, { opacity: 1 }], { duration: 90, delay: WALK * 0.76 });
+    run(party, [{ opacity: 1 }, { opacity: 0 }], { duration: 90, delay: WALK * 0.82 });
+    if (fly) {
+      const way = { duration: WALK - LIFT, delay: LIFT, easing: 'cubic-bezier(.3,0,.1,1)' };
+      run(party, fly.party, way);
+      run(table, fly.table, way);
+    }
+    await wait(LIFT);
+    document.documentElement.classList.add('landing');
+    await wait(WALK - LIFT);
+    for (const move of table?.getAnimations() ?? []) move.cancel();
+    if (table) table.style.transformOrigin = '';
   }
 
-  // The table in here and the table in there show the same people. One fades into the other
-  // while both travel the same way, so you see one table move to its place.
-  async function land() {
-    const root = document.documentElement;
-    const table = document.querySelector('.room .council');
-    root.classList.add('landing');
-    run(scenery, [{ opacity: 1 }, { opacity: 0 }], { duration: 420, delay: 60 });
+  // From where the table in here will be drawn once you are in, to where it is in the notebook.
+  function flight(table) {
     const mine = [...party.querySelectorAll('li')].at(-1);
-    const theirs = [...(table?.querySelectorAll('.council-seats > li') ?? [])];
+    const theirs = [...table.querySelectorAll('.council-seats > li')];
     const same = theirs.find((li) => (seats.at(-1).you ? li.querySelector('.you') : li.dataset.who === seats.at(-1).id));
-    if (!same) {
-      run(party, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 });
-      return run(table, [{ opacity: 0 }, { opacity: 1 }], { duration: 480 });
-    }
+    if (!same) return null;
     const middle = (li) => { const r = li.getBoundingClientRect(), p = li.closest('.party, .council').querySelector('.plank').getBoundingClientRect(); return { x: r.left + r.width / 2, y: p.top, w: r.width }; };
-    const a = middle(mine), b = middle(same), box = table.getBoundingClientRect(), own = party.getBoundingClientRect();
-    const big = a.w / b.w, fly = { duration: 640, easing: 'cubic-bezier(.45,0,.12,1)' };
+    // Now it is still further off: measured in its own size, and put where it ends up.
+    const whole = inner.getBoundingClientRect(), own = party.getBoundingClientRect(), now = whole.width / inner.offsetWidth;
+    const m = middle(mine), b = middle(same), box = table.getBoundingClientRect();
+    const a = { x: x + (inner.offsetLeft + (m.x - whole.left) / now) * k, y: y + (inner.offsetTop + (m.y - whole.top) / now) * k, w: (m.w / now) * k };
+    const big = a.w / b.w;
     table.style.transformOrigin = `${b.x - box.left}px ${b.y - box.top}px`;
-    party.style.transformOrigin = `${(a.x - own.left) / k}px ${(a.y - own.top) / k}px`;
-    run(table, [{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
-    run(party, [{ opacity: 1 }, { opacity: 0 }], { duration: 190, delay: 90 });
-    run(party, [{ transform: 'none' }, { transform: `translate(${(b.x - a.x) / k}px, ${(b.y - a.y) / k}px) scale(${1 / big})` }], fly);
-    await run(table, [{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${big})` }, { transform: 'none' }], fly);
-    for (const move of table.getAnimations()) move.cancel();
-    table.style.transformOrigin = '';
+    party.style.transformOrigin = `${(m.x - own.left) / now}px ${(m.y - own.top) / now}px`;
+    return {
+      party: [{ transform: 'none' }, { transform: `translate(${(b.x - a.x) / k}px, ${(b.y - a.y) / k}px) scale(${1 / big})` }],
+      table: [{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${big})` }, { transform: 'none' }],
+    };
   }
 </script>
 
@@ -209,7 +216,7 @@
 {/snippet}
 {#snippet dim(hand, i)}<svg class="dim" bind:this={shades[i]} width="130" height="340" viewBox="0 0 130 340"><path d={ARCH[hand]} fill="#1d120a" /></svg>{/snippet}
 
-<div class="arch" class:ajar class:moving class:walking style="transform: translate({x}px, {y}px) scale({k})" aria-hidden="true">
+<div class="arch" class:ajar class:moving style="transform: translate({x}px, {y}px) scale({k})" aria-hidden="true">
   <i bind:this={clock}></i>
   <div class="inner" bind:this={inner}>
     <div class="scenery" bind:this={scenery}>
@@ -219,13 +226,13 @@
       <i class="floor"></i>
     </div>
     <div class="party" bind:this={party} style="--pitch: {pitch}px">
-      <svg class="legs" width="372" height="100" viewBox="0 0 372 100"><g stroke="#2f2a26" stroke-width="2" fill="#8a5a33"><path d="M28 0h22v98H28zM322 0h22v98h-22z" /></g></svg>
+      <svg class="legs" bind:this={legs} width="372" height="100" viewBox="0 0 372 100"><g stroke="#2f2a26" stroke-width="2" fill="#8a5a33"><path d="M28 0h22v98H28zM322 0h22v98h-22z" /></g></svg>
       <i class="plank"></i>
       <ul class="council-seats">
         {#each seats as s, i (s.id)}
           <li class:you={s.you}>
             <span class="seat-at">
-              {#if !s.you || seated}<Figure look={s.look} size={face} shade={!!s.you} enter={!!s.you} scene={glad && !s.you ? 'hop' : looking && !glad ? 'heard' : ''} delay={glad ? i * 110 : 0} />{/if}
+              {#if !s.you || seated}<Figure look={s.look} size={face} shade={!!s.you} enter={!!s.you} scene={glad && !s.you ? 'hop' : looking && !glad ? 'heard' : ''} delay={glad ? i * 60 : 0} />{/if}
               <span class="seat-name">{s.name}</span>
             </span>
             {#if things[i + 1]}<Thing kind={things[i + 1]} />{/if}
