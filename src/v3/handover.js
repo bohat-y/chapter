@@ -5,12 +5,16 @@ import { sound } from '../../shared/handover.js';
 
 async function ask(body) {
   let response, data;
-  try {
-    response = await fetch('/api/handover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout?.(20000) });
-    data = await response.json();
-  } catch {
-    throw new Error('No connection. Please try again.');
-  }
+  // After a pause or on another network, a phone sends the first request into a connection that is gone,
+  // or never hears the answer. Every one of these can be asked again, so nobody has to press a button for it.
+  for (let tries = 1; !data; tries++)
+    try {
+      response = await fetch('/api/handover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout?.(15000) });
+      data = await response.json();
+    } catch (error) {
+      if (tries === 3 || error.name === 'TimeoutError') throw new Error('No connection. Please try again.');
+      await new Promise((r) => setTimeout(r, 500 * tries));
+    }
   if (!response.ok) throw Object.assign(new Error(data.error || 'That didn’t work. Please try again.'), { status: response.status });
   return data;
 }
