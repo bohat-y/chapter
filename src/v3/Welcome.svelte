@@ -248,13 +248,13 @@
       <a class="link back other" href="#me">{@html icon('devices')}I use Chapter on another device</a>
     {:else if step === 'me' && who}
       <div class="is-it"><Figure look={who} size={74} shade /></div>
-      <h1 tabindex="-1">{who.id === identity.id ? `You’re ${who.name} here already` : 'Did you make this code?'}</h1>
-      <p class="lead">{#if who.id === identity.id}This brings over the groups and highlights you added on your other device.{:else}It’s for <b>{who.name}</b>{#if who.groups[0]}{' '}in <b>{who.groups[0]}</b>{more > 0 ? ` and ${more} more ${more === 1 ? 'group' : 'groups'}` : ''}{/if}. If somebody else sent it to you, say no: they could change everything you write.{/if}</p>
-      {#if was && who.id !== identity.id}<p class="lead">Your groups and notes from here{was === who.name ? '' : `, as ${was},`} come along. This can’t be undone.</p>{/if}
+      <h1 tabindex="-1">{who.id === identity.id ? `You’re ${who.name} here already` : 'Is this you?'}</h1>
+      <p class="lead">{#if who.id === identity.id}This brings over the groups and highlights you added on your other device.{:else}This code is for <b>{who.name}</b>{#if who.groups[0]}{' '}in <b>{who.groups[0]}</b>{more > 0 ? ` and ${more} more ${more === 1 ? 'group' : 'groups'}` : ''}{/if}. If somebody else sent it to you, say no: that person could change everything you write.{/if}</p>
+      {#if was && who.id !== identity.id}<p class="lead">{was === who.name ? 'Your groups and notes from here' : `On this ${device} you’re ${was} now. ${was}’s groups and notes`} come along. This can’t be undone.</p>{/if}
       <div class="stack">
         {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-        <button type="button" class="btn primary big block" disabled={busy} onclick={thatIsMe}>{who.id === identity.id ? 'Bring them over' : 'Yes, I made it'}</button>
-        <a class="btn big block ghost" href={away}>{who.id === identity.id ? 'Not now' : 'No, it was sent to me'}</a>
+        <button type="button" class="btn primary big block" class:yes={who.id !== identity.id} disabled={busy} onclick={thatIsMe}>{who.id === identity.id ? 'Bring them over' : 'Yes, it’s me'}</button>
+        <a class="btn big block" class:ghost={who.id === identity.id} class:no={who.id !== identity.id} href={away}>{who.id === identity.id ? 'Not now' : 'No, it’s not me'}</a>
       </div>
     {:else if step === 'me'}
       <h1>Use Chapter on this {device}</h1>

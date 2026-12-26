@@ -193,6 +193,9 @@ textarea.input { resize: none; line-height: 1.45; }
 .porch .input { min-height: 54px; padding: 0 16px; border: 1.5px solid var(--ink); border-radius: 16px; font-size: 17px; }
 .porch .btn.big { min-height: 54px; border-radius: 16px; }
 .porch .btn:not(.primary) { color: var(--ink); background: var(--raised); box-shadow: inset 0 0 0 1.5px #dccfb3; }
+/* Is this you? Two answers that nobody mixes up. */
+.porch .btn.yes { background: linear-gradient(#3b5649, #22342d); }
+.porch .btn.no { background: linear-gradient(#b14a4e, #86353a); box-shadow: none; color: #fff; }
 .my-figure { flex: none; display: grid; place-items: end center; width: 54px; height: 54px; border: 1.5px solid #dccfb3; border-radius: 16px; background: var(--raised); overflow: hidden; }
 .my-figure[aria-expanded='true'] { border-color: var(--ink); }
 .my-figure .fig { margin-bottom: 0; }
@@ -224,6 +227,7 @@ textarea.input { resize: none; line-height: 1.45; }
   .porch .lead { margin: 6px 0 14px; font-size: 15px; }
   .porch .stack + .quiet { display: none; }
 }
+@media (max-height: 600px) { .is-it { display: none; } } /* both answers in sight */
 /* With the keyboard up: just the name, the button, and as much of the door as fits. */
 @media (max-height: 520px) {
   .porch { padding-block: 8px 12px; }
