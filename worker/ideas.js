@@ -1,4 +1,4 @@
-// Settings → Ideas and problems. One small database for the live site and staging (migrations/).
+// Settings → Help & feedback. One small database for the live site and staging (migrations/).
 // How much fits in it is decided there, so that nothing here can get past it.
 import { CommandError } from '../shared/state.js';
 import { json, readCommand, failure } from './protocol.js';

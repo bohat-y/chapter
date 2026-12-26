@@ -19,6 +19,8 @@ This runs the tests, builds the app and tries conflicting edits and a live conne
 | | |
 | --- | --- |
 | `src/v3` | the app, in Svelte |
+| `src/v3/links.js` | addresses outside the app: Telegram, email, sponsor. An empty one shows as "Soon" |
+| `privacy.html`, `terms.html` | the two legal pages, at `/privacy` and `/terms` |
 | `shared/state.js` | the rules: every change to a notebook goes through here |
 | `worker` | the server: groups, photos, limits, AI, feeds |
 | `tests` | `*.test.js` run in Node, `*.runtime.js` in Cloudflare's runtime |

@@ -89,12 +89,12 @@ function bars(title, rows, names = {}) {
 const card = (title, note, body) => `<section class="card"><h2>${title}</h2>${note ? `<p class="note">${note}</p>` : ''}${body}</section>`;
 const tile = (label, value, under, meter) => `<div class="tile"><h2>${label}</h2><p class="value">${value}</p>${meter === undefined ? '' : `<span class="meter"><i style="width:${Math.min(100, Math.max(meter * 100, meter > 0 ? 1.5 : 0))}%"></i></span>`}<p class="note">${under}</p></div>`;
 
-// What people sent with Settings → Ideas and problems.
+// What people sent with Settings → Help & feedback.
 function ideas(rows) {
-  if (!rows) return card('Ideas and problems', '', '<p class="none">Cloudflare did not answer this one.</p>');
-  if (!rows.length) return card('Ideas and problems', '', '<p class="none">Nobody has sent one yet.</p>');
+  if (!rows) return card('Feedback', '', '<p class="none">Cloudflare did not answer this one.</p>');
+  if (!rows.length) return card('Feedback', '', '<p class="none">Nobody has sent one yet.</p>');
   const { n, everywhere } = rows[0];
-  return card('Ideas and problems', `${n > rows.length ? `The newest ${rows.length} of ${num(n)}` : some(n, 'message')}. ${num(everywhere)} of 2,000 places are taken, from both sites.`, `<ul class="ideas">${rows.map((r) => `<li><p>${esc(r.body)}</p><small>${r.kind === 'problem' ? '<b class="bad">Problem</b>' : '<b class="good">Idea</b>'}<span>${when(r.sent_at)}</span><span>${r.device === 'phone' ? 'Phone' : 'Computer'}</span><span>${esc([r.version, r.revision].filter(Boolean).join(', '))}</span>${r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : ''}</small></li>`).join('')}</ul>`);
+  return card('Feedback', `${n > rows.length ? `The newest ${rows.length} of ${num(n)}` : some(n, 'message')}. ${num(everywhere)} of 2,000 places are taken, from both sites.`, `<ul class="ideas">${rows.map((r) => `<li><p>${esc(r.body)}</p><small>${r.kind === 'problem' ? '<b class="bad">Problem</b>' : '<b class="good">Idea</b>'}<span>${when(r.sent_at)}</span><span>${r.device === 'phone' ? 'Phone' : 'Computer'}</span><span>${esc([r.version, r.revision].filter(Boolean).join(', '))}</span>${r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : ''}</small></li>`).join('')}</ul>`);
 }
 
 function page(id, name, data) {

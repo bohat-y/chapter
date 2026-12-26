@@ -9,7 +9,7 @@ One Cloudflare Worker serves the app and the API. Each group is one SQLite-backe
 | Live | https://chapter-council.bohatyrr.workers.dev | `chapter-council` | `main` |
 | Staging | https://chapter-staging.bohatyrr.workers.dev | `chapter-staging` | `overhaul` |
 
-They share no data, except one database for ideas and problems.
+They share no data, except one database for feedback.
 
 ## Deploying
 
@@ -55,7 +55,7 @@ When photos are full, notes still work. When everything is full, new groups cann
 
 If the other device was somebody else in one of the groups, that person's notes, replies, reactions and answers move over (`hand-over` in `shared/state.js`), so nobody sits at the table twice.
 
-## Ideas and problems
+## Feedback
 
 What people send from Settings goes into the D1 database `chapter-ideas`, for the live site and staging together. `sites` and `builds` say where and in which version it was written, `ideas` holds the text, and `addresses` the emails of those who want an answer. Read them with `pnpm dashboard`, or in Cloudflare under **Storage & databases** → **D1**. Deleting an idea deletes its address too.
 
