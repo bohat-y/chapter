@@ -1,58 +1,56 @@
-// Visual check: node scripts/shoot.mjs [url] [outDir]
-// Needs a Playwright install; set PLAYWRIGHT_PATH to its package directory if it isn't resolvable.
-const { chromium } = await import(
-  process.env.PLAYWRIGHT_PATH ? `${process.env.PLAYWRIGHT_PATH}/index.mjs` : 'playwright'
-);
-const url = process.argv[2] || 'http://127.0.0.1:4174/';
-const out = process.argv[3] || 'screenshots';
-const browser = await chromium.launch({
-  channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-});
-// One fixed identity, so repeated runs don't keep adding members to the room.
-const identity = JSON.stringify({
-  id: 'shoot-0000-identity',
-  token: 'shoot-token-'.padEnd(72, '0'),
-  name: 'You',
-  persona: 'lewis',
-});
-const seed = (page) =>
-  page.addInitScript((v) => {
-    try {
-      localStorage.setItem('chapter.identity', v);
-    } catch {}
-  }, identity);
-const views = [
-  ['mobile', 390, 844, 3],
-  ['desktop', 1440, 1000, 1],
+// Pictures for phone and computer, of groups with one to six people, to look at after a change:
+// node scripts/shoot.mjs [url] [how many people, like 1,4,6]
+// The app has to be running. The pictures go into screenshots/, which stays on your computer.
+import { browser, inside } from '../tests/browser/chrome.mjs';
+
+const [url = 'http://127.0.0.1:4174/', counts = '1,2,3,4,6'] = process.argv.slice(2);
+const FIGURES = ['lewis', 'chesterton', 'augustine', 'peter'];
+const NOTES = [
+  { body: 'Understanding is not the same as agreeing. There is room to listen before we decide.' },
+  { body: 'When has disagreement drawn us closer?', kind: 'question' },
+  { body: 'Romans 12:18 keeps coming back to me: as far as it depends on you.' },
 ];
-for (const [name, width, height, scale] of views) {
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
-  await seed(page);
-  const errors = [];
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(url, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(2500);
-  await page.screenshot({ path: `${out}/${name}.png` });
-  // SHOOT_CLIPS="x,y,w,h;…" saves close-ups of the desktop view at 3× for inspecting the models.
-  if (name === 'desktop' && process.env.SHOOT_CLIPS) {
-    const zoom = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 3 });
-    await seed(zoom);
-    await zoom.goto(url, { waitUntil: 'networkidle' });
-    await zoom.waitForTimeout(2500);
-    for (const [i, clip] of process.env.SHOOT_CLIPS.split(';').entries()) {
-      const [x, y, w, h] = clip.split(',').map(Number);
-      await zoom.screenshot({ path: `${out}/zoom-${i}.png`, clip: { x, y, width: w, height: h } });
-    }
-    await zoom.close();
-  }
-  if (process.env.SHOOT_SEAT) {
-    await page.click('.seat >> nth=1');
-    await page.waitForTimeout(900);
-    await page.screenshot({ path: `${out}/${name}-selected.png` });
-  }
-  console.log(name, errors.length ? errors : 'no errors');
-  await page.close();
+
+// Always the same people in the same groups, so that a second run adds nothing.
+const people = ['Anna', 'Mara', 'Jonah', 'Leah', 'Ruth', 'Eli'].map((name, i) => {
+  const id = `for-pictures-${name.toLowerCase()}`;
+  return { id, token: id.padEnd(64, 'x'), name, persona: FIGURES[i % FIGURES.length] };
+});
+
+async function ask(path, method, body) {
+  const headers = { 'Content-Type': 'application/json' };
+  const response = await fetch(new URL(path, url), { method, headers, body: JSON.stringify(body) });
+  const answer = await response.json();
+  if (!response.ok) throw new Error(answer.error);
+  return answer;
 }
-await browser.close();
+
+async function group(room, members) {
+  const say = async ({ id, token }, command) =>
+    (await ask(`api/rooms/${room}/command`, 'POST', { auth: { id, token }, command })).state;
+  await ask(`api/rooms/${room}`, 'PUT');
+  let state;
+  for (const { name, persona, ...who } of members) state = await say(who, { type: 'join', name, persona });
+  const [{ id: topicId, notes }] = state.topics;
+  if (notes.length) return;
+  for (const [i, note] of NOTES.entries()) {
+    await say(members[i % members.length], { type: 'add-note', kind: 'thought', topicId, ...note });
+  }
+}
+
+const chrome = await browser();
+for (const count of counts.split(',').map(Number)) {
+  const room = `for-pictures-${count}`;
+  await group(room, people.slice(0, count));
+  for (const kind of ['phone', 'computer']) {
+    const page = await chrome.device(kind, { 'chapter.identity': people[0] });
+    await page.goto(new URL(`?room=${room}`, url).href);
+    await inside(page);
+    await page.waitForTimeout(1500); // everybody has sat down
+    await page.screenshot({ path: `screenshots/${count}-${kind}.png` });
+    await page.close();
+  }
+  console.log(`screenshots/${count}-phone.png and ${count}-computer.png`);
+}
+await chrome.close();
+if (chrome.errors.length) console.log('Errors on the page:', chrome.errors);

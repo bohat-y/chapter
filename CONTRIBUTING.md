@@ -8,23 +8,27 @@ Start with [Getting started](docs/getting-started.md). For anything bigger than 
 pnpm check
 ```
 
-This runs the tests, builds the app and tries conflicting edits and a live connection against the finished Worker. CI runs the same on every pull request, and also opens a notebook from the live version in yours (`pnpm run test:notebooks`, with Google Chrome).
+This looks at the formatting, runs the unit tests, builds the app and tests the finished server. CI does the same on every pull request, and more with Google Chrome (see [Tests](#tests)).
 
 - Start from `staging`, in a branch called `feat/…` or `hotfix/…`, and open the pull request against `staging`. It is the test site. `main` is what is live, and only a [release](docs/operations.md#releasing) moves it.
+- `pnpm format` formats everything, so nobody has to think about it.
 - If people will notice it, say so under **Next** in [CHANGELOG.md](CHANGELOG.md).
-- Keep commits small, with a short message that says what changed: `v3: month calendar for gatherings`.
+- Keep commits small, with a short message that says what changed: `gatherings: month calendar`.
 - Try it on a phone (`pnpm dev:phone`). Most people use Chapter there.
 
 ## Where things are
 
 | | |
 | --- | --- |
-| `src/v3` | the app, in Svelte |
+| `src` | the app, in Svelte. `App.svelte` is where it starts |
+| `src/styles` | the styles, one file for each part of the app. `index.css` puts them in order |
 | `src/links.js` | addresses outside the app: Telegram, email, sponsor. An empty one shows as "Soon" |
 | `privacy.html`, `terms.html` | the two legal pages, at `/privacy` and `/terms` |
 | `shared/state.js` | the rules: every change to a notebook goes through here |
 | `worker` | the server: groups, photos, limits, AI, feeds |
-| `tests` | `*.test.js` run in Node, `*.runtime.js` in Cloudflare's runtime, `notebooks.mjs` and `site.mjs` in a browser |
+| `tests` | see [Tests](#tests) |
+| `scripts` | what the `pnpm` commands run, and what makes the Bible, the globe and the shadows on the figures |
+| `crates` | a first step towards native apps, not used by anything yet |
 | `docs` | [features](docs/features.md), [running it](docs/operations.md), [dashboard](docs/dashboard.md), [architecture plan](docs/architecture.md) |
 
 ## Design
@@ -35,10 +39,18 @@ This runs the tests, builds the app and tries conflicting edits and a live conne
 - Two typefaces: Fraunces for titles, DM Sans for the rest.
 - Every animation respects reduced motion.
 
-## Looking closer
+## Tests
 
-With the app running, these need [Playwright](https://playwright.dev) (see the top of each file):
+| | |
+| --- | --- |
+| `pnpm test` | `tests/unit`: the rules and everything else that needs no server, in half a second |
+| `pnpm run test:server` | `tests/server`: the finished Worker in Cloudflare's runtime, on your computer. First `pnpm run build` |
+| `pnpm run test:notebooks` | writes a notebook with the live version and opens it in yours |
+| `pnpm run test:update` | opens the app while a new version arrives |
+| `pnpm run test:site <address>` | visits a finished site with a computer and a phone |
 
-- `node scripts/shoot.mjs` takes pictures for phone and computer.
-- `node scripts/participants.mjs` makes groups of one to six people and takes a picture of each.
-- `node scripts/profile.mjs` records performance traces and checks for leaks.
+The last three are in `tests/browser` and need Google Chrome.
+
+A test says in its name what people can count on: "what you delete can come back". It makes everything it needs, so that it also works alone. For the rules, start with `notebook()` in `tests/unit/notebook.js`; for the server, with `begin()` in `tests/server/harness.js`.
+
+With the app running, `node scripts/shoot.mjs` takes pictures of groups with one to six people, for phone and computer.
