@@ -32,7 +32,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
 
-  # Does a notebook from the live version open in this one?
+  # Does a notebook from the live version open in this one, and does the app open during an update?
   notebooks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -49,6 +49,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
       - run: pnpm run test:notebooks
+      - run: pnpm run test:update
 
   # Cloudflare puts these two branches online by itself. This waits for it, then visits the site.
   site:
@@ -65,6 +66,6 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node tests/site.mjs "$SITE" "$GITHUB_SHA"
+      - run: pnpm run test:site "$SITE" "$GITHUB_SHA"
         env:
           SITE: ${{ github.ref_name == 'main' && 'live' || 'staging' }}

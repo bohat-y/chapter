@@ -1,6 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mark, shiftMarks, follow } from '../src/marks.js';
+import test from 'node:test';
+import { mark, shiftMarks, follow } from '../../src/marks.js';
 
 const gold = (text, words) => mark([], text.indexOf(words), text.indexOf(words) + words.length, 'gold');
 const seen = (list, text) => list.map((h) => text.slice(h.start, h.end));
@@ -14,6 +14,7 @@ test('a highlight follows its words when the note is edited somewhere else', () 
   assert.deepEqual(seen(follow(first, after), after), ['writes']);
   assert.deepEqual(follow(first, 'Grace wrote the first line'), []);
 });
+
 test('the nearest of the same words, and never two on one place', () => {
   const before = 'love, joy, love',
     late = follow(mark([], 11, 15, 'rose'), before);
@@ -21,6 +22,7 @@ test('the nearest of the same words, and never two on one place', () => {
   const both = follow(mark(late, 0, 4, 'gold'), before);
   assert.equal(follow(both, 'only love').length, 1);
 });
+
 test('while you write, highlights keep to their words', () => {
   const before = 'one two three',
     after = 'one and two three';

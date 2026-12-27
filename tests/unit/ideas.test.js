@@ -1,14 +1,14 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { ideaFrom, keepIdea, handleIdea } from '../worker/ideas.js';
+import { ideaFrom, keepIdea, handleIdea } from '../../worker/ideas.js';
 
 // The real tables, behind as much of D1's interface as the Worker uses.
 function open() {
   const sql = new DatabaseSync(':memory:');
   sql.exec('PRAGMA foreign_keys = ON');
-  sql.exec(readFileSync(new URL('../migrations/0001_ideas.sql', import.meta.url), 'utf8'));
+  sql.exec(readFileSync(new URL('../../migrations/0001_ideas.sql', import.meta.url), 'utf8'));
   const db = {
     prepare: (text) => ({
       bind: (...values) => ({

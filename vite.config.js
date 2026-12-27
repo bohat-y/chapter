@@ -23,7 +23,7 @@ function build(command, mode) {
   return { version, commit, from: [commit, mode === 'staging' && 'test site'].filter(Boolean).join(', '), on };
 }
 
-// Every page says which version it is, so that tests/site.mjs knows when a new one has arrived.
+// Every page says which version it is, so that tests/browser/site.mjs knows when a new one has arrived.
 const stamp = ({ version, commit }) => ({
   name: 'chapter-version',
   transformIndexHtml: () => [

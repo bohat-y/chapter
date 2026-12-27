@@ -1,13 +1,15 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COUNTRIES, together, between, middle, nameOf } from '../src/countries.js';
+import test from 'node:test';
+import { COUNTRIES, together, between, middle, nameOf } from '../../src/countries.js';
 
 const at = (groups) => Object.entries(groups).map(([country, n]) => ({ country, groups: n, ...COUNTRIES[country] }));
+
 test('every country is somewhere on earth and has a name', () => {
   assert.ok(Object.keys(COUNTRIES).length > 200);
   for (const [code, { lat, lon }] of Object.entries(COUNTRIES))
     assert.ok(/^[A-Z]{2}$/.test(code) && Math.abs(lat) < 75 && Math.abs(lon) <= 180 && nameOf(code) !== code, code);
 });
+
 test('pins that would touch become one, and no group is lost', () => {
   const places = at({ DE: 6, NL: 3, PL: 4, US: 14, AU: 3 });
   const far = together(places, 12);
@@ -34,6 +36,7 @@ test('pins that would touch become one, and no group is lost', () => {
     for (const a of pins) for (const b of pins) if (a !== b) assert.ok(between(a, b) >= apart);
   }
 });
+
 test('the country you look at keeps its own number', () => {
   const pins = together(at({ DE: 6, NL: 3, PL: 4 }), 12, 'DE');
   assert.deepEqual(
@@ -48,6 +51,7 @@ test('the country you look at keeps its own number', () => {
     [6, 3],
   );
 });
+
 test('the middle of places on both sides of the date line is between them', () => {
   const { lon } = middle([
     { lat: 0, lon: 170 },

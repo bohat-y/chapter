@@ -1,6 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { booksOf, chaptersOf } from '../src/library/shelf.js';
+import test from 'node:test';
+import { booksOf, chaptersOf } from '../../src/library/shelf.js';
 
 const note = (kind = 'thought', more = {}) => ({ kind, ...more });
 let n = 0;
@@ -34,6 +34,7 @@ test('one book for each month, in order, with its chapters numbered', () => {
   assert.equal(chaptersOf(books[0]), '1 chapter');
   assert.equal(chaptersOf(books[2]), '2 chapters');
 });
+
 test('what is still to come waits in this month’s book, and next month has none yet', () => {
   const books = booksOf(
     [
@@ -55,12 +56,14 @@ test('what is still to come waits in this month’s book, and next month has non
   assert.deepEqual(booksOf([topic('2027-01-09', 'New year')], '2026-12-23'), []);
   assert.equal(chaptersOf(booksOf([topic('2026-12-26', 'BBQ')], '2026-12-23')[0]), 'Nothing yet');
 });
+
 test('the quill writes the latest chapter, only while the month lasts', () => {
   const list = [topic('2026-11-05', 'Neighbour'), topic('2026-11-12', 'Hope'), topic('2026-11-30', 'Later')];
   assert.equal(booksOf(list, '2026-11-12')[0].pen, list[1].id);
   assert.equal(booksOf(list, '2026-11-15')[0].pen, list[1].id);
   assert.equal(booksOf(list, '2026-12-01')[0].pen, undefined);
 });
+
 test('chapters say what is in them, without what was deleted', () => {
   const [book] = booksOf(
     [topic('2026-12-03', 'x', [note('question'), note('question', { deleted: true }), note(), note('prayer')])],
@@ -68,6 +71,7 @@ test('chapters say what is in them, without what was deleted', () => {
   );
   assert.equal(book.list[0].said, '1 question, 2 notes');
 });
+
 test('books get thicker with what is written, but a year always fits on its shelf', () => {
   const year = Array.from({ length: 12 }, (_, m) =>
     topic(

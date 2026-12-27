@@ -1,6 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { whatsNew } from '../src/news.js';
+import test from 'node:test';
+import { whatsNew } from '../../src/news.js';
 
 const note = (id, authorId, more = {}) => ({
   id,
@@ -30,6 +30,7 @@ test('new notes are told by kind', () => {
       did,
     });
 });
+
 test('replies say whose note it was', () => {
   const reply = { replies: [{ id: 'r', authorId: 'ann', body: 'y' }] };
   const to = (author) => say(book(note('n', author)), book(note('n', author, reply)), 'ann').did;
@@ -37,6 +38,7 @@ test('replies say whose note it was', () => {
   assert.equal(to('bo'), 'replied to Bo');
   assert.equal(to('ann'), 'added to their note');
 });
+
 test('a heart moves the giver, and is told only to the author', () => {
   const heart = { reactions: { heart: ['ann'], light: [], question: [] } };
   assert.equal(say(book(note('n', 'me')), book(note('n', 'me', heart)), 'ann').did, 'loved your note');
@@ -48,11 +50,13 @@ test('a heart moves the giver, and is told only to the author', () => {
   });
   assert.equal(say(book(note('n', 'me', heart)), book(note('n', 'me')), 'ann'), null, 'taking it back is not news');
 });
+
 test('moving, editing and first load are not news', () => {
   const [a, b] = [note('a', 'ann'), note('b', 'bo')];
   assert.equal(say(book(a, b), book(b, { ...a, body: 'z' }), 'ann'), null);
   assert.equal(say(null, book(a), 'bo'), null);
 });
+
 test('a new plan is told to everyone, an answer only to those looking at it', () => {
   const day = (more) => ({
     topics: [
