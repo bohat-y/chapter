@@ -18,6 +18,7 @@
   import Bust from './Bust.svelte';
   import Council from './Council.svelte';
   import Writer from './Writer.svelte';
+  import { part } from './part.js';
   import Thread from './Thread.svelte';
   import Verse from './Verse.svelte';
   import People from './People.svelte';
@@ -204,11 +205,11 @@
 {:else if circle.view === 'settings'}
   <Settings {wide} onperson={(id) => (person = id)} oninvite={() => (sheet = 'invite')} />
 {:else if circle.view === 'library'}
-  {#await import('./Library.svelte') then { default: Library }}<Library {wide} />{:catch}{@render missing()}{/await}
+  {#await part(() => import('./Library.svelte')) then { default: Library }}<Library {wide} />{:catch}{@render missing()}{/await}
 {:else if circle.view === 'present'}
-  {#await import('./Present.svelte') then { default: Present }}<Present {index} onmove={move} />{:catch}{@render missing()}{/await}
+  {#await part(() => import('./Present.svelte')) then { default: Present }}<Present {index} onmove={move} />{:catch}{@render missing()}{/await}
 {:else if circle.view === 'map'}
-  {#await import('./World.svelte') then { default: World }}<World {wide} />{:catch}{@render missing()}{/await}
+  {#await part(() => import('./World.svelte')) then { default: World }}<World {wide} />{:catch}{@render missing()}{/await}
 {:else}
   <div class="room" class:trying={example}>
     {#if example}<p class="trying-bar"><span>An example. Nothing is saved.</span><a href="?start">Start your own</a></p>{/if}

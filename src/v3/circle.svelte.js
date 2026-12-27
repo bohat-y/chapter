@@ -8,6 +8,7 @@ import { GROUPS } from '../../shared/handover.js';
 import { look, freeChoice } from './people.js';
 import { whatsNew } from './news.js';
 import { taste, lasts } from './taste.svelte.js';
+import { part } from './part.js';
 
 const params = new URLSearchParams(location.search);
 // `#me` is for bringing over who you are on another device (handover.js), with or without the code in it.
@@ -209,7 +210,7 @@ class Circle {
   }
   // Straight from its own address, or from the front door without leaving the page.
   async tryExample(reveal = (enter) => enter()) {
-    const { exampleClient } = await import('./example.js');
+    const { exampleClient } = await part(() => import('./example.js'));
     this.data = null;
     this.client = exampleClient(identity, this.#events);
     await this.client.load();

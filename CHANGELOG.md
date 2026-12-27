@@ -11,6 +11,7 @@ Every version that went live, newest first. What is on the test site and not liv
 - On the world map, day and night are where they are right now.
 - Highlights stay on their words when a note is edited.
 - The highlighter fits on the screen in long notes.
+- When Chapter is updated while you have it open, the Library and the map still open.
 
 ## 0.1.0 (25 December 2026)
 
