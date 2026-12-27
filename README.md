@@ -37,7 +37,7 @@ Open http://127.0.0.1:4174. You land in an example group, and **Start your own**
 | --- | --- |
 | `pnpm dev:phone` | the same, also for phones on your Wi-Fi |
 | `pnpm check` | tests, build and a run of the finished server |
-| `pnpm run deploy --mode staging` | puts it on the test site |
+| `pnpm run release` | puts what is on the test site live |
 | `pnpm dashboard` | use, errors and storage on one page |
 
 ## Built with

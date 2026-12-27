@@ -33,4 +33,4 @@ pnpm run deploy --mode staging --dry-run   # checks everything, uploads nothing
 pnpm run deploy --mode staging
 ```
 
-The names of the two sites are in `cloudflare.config.ts` and `scripts/release.mjs`. Change them to your own first. More in [Running it](operations.md).
+The names of the two sites are in `cloudflare.config.ts` and `scripts/deploy.mjs`. Change them to your own first. More in [Running it](operations.md).
