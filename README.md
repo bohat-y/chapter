@@ -1,13 +1,13 @@
 <p align="center"><img src="docs/logo.svg" width="96" alt=""></p>
 <h1 align="center">Chapter</h1>
-<p align="center">One shared notebook for people talking around a table.</p>
+<p align="center">A shared notebook for Bible studies, house groups and good questions.</p>
 <p align="center">
   <a href="https://github.com/bohat-y/chapter/actions/workflows/ci.yml"><img src="https://github.com/bohat-y/chapter/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://chapter-council.bohatyrr.workers.dev"><img src="https://img.shields.io/website?url=https%3A%2F%2Fchapter-council.bohatyrr.workers.dev%2Fapi%2Fhealth&label=live" alt="Live site"></a>
   <img src="https://img.shields.io/github/package-json/v/bohat-y/chapter/main?label=version" alt="Version">
 </p>
 
-Everyone opens the same link on their own phone and writes while you talk. The question of the evening stays on top, notes appear for everybody at once, and they are still there next week. There are no accounts and nothing to install.
+Chapter is for people who meet to talk about the Bible, faith and life: a Bible study, a house group, or friends who stay at the table after dinner. You open your group's link on your phone, pick a figure like C. S. Lewis, Augustine or Monica, and sit down at the same table as everyone else. The question of the evening stays on top. What each of you writes appears for all of you while you talk, and it is still there next week. There is no account to make and nothing to install.
 
 - Notes, questions, prayers, photos and drawings, with Bible verses that open where you write them
 - A calendar for gatherings, with who is coming
