@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/logo.svg" width="96" alt=""></p>
+<p align="center"><img src="public/icon.svg" width="96" alt=""></p>
 <h1 align="center">Chapter</h1>
 <p align="center">A shared notebook for Bible studies, house groups and good questions.</p>
 <p align="center">
