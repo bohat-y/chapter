@@ -2,9 +2,9 @@
   // A word to the people who make Chapter. It goes to them and not to the group (worker/ideas.js).
   // What you wrote stays on this device until it is really sent.
   import { tick } from 'svelte';
-  import { storage } from './session.js';
-  import { icon } from './icons.js';
-  import { calm } from './taste.svelte.js';
+  import { storage } from '../session.js';
+  import { icon } from '../icons.js';
+  import { calm } from '../taste.svelte.js';
   let { device, build } = $props();
   const uid = $props.id();
   const DRAFT = 'chapter.idea',

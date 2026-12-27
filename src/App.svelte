@@ -31,7 +31,7 @@
   import Sheet from './Sheet.svelte';
   import Dock from './Dock.svelte';
   import Aloft from './Aloft.svelte';
-  import Settings from './Settings.svelte';
+  import Settings from './settings/Settings.svelte';
   import Plan from './Plan.svelte';
   import Scan from './Scan.svelte';
 

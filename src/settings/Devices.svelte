@@ -2,11 +2,11 @@
   // You on another device: a code to scan or to type there. It works once, and this page notices.
   import { onMount } from 'svelte';
   import { renderSVG } from 'uqr';
-  import { circle, identity, handoverLink } from './circle.svelte.js';
-  import { icon } from './icons.js';
-  import { leave, check } from './handover.js';
-  import { spaced } from '../shared/handover.js';
-  import Figure from './Figure.svelte';
+  import { circle, identity, handoverLink } from '../circle.svelte.js';
+  import { icon } from '../icons.js';
+  import { leave, check } from '../handover.js';
+  import { spaced } from '../../shared/handover.js';
+  import Figure from '../Figure.svelte';
   let { wide } = $props();
 
   let made = $state.raw(null); // { code, receipt, minutes }

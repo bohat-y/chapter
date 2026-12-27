@@ -1,8 +1,8 @@
 <script>
   // Settings → Help & feedback: what people ask most, a word to us, and where else to find us.
-  import { circle, example } from './circle.svelte.js';
-  import { icon } from './icons.js';
-  import { LINKS } from './links.js';
+  import { circle, example } from '../circle.svelte.js';
+  import { icon } from '../icons.js';
+  import { LINKS } from '../links.js';
   import Idea from './Idea.svelte';
   import Outside from './Outside.svelte';
   let { wide, device, build } = $props();

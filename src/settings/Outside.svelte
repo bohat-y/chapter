@@ -1,6 +1,6 @@
 <script>
   // A row to somewhere outside the app, or a place kept free for one.
-  import { icon } from './icons.js';
+  import { icon } from '../icons.js';
   let { sign, title, href = '' } = $props();
 </script>
 

@@ -1,7 +1,7 @@
 <script>
   // Settings → About Chapter: what it is, how to support it, the legal pages and which version this is.
-  import { fmt } from './calendar.js';
-  import { LINKS } from './links.js';
+  import { fmt } from '../calendar.js';
+  import { LINKS } from '../links.js';
   import Outside from './Outside.svelte';
   let { build } = $props();
 </script>

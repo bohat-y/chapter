@@ -20,7 +20,7 @@ This looks at the formatting, runs the unit tests, builds the app and tests the 
 
 | | |
 | --- | --- |
-| `src` | the app, in Svelte. `App.svelte` is where it starts |
+| `src` | the app, in Svelte. `App.svelte` is where it starts, `settings` has one file for each page of Settings |
 | `src/styles` | the styles, one file for each part of the app. `index.css` puts them in order |
 | `src/links.js` | addresses outside the app: Telegram, email, sponsor. An empty one shows as "Soon" |
 | `privacy.html`, `terms.html` | the two legal pages, at `/privacy` and `/terms` |
