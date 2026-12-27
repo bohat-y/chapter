@@ -17,7 +17,7 @@ They share no data, except one database for feedback.
 2. A push to `staging` puts it on the test site. GitHub runs the checks, opens a notebook from the live version in the new one, and visits the test site: it starts a group on a computer, joins it on a phone and writes from both.
 3. A release moves `main` to exactly the commit that was on the test site, and the live site follows. GitHub visits that too, but only looks.
 
-GitHub refuses anything on `main` that has not passed the checks, and nobody can rewrite it.
+`main` is locked: GitHub refuses anything that has not passed the checks, and nobody can rewrite or delete it. The lock is in [main-lock.json](main-lock.json). A copy of this repository needs it once: **Settings** → **Rules** → **Rulesets** → **New ruleset** → **Import a ruleset**.
 
 ### Releasing
 
@@ -29,7 +29,7 @@ pnpm run release             # 0.1.0 becomes 0.2.0
 pnpm run release patch       # only fixes: 0.2.0 becomes 0.2.1
 ```
 
-It sets the version, waits for the checks and the test site, moves `main`, waits for the live site and publishes the notes as a GitHub release. It needs the [GitHub CLI](https://cli.github.com), signed in. If it stops halfway, run it again.
+It sets the version, waits for the checks and the test site, moves `main`, waits for the live site and sets the tag. GitHub then publishes the notes as a release. It needs the [GitHub CLI](https://cli.github.com), signed in. If it stops halfway, run it again.
 
 When a fix can't wait for what is on `staging`, start a `hotfix/…` branch from `main` and run the release from there. It skips the test site, so try it by hand first. Afterwards merge `main` back into `staging`.
 
