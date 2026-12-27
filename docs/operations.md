@@ -63,6 +63,16 @@ To go back, open the Worker's **Deployments** and roll back to an earlier versio
 
 `cf` sends usage statistics to Cloudflare unless `DO_NOT_TRACK=1` is set.
 
+## Search engines
+
+They may list the front page of the live site and nothing else. Every other answer says `X-Robots-Tag: noindex`: groups, photos, feeds, the drafts of the privacy page and the terms, and all of the test site. `public/_headers` says it for the files, and `worker/listing.js` for what the Worker answers. That is why `/` goes through the Worker too, and counts as one of its requests.
+
+`robots.txt` must never forbid a page that is not to be listed. Then a search engine doesn't open it, never sees that header, and can list the bare address if it finds it somewhere.
+
+The words of the front door are in `index.html` as well, for search engines that don't run the app. Change them together with `src/Welcome.svelte`; `pnpm run test:site` says when they differ. The picture under a shared link is `public/share.png`, drawn by `scripts/share-picture.mjs`.
+
+After a move to another address, change it in `shared/sites.js`. What people have on their phone (who they are, their groups and highlights) belongs to the old address and does not move along by itself.
+
 ## Storage and limits
 
 Each group is one Durable Object. Its notebook is one record of at most 1.8 MB. Photos are kept beside it, one by one, in the same object (`worker/photos.js`): a note only names its photo, and `GET /api/rooms/<room>/photos/<id>` returns it with a cache lifetime of a year. A notebook from before this is moved over when the group is next opened.

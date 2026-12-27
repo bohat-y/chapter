@@ -16,6 +16,8 @@
 
 A group is private by its link. There are no accounts: anyone with the link can read and join, and each browser keeps its own key to the notes it wrote. **Settings → Use on another device** copies the key, your groups and your highlights to another browser, so that both are you. Clearing a browser's storage loses its key, and only another device of yours can bring it back. The example group lives only in your browser and starts over when you reload it, so start your own for anything real.
 
+Search engines are told not to list any group, also when somebody puts its link on a public page. They keep to that, but it is a request and not a lock: whoever has the link can still read the group. What a messenger shows under a link is the same for every group and gives no name.
+
 The code works once and for ten minutes. Until then the server keeps the copy encrypted with that code, and deletes it as soon as it has arrived. Whoever uses the code becomes you, and a device can't be shut out again afterwards, so show it to nobody else. Notes are the same on both devices from then on. Groups and highlights you add later are not, until you bring them over with a new code.
 
 A message under **Help & feedback** holds what you wrote, your email if you gave one, the app version, which site it was and whether you used a phone or a computer. It says nothing about who you are or which group you are in.

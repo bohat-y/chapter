@@ -2,17 +2,16 @@
 //
 // With a commit it first waits until the site has that version. On the live site it only looks.
 // Anywhere else it starts a group on a computer, joins it on a phone, and writes from both.
+import { SITES } from '../../shared/sites.js';
 import { appears, browser, inside, report } from './chrome.mjs';
 
-const SITES = {
-  staging: 'https://chapter-staging.bohatyrr.workers.dev/',
-  live: 'https://chapter-council.bohatyrr.workers.dev/',
-};
 const [where = 'staging', commit = ''] = process.argv.slice(2);
-const url = SITES[where] ?? new URL('/', where).href;
-const looksOnly = url === SITES.live;
+const url = new URL('/', SITES[where] ?? where).href;
+const looksOnly = url === `${SITES.live}/`;
 
-const get = async (path) => (await fetch(url + path, { signal: AbortSignal.timeout(15_000) })).text();
+const visit = (path) => fetch(url + path, { signal: AbortSignal.timeout(15_000) });
+const get = async (path) => (await visit(path)).text();
+const mayBeListed = async (path) => !(await visit(path)).headers.get('X-Robots-Tag')?.includes('noindex');
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 const versionOf = async () => {
   const page = await get('').catch(() => '');
@@ -46,8 +45,21 @@ async function look(page) {
   is('the world map has its numbers', Array.isArray(JSON.parse(await get('api/world')).countries));
   is('/privacy is there', /<h1[^>]*>[^<]*Privacy/.test(await get('privacy')));
   is('/terms is there', /<h1[^>]*>[^<]*Terms/.test(await get('terms')));
+  is('search engines may list only the live front page', (await mayBeListed('')) === looksOnly);
+  // The last two come from public/_headers, which only Cloudflare itself reads.
+  for (const path of ['?room=check', 'api/rooms/check', ...(SITES[where] ? ['privacy', 'nowhere?room=check'] : [])])
+    is(`and never /${path}`, !(await mayBeListed(path)));
+  is('robots.txt keeps nobody from reading that', /^Disallow:$/m.test(await get('robots.txt')));
   await page.goto(url);
-  is('the front door opens', await appears(page.locator('.welcome h1')));
+  is('the front door opens', await appears(page.locator('.welcome .arch')));
+  const [app, words] = await page.evaluate(
+    (html) => {
+      const plain = (page) => page.querySelector('.porch').textContent.replace(/\s+/g, ' ').trim();
+      return [document, new DOMParser().parseFromString(html, 'text/html')].map(plain);
+    },
+    await get(''),
+  );
+  is('its words are in the page itself', app === words, `${app}\n${words}`);
   await page.goto(`${url}?example`);
   await page.locator('.room .note').first().waitFor();
   is('the example has its notes', (await page.locator('.room .note').count()) > 2);

@@ -2,6 +2,12 @@
 
 Every version that went live, newest first. What is on the test site and not live yet stands under Next.
 
+## Next
+
+- Search engines are told not to list any group, nor the test site. Only the front page may be found.
+- The front page can be read before the app has started, so it is there sooner on a slow phone.
+- A shared link shows a picture of the door, the same for every group.
+
 ## 0.2.0 (27 December 2026)
 
 - **Use Chapter on another device.** Settings makes a code for your phone or computer, and your name, groups and highlights come over.
