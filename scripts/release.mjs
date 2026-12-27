@@ -2,7 +2,8 @@
 //
 // Write what changed under "## Next" in CHANGELOG.md first. Then this gives it a number, waits until
 // staging runs exactly that commit and every check has passed, moves `main` there, waits for the
-// live site, and publishes the notes on GitHub. If it stops halfway, run it again: it goes on from there.
+// live site, and sets the tag, for which GitHub publishes the notes (.github/workflows/release.yml).
+// If it stops halfway, run it again: it goes on from there.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
@@ -69,5 +70,5 @@ console.log('On its way to the live site');
 await passed('main');
 git('tag', '--annotate', tag, commit, '--message', `Chapter ${version}`);
 git('push', '--quiet', 'origin', tag);
-console.log(`Live. ${run('gh', 'release', 'create', tag, '--verify-tag', '--title', `Chapter ${version}`, '--notes', notes)}`);
+console.log(`Chapter ${version} is live. What changed: ${JSON.parse(run('gh', 'repo', 'view', '--json', 'url')).url}/releases/tag/${tag}`);
 if (urgent) console.log('Now bring it back to staging: git switch staging && git merge origin/main && git push');
