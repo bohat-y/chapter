@@ -14,7 +14,11 @@ let version = await versionOf();
 if (commit) {
   console.log(`Waiting for ${commit.slice(0, 7)} at ${url}`);
   const isIt = () => { const its = version.split(' ')[1]; return !!its && commit.startsWith(its); };
-  for (const until = Date.now() + 10 * 60_000; !isIt() && Date.now() < until; version = await versionOf()) await new Promise((r) => setTimeout(r, 5000));
+  // Around an update Cloudflare gives the old and the new one in turns, so it has to say so a few times.
+  for (let seen = 0, until = Date.now() + 10 * 60_000; seen < 4 && Date.now() < until; version = await versionOf()) {
+    seen = isIt() ? seen + 1 : 0;
+    await new Promise((r) => setTimeout(r, seen ? 2000 : 5000));
+  }
   if (!isIt()) {
     console.log(`It never came: the site still has "${version || 'an older version'}". Did the build at Cloudflare fail?`);
     process.exit(1);
@@ -70,7 +74,7 @@ try {
   }
   is('nothing broke on the page', !chrome.errors.length, chrome.errors.join('\n'));
 } catch (error) {
-  is('it ran to the end', false, error.message);
+  is('it ran to the end', false, [error.message, ...chrome.errors].join('\n'));
 } finally {
   await chrome.close();
 }

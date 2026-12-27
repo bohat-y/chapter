@@ -15,6 +15,7 @@ export async function browser() {
       const page = await context.newPage();
       page.setDefaultTimeout(15_000);
       page.on('pageerror', (error) => errors.push(`${kind}: ${error.message}`));
+      page.on('response', (r) => { if (r.status() >= 400) console.log(`       ${kind}: ${r.status()} for ${new URL(r.url()).pathname}`); });
       return page;
     },
     close: () => chrome.close(),
