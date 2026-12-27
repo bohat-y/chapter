@@ -28,7 +28,7 @@ export default defineConfig(({ mode, isPreview }) => {
       },
       assets: {
         notFoundHandling: 'single-page-application',
-        runWorkerFirst: ['/api/*'],
+        runWorkerFirst: ['/api/*', '/'], // `/` for worker/listing.js
       },
       env: {
         ROOM_CREATION: bindings.rateLimit({ namespace: '241126', simple: { limit: 10, period: 60 } }),

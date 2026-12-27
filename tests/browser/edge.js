@@ -9,10 +9,22 @@ const TYPES = {
   woff2: 'font/woff2',
 };
 
+// `/` is one page, `/api/*` is everything under it.
+const covers = (rule, pathname) => (rule.endsWith('*') ? pathname.startsWith(rule.slice(0, -1)) : pathname === rule);
+
 export default {
+  fetch(request, env) {
+    const { pathname } = new URL(request.url);
+    if (env.WORKER_FIRST.some((rule) => covers(rule, pathname)))
+      return env.APP.fetch(new Request(request, { cf: { country: 'NL' } }));
+    return env.ASSETS.fetch(request);
+  },
+};
+
+// What the Worker gets the files from, too.
+export const Files = {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
-    if (pathname.startsWith('/api/')) return env.APP.fetch(new Request(request, { cf: { country: 'NL' } }));
     const isFile = /\.\w+$/.test(pathname);
     const file = pathname === '/' ? '/index.html' : isFile ? pathname : `${pathname}.html`;
     const found = await env.FILES.fetch('http://files' + file);

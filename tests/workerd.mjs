@@ -15,8 +15,14 @@ export function unpack(from = root) {
   process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
   cpSync(join(made, 'bundle/index.js'), join(folder, 'index.js'));
   cpSync(here('server/fakes.js'), join(folder, 'fakes.js'));
-  const { exports, env } = JSON.parse(readFileSync(join(made, 'worker.config.json'), 'utf8'));
-  return { made, folder, exports: Object.entries(exports), env: Object.entries(env) };
+  const { exports, env, assets } = JSON.parse(readFileSync(join(made, 'worker.config.json'), 'utf8'));
+  return {
+    made,
+    folder,
+    exports: Object.entries(exports),
+    env: Object.entries(env),
+    workerFirst: assets.runWorkerFirst,
+  };
 }
 
 const list = (items) => `[${items.join(', ')}]`;

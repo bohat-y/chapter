@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { cpSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import workerd from 'workerd';
+import { SITES } from '../../shared/sites.js';
 import { calls, chapter, config, here, service, text, unpack } from '../workerd.mjs';
 
 const build = unpack();
@@ -13,7 +14,7 @@ mkdirSync(join(build.folder, 'disk'));
 
 const small = text('STORAGE_MB', 1);
 const servers = {
-  APP: {},
+  APP: { bindings: [calls('ASSETS', 'fakes', 'Files')] },
   PREVIEW: { rooms: false },
   SMALL: { bindings: [small] },
   FULL: { bindings: [small] },
@@ -26,9 +27,11 @@ const tests = service('tests', {
   files: ['main.js', ...files.filter((file) => file !== 'main.js')],
   more: [
     'compatibilityFlags = ["nodejs_compat"]',
-    `bindings = [${Object.keys(servers)
-      .map((key) => calls(key, nameOf(key)))
-      .join(', ')}]`,
+    `bindings = [${[
+      text('LIVE', SITES.live),
+      text('STAGING', SITES.staging),
+      ...Object.keys(servers).map((key) => calls(key, nameOf(key))),
+    ].join(', ')}]`,
   ],
 });
 writeFileSync(

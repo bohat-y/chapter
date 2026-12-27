@@ -8,6 +8,13 @@ export class Limit extends WorkerEntrypoint {
   }
 }
 
+// The page, as Cloudflare hands it out with public/_headers.
+export class Files extends WorkerEntrypoint {
+  fetch() {
+    return new Response('the page', { headers: { 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' } });
+  }
+}
+
 // Answers like Workers AI, for free.
 export class PretendAI extends WorkerEntrypoint {
   run(model, input) {

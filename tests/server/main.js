@@ -5,5 +5,6 @@ import './photos.js';
 import './limits.js';
 import './world.js';
 import './handover.js';
+import './listing.js';
 
 export default { test: (controller, env) => runAll(env) };

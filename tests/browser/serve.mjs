@@ -23,14 +23,21 @@ export async function serve({ from = root, disk, port }) {
   mkdirSync(disk, { recursive: true });
   cpSync(join(build.made, 'assets'), files, { recursive: true });
   cpSync(here('browser/edge.js'), join(build.folder, 'edge.js'));
-  const edge = service('edge', {
-    files: ['edge.js'],
-    more: [`bindings = [${calls('APP', 'chapter')}, ${calls('FILES', 'files')}]`],
-  });
+  const bindings = [
+    calls('APP', 'chapter'),
+    calls('FILES', 'files'),
+    calls('ASSETS', 'edge', 'Files'),
+    `(name = "WORKER_FIRST", json = "${JSON.stringify(build.workerFirst).replaceAll('"', '\\"')}")`,
+  ];
+  const edge = service('edge', { files: ['edge.js'], more: [`bindings = [${bindings.join(', ')}]`] });
   writeFileSync(
     join(build.folder, 'site.capnp'),
     config(
-      ['(name = "files", disk = (writable = false))', edge, chapter('chapter', build)],
+      [
+        '(name = "files", disk = (writable = false))',
+        edge,
+        chapter('chapter', build, { bindings: [calls('ASSETS', 'edge', 'Files')] }),
+      ],
       [`(name = "http", address = "127.0.0.1:${port}", http = (), service = "edge")`],
     ),
   );
