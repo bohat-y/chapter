@@ -1,6 +1,6 @@
 // The quill writes a title in the page's own letters. The words are ordinary text and stand
 // there from the start, faint as pencil; the ink follows the nib over them, so any alphabet
-// and any length will do. (In style.css, `.writing` has the pencil and the ink above it.)
+// and any length will do. (In styles/library.css, `.writing` has the pencil and the ink above it.)
 import { lerp } from '../lowpoly/shapes.js';
 
 const soft = (t) => 0.5 - Math.cos(Math.PI * t) / 2;
@@ -27,14 +27,12 @@ function lettersOf(title) {
     if (!rows.length || r.top - box.top > rows.at(-1).top + r.height / 2)
       rows.push({ top: r.top - box.top, bottom: r.bottom - box.top, letters: [] });
     const line = r.top - box.top + m.fontBoundingBoxAscent;
-    rows
-      .at(-1)
-      .letters.push({
-        x: r.left - box.left,
-        w: r.width,
-        high: line - m.actualBoundingBoxAscent,
-        low: line + Math.max(0, m.actualBoundingBoxDescent),
-      });
+    rows.at(-1).letters.push({
+      x: r.left - box.left,
+      w: r.width,
+      high: line - m.actualBoundingBoxAscent,
+      low: line + Math.max(0, m.actualBoundingBoxDescent),
+    });
   }
   for (const row of rows) row.letters.sort((a, b) => a.x - b.x);
   return rows;

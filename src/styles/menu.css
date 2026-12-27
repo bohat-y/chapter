@@ -1,0 +1,60 @@
+/* ---- Behind the Menu button: the few places beside the conversation, and Settings below them. */
+.aside {
+  width: 228px;
+  margin: 0;
+  padding: 8px;
+  border: 1.6px solid var(--stroke);
+  border-radius: 18px;
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: var(--lift);
+}
+.aside button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 11px;
+  font: 500 18px/1.2 var(--serif);
+  text-align: left;
+}
+.aside .icon {
+  width: 22px;
+  height: 22px;
+  color: var(--soft);
+}
+.aside .aside-you {
+  gap: 11px;
+  min-height: 56px;
+  padding: 0 8px;
+}
+.aside-you span {
+  min-width: 0;
+}
+.aside-you :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aside-you b {
+  font-weight: 600;
+}
+.aside-you small {
+  color: var(--soft);
+  font: 400 13.5px/1.35 var(--sans);
+}
+.aside ul {
+  margin: 6px 0;
+  padding: 6px 0;
+  border-block: 1px solid var(--line);
+}
+@supports (position-area: block-end span-inline-start) {
+  .aside {
+    inset: auto;
+    margin: 6px 0;
+    position-area: block-end span-inline-start;
+  }
+}

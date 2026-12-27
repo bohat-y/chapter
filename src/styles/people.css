@@ -1,0 +1,86 @@
+/* The people: one ink drawing each. Their edge is at 94% of its height, and it lies in the
+   middle of the line they sit at; the body goes on behind it and the hands rest on top. */
+.fig {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  line-height: 0;
+}
+.fig:not(.round-fig) {
+  margin-bottom: calc(var(--size) * -0.06 - 0.8px);
+}
+.fig .figure {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.round-fig svg {
+  display: block;
+  border-radius: 50%;
+}
+/* Low-poly people: a canvas a little larger than the ink drawing, with its edge at the same height. */
+.carved {
+  position: absolute;
+  left: -6.5%;
+  top: -11.3%;
+  pointer-events: none;
+}
+.round-fig .carved {
+  inset: 0;
+  border-radius: 50%;
+  background: var(--wash);
+}
+.fig-eyes {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.fig.blink .fig-eyes {
+  transform: scaleY(0.12);
+}
+.fig.left .fig-eyes {
+  transform: translateX(-1.5px);
+}
+.fig.right .fig-eyes {
+  transform: translateX(1.5px);
+}
+
+.choices {
+  display: flex;
+  gap: 8px;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 2px var(--gutter) 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  position: relative;
+  scroll-padding: 0 60px;
+  overscroll-behavior-x: contain;
+}
+.choices::-webkit-scrollbar {
+  display: none;
+}
+.choices button {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  width: 78px;
+  padding: 8px 2px 6px;
+  border: 1.5px solid #e0d4ba;
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.choices button[aria-checked='true'] {
+  border-color: var(--ink);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.choices .fig {
+  margin-bottom: 0;
+}

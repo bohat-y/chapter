@@ -1,0 +1,211 @@
+/* Controls */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--sunk);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn.primary {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.btn.ghost {
+  background: none;
+  color: var(--soft);
+}
+.btn.small {
+  min-height: 36px;
+  padding: 0 13px;
+  font-size: 14px;
+  border-radius: 10px;
+}
+.btn.small .icon {
+  width: 18px;
+  height: 18px;
+}
+.btn.big {
+  min-height: 52px;
+  font-size: 17px;
+  border-radius: 14px;
+}
+.btn.block {
+  width: 100%;
+  white-space: normal;
+}
+.btn:disabled {
+  opacity: 0.45;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.round {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  color: var(--soft);
+}
+/* Small to look at, but never small to hit. */
+.round::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+}
+.btn.small {
+  position: relative;
+}
+.btn.small::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+.round.solid {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.round:disabled {
+  opacity: 0.32;
+}
+.link {
+  color: var(--wine);
+  font-weight: 600;
+  text-align: left;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 18px;
+  background: var(--sunk);
+  font-size: 14px;
+  font-weight: 500;
+}
+.chip .icon {
+  width: 16px;
+  height: 16px;
+}
+.chip[aria-checked='true'],
+.chip[aria-pressed='true'],
+.chip:has(input:checked) {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.chip:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 14px;
+  border: 1px solid #ddd0b4;
+  border-radius: 12px;
+  background: var(--raised);
+  font-size: 16px;
+  font-weight: 400;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.input::placeholder {
+  color: var(--soft);
+  opacity: 0.75;
+}
+.input:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+.input[aria-invalid='true'] {
+  border-color: var(--wine);
+}
+select.input {
+  padding-right: 40px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--soft) 50%), linear-gradient(-45deg, transparent 50%, var(--soft) 50%);
+  background-position:
+    calc(100% - 21px) 21px,
+    calc(100% - 16px) 21px;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+textarea.input {
+  resize: none;
+  line-height: 1.45;
+}
+.label {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.label > * {
+  min-width: 0;
+}
+.label small,
+.label .quiet {
+  color: var(--soft);
+  font-weight: 400;
+  font-size: 13px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.row.wrap {
+  flex-wrap: wrap;
+}
+.row.end {
+  justify-content: flex-end;
+}
+.stack {
+  display: grid;
+  gap: 18px;
+}
+.lead {
+  color: var(--soft);
+  font-size: 16px;
+}
+.quiet {
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.problem {
+  color: var(--wine);
+  font-size: 14px;
+}
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pick legend {
+  margin-bottom: 7px;
+}

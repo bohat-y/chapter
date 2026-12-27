@@ -1,7 +1,7 @@
 import '@fontsource-variable/dm-sans';
 import '@fontsource-variable/fraunces/opsz.css';
 import '@fontsource-variable/fraunces/opsz-italic.css';
-import './style.css';
+import './styles/index.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
 import { circle, room, storage, example, home, forget, bringing } from './circle.svelte.js';

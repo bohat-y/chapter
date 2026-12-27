@@ -1,0 +1,512 @@
+/* Arriving: the arch, and a small porch in front of it */
+/* `relative`, or nothing here cuts off the scenery, which is far bigger than the screen. */
+.welcome {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: max(380px, var(--visible, 100dvh));
+  padding-top: env(safe-area-inset-top);
+  background: var(--porch);
+  overflow: clip;
+}
+/* As tall as the biggest door; in a taller window the whole scene sits in the middle. */
+.stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 150px;
+  max-height: calc(var(--high) * 1.3px + 6px);
+}
+.porch {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  width: min(100%, 448px);
+  margin: 0 auto;
+  padding: 12px 24px max(20px, env(safe-area-inset-bottom));
+  --gutter: 24px;
+}
+.porch h1 {
+  margin-top: 7px;
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+.porch h1,
+.porch .lead {
+  text-align: center;
+  text-wrap: balance;
+}
+.porch .lead {
+  margin: 8px 0 18px;
+  line-height: 1.45;
+}
+.porch form,
+.porch .stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+}
+.porch .stack + .quiet {
+  margin-top: 12px;
+  text-align: center;
+}
+.porch .input {
+  min-height: 54px;
+  padding: 0 16px;
+  border: 1.5px solid var(--ink);
+  border-radius: 16px;
+  font-size: 17px;
+}
+.porch .btn.big {
+  min-height: 54px;
+  border-radius: 16px;
+}
+.porch .btn:not(.primary) {
+  color: var(--ink);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1.5px #dccfb3;
+}
+/* Is this you? Two answers that nobody mixes up. */
+.porch .btn.yes {
+  background: linear-gradient(#3b5649, #22342d);
+}
+.porch .btn.no {
+  background: linear-gradient(#b14a4e, #86353a);
+  box-shadow: none;
+  color: #fff;
+}
+.my-figure {
+  flex: none;
+  display: grid;
+  place-items: end center;
+  width: 54px;
+  height: 54px;
+  border: 1.5px solid #dccfb3;
+  border-radius: 16px;
+  background: var(--raised);
+  overflow: hidden;
+}
+.my-figure[aria-expanded='true'] {
+  border-color: var(--ink);
+}
+.my-figure .fig {
+  margin-bottom: 0;
+}
+.clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.earlier summary {
+  min-height: 40px;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 40px;
+  text-align: center;
+  cursor: pointer;
+}
+.earlier ul {
+  display: grid;
+  gap: 10px;
+}
+.centre {
+  text-align: center;
+}
+.back {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: center;
+  min-height: 40px;
+}
+.back .icon {
+  width: 18px;
+}
+.other {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 6px;
+  color: var(--ink);
+  font-size: 15px;
+  text-decoration: underline;
+  text-decoration-color: #cbb98f;
+  text-underline-offset: 3px;
+}
+.other .icon {
+  width: 20px;
+  height: 20px;
+}
+/* One field, not eight: then pasting and correcting work as everywhere else. */
+.porch .input.code {
+  font-size: 25px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.input.code::placeholder {
+  opacity: 0.35;
+}
+.is-it {
+  display: grid;
+  justify-items: center;
+  height: 74px;
+  line-height: 0;
+}
+.porch h1:focus {
+  outline: 0;
+}
+/* The scene has taken over. It lies under the notebook (which is there already, but still
+   clear as glass) until the table has moved to its place. */
+.welcome.going {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  min-height: 0;
+}
+.going .porch {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--porch-top);
+  opacity: 0;
+}
+.arriving .room {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.arriving .room :is(.trying-bar, header, .notes, .council, .side > *) {
+  opacity: 0;
+}
+.landing .room :is(.trying-bar, header, .notes, .side > :not(.council)) {
+  opacity: 1;
+}
+.arriving :is(.council, .side) {
+  z-index: 2;
+}
+.landing .welcome {
+  background: none;
+}
+.arriving:not(.landing) .dock {
+  display: none;
+}
+.landing .dock {
+  pointer-events: none;
+}
+@media (max-height: 700px) {
+  .porch h1 {
+    font-size: 23px;
+  }
+  .porch .lead {
+    margin: 6px 0 14px;
+    font-size: 15px;
+  }
+  .porch .stack + .quiet {
+    display: none;
+  }
+}
+@media (max-height: 600px) {
+  .is-it {
+    display: none;
+  }
+} /* both answers in sight */
+/* With the keyboard up: just the name, the button, and as much of the door as fits. */
+@media (max-height: 520px) {
+  .porch {
+    padding-block: 8px 12px;
+  }
+  .porch form {
+    gap: 8px;
+  }
+  .porch .quiet.centre {
+    display: none;
+  }
+  .porch .input,
+  .porch .btn.big,
+  .my-figure {
+    min-height: 48px;
+    height: 48px;
+  }
+}
+@media (max-height: 520px) and (orientation: portrait) {
+  .porch .back:not(.other) {
+    display: none;
+  }
+}
+
+.arch {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 390px;
+  height: 540px;
+  transform-origin: 0 0;
+  color: var(--ink);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.arch :is(i, svg):not(.fig *, .arch-sign *) {
+  position: absolute;
+  display: block;
+  box-sizing: border-box;
+  max-width: none;
+  overflow: visible;
+}
+/* Two halves: the room behind, and in front of it the porch wall with the opening. Walking in, both grow around the same spot. */
+.inner {
+  position: absolute;
+  left: -97.5px;
+  top: -220px;
+  width: 585px;
+  height: 810px;
+  transform: scale(0.66667);
+  transform-origin: 292.5px 660px;
+}
+.outer {
+  position: absolute;
+  inset: 0;
+  transform-origin: 195px 440px;
+}
+.porch-side {
+  background: var(--porch);
+}
+.hole,
+.stones {
+  left: 0;
+  top: 0;
+}
+.hole {
+  top: 130px;
+}
+.scenery {
+  position: absolute;
+  inset: 0;
+}
+.wall {
+  inset: -2400px;
+  background: #f3d79f;
+}
+.floor {
+  left: -2400px;
+  width: 5385px;
+  top: 633px;
+  height: 2400px;
+  border-top: 2px solid var(--stroke);
+  background: #d8b382;
+}
+.lamp-light {
+  left: 172px;
+  top: 303px;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff6dc 0%, rgb(255 246 220 / 0) 70%);
+}
+.hanging {
+  left: 268.5px;
+  top: -46px;
+  transform-origin: 50% 0;
+}
+.party {
+  position: absolute;
+  left: 106.5px;
+  bottom: 91px;
+  width: 372px;
+  --plank: 56px;
+  --thing: 1.2;
+}
+.party .plank {
+  --top: 19px;
+  inset: auto 0 0;
+  border-width: 2.2px;
+  border-radius: 12px;
+}
+.party .legs {
+  left: 0;
+  top: calc(100% - 4px);
+}
+.party .seat-at {
+  justify-content: flex-end;
+}
+.party .seat-name {
+  padding: 24px 3px 0;
+  font-size: 16.5px;
+  line-height: 25px;
+}
+.party .thing {
+  bottom: calc(var(--plank) - 13px);
+}
+.dusk {
+  inset: -2400px;
+  background: rgb(52 34 20 / 0.62);
+}
+/* What they call to you: written on the air, like the knocking. */
+.hello {
+  position: absolute;
+  left: 50%;
+  top: 398px;
+  width: max-content;
+  max-width: 340px;
+  transform: translate(-50%, 0);
+  color: var(--ink);
+  font: italic 550 34px/1.12 var(--serif);
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
+}
+.arch-kicker {
+  position: absolute;
+  inset: 40px 0 auto;
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 1.3;
+  text-align: center;
+}
+.arch-sign {
+  position: absolute;
+  inset: 68px 0 auto;
+  display: flex;
+  justify-content: center;
+  transform-origin: 50% 0;
+}
+.arch-sign > div {
+  display: grid;
+  justify-items: center;
+  transform-origin: 50% 0;
+}
+.arch-sign svg {
+  margin-bottom: -1px;
+}
+.arch-sign b {
+  max-width: 300px;
+  padding: 7px 17px 8px;
+  overflow: hidden;
+  border: 1.6px solid var(--stroke);
+  border-radius: 10px;
+  background: var(--raised);
+  font: 500 20px/1.2 var(--serif);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.arch-sign b.long {
+  max-width: 270px;
+  padding: 5px 14px 6px;
+  font-size: 14.5px;
+  white-space: normal;
+  text-wrap: balance;
+}
+.spill {
+  left: -2px;
+  top: 512px;
+  transform-origin: 50% 0;
+  opacity: 0;
+}
+.glow {
+  top: 262px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #ffd98a;
+  opacity: 0.24;
+}
+.lantern {
+  top: 250px;
+}
+.plant {
+  top: 452px;
+}
+.leaves {
+  transform-origin: 24px 40px;
+}
+.pair {
+  position: absolute;
+  left: 65px;
+  top: 172px;
+  width: 260px;
+  height: 340px;
+}
+.leaf {
+  position: absolute;
+  top: 0;
+  width: 130px;
+  height: 340px;
+  transform: translate(var(--to), -34px) perspective(620px) translate(calc(var(--to) * -1), 34px)
+    rotateY(var(--turn, 0deg));
+}
+.leaf.left {
+  --to: 130px;
+  left: 0;
+  transform-origin: 0 50%;
+}
+.leaf.right {
+  --to: -130px;
+  right: 0;
+  transform-origin: 100% 50%;
+}
+.panel {
+  position: absolute;
+  inset: 0;
+}
+.panel svg {
+  left: 0;
+  top: 0;
+}
+.panel .ring {
+  left: 101px;
+  top: 178.8px;
+  transform-origin: 13px 0;
+}
+.other-way {
+  transform: scaleX(-1);
+}
+.dim,
+.far {
+  opacity: 0;
+}
+.leak {
+  left: 194px;
+  top: 176px;
+  width: 2px;
+  height: 334px;
+  border-radius: 1px;
+  background: #ffe3a3;
+  box-shadow: 0 0 9px 2px rgb(255 205 110 / 0.75);
+  opacity: 0.5;
+}
+.knock {
+  position: absolute;
+  left: 208px;
+  top: 330px;
+  color: #fbf0d6;
+  font: italic 500 23px/1 var(--serif);
+  opacity: 0;
+}
+.knock.two {
+  left: 226px;
+  top: 296px;
+}
+/* The front page: the doors stand open already. */
+.ajar .leaf.left {
+  --turn: -112deg;
+}
+.ajar .leaf.right {
+  --turn: 110deg;
+}
+.ajar .leak {
+  visibility: hidden;
+}
+.ajar :is(.dusk, .near) {
+  opacity: 0;
+}
+.ajar :is(.far, .spill) {
+  opacity: 1;
+}
+.ajar .far .dim {
+  opacity: 0.12;
+}

@@ -1,0 +1,392 @@
+/* The calendar */
+.cal {
+  --cell: 46px;
+  margin-top: 14px;
+  padding: 6px 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  background: var(--raised);
+  box-shadow: 0 1px 0 #e6d9bb;
+}
+.cal-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 8px;
+}
+.cal-head h2 {
+  flex: 1;
+  min-width: 0;
+  font: 500 21px/1.2 var(--serif);
+}
+.cal-head .btn {
+  margin-right: 4px;
+}
+.cal-short {
+  display: none;
+}
+.cal-names {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 2px 0 3px;
+  color: var(--soft);
+  font-size: 13px;
+  text-align: center;
+}
+.cal-strip {
+  display: flex;
+  height: calc(var(--rows) * var(--cell));
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.cal-strip::-webkit-scrollbar {
+  display: none;
+}
+.cal-month {
+  flex: 0 0 100%;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: var(--cell);
+  align-content: start;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.cal-day {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  font-size: 17px;
+}
+.cal-day b {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.cal-was b {
+  color: var(--soft);
+}
+/* What takes several days lies behind its days as one band. */
+.cal-band::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 4px 0;
+  background: #cddcc2;
+}
+.cal-begins::before {
+  left: calc(50% - 19px);
+  border-radius: 19px 0 0 19px;
+}
+.cal-ends::before {
+  right: calc(50% - 19px);
+  border-radius: 0 19px 19px 0;
+}
+.cal-begins.cal-ends::before {
+  border-radius: 19px;
+}
+.cal-one b {
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: 650;
+}
+.cal-one.cal-was b {
+  background: #dcd2ba;
+  color: var(--ink);
+}
+.cal-now b {
+  box-shadow:
+    0 0 0 2px var(--raised),
+    0 0 0 4px var(--yours);
+  font-weight: 700;
+}
+.cal-day[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0 max(0px, 50% - 25px);
+  border: 2.4px solid var(--wine);
+  border-radius: 13px;
+}
+.cal-day:focus-visible {
+  outline: none;
+}
+.cal-day:focus-visible b {
+  outline: 2px solid var(--wine);
+  outline-offset: 5px;
+}
+@media (max-width: 380px) {
+  .cal-head h2 span {
+    display: none;
+  }
+  .cal-head h2 .cal-short {
+    display: inline;
+  }
+}
+@media (max-width: 350px), (max-height: 600px) {
+  .cal {
+    --cell: 42px;
+  }
+  .cal-day b {
+    width: 34px;
+    height: 34px;
+  }
+}
+.gather {
+  display: flex;
+  align-items: center;
+}
+.gather > .round {
+  margin-right: -10px;
+}
+.gather + .gather {
+  border-top: 1px solid var(--line);
+}
+.gather-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 66px;
+  padding: 9px 0;
+  text-align: left;
+}
+.day {
+  display: grid;
+  justify-items: center;
+  flex: none;
+  width: 48px;
+  padding: 6px 0 7px;
+  border-radius: 12px;
+  background: var(--sunk);
+  line-height: 1.1;
+}
+.day span {
+  color: var(--wine);
+  font-size: 12px;
+  font-weight: 600;
+}
+.day b {
+  color: var(--ink);
+  font: 500 20px/1.1 var(--serif);
+  white-space: nowrap;
+}
+.day.long {
+  background: #cddcc2;
+}
+.day.long b {
+  font-size: 16px;
+  line-height: 22px;
+  letter-spacing: -0.03em;
+}
+.gathers + .finds:has(li) {
+  margin-top: 12px;
+}
+.gather-body {
+  min-width: 0;
+  line-height: 1.35;
+}
+.gather-body b {
+  display: block;
+  color: var(--ink);
+  font: 500 18px/1.25 var(--serif);
+}
+.gather-body small {
+  display: block;
+  color: var(--soft);
+  font-size: 14px;
+}
+.gather.current > .round {
+  margin: 0;
+}
+.next {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 14px 8px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--raised);
+  text-align: left;
+}
+.notes > .next {
+  margin-bottom: 10px;
+}
+.next-sign {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.next-sign .icon {
+  width: 24px;
+  height: 24px;
+}
+.notes > :not(.next) + .next {
+  margin-top: 10px;
+}
+.next.today {
+  min-height: 54px;
+  padding-left: 16px;
+}
+.next.today .gather-body b {
+  font-size: 16.5px;
+}
+.next .gather-body {
+  flex: 1;
+}
+.next .gather-body b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next .gather-body small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 1.35;
+}
+.next-mine {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+.next-mine.open {
+  padding: 5px 12px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.next-mine .icon {
+  width: 17px;
+  height: 17px;
+}
+.answers {
+  margin-top: 18px;
+}
+.answers h3 small {
+  color: var(--soft);
+  font: 400 14px/1 var(--sans);
+}
+.answers li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.answers li button {
+  min-height: 48px;
+}
+.answers li button:first-child {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.gather.current {
+  margin: 0 -14px;
+  padding: 0 4px 0 14px;
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.gather.current:first-child {
+  margin-top: -2px;
+}
+.gather.current:last-child {
+  margin-bottom: -2px;
+}
+.gather.on {
+  margin: 0 -14px;
+  padding: 0 4px 0 14px;
+  background: #dbe6d2;
+}
+.gather.on > .round {
+  margin: 0;
+}
+.gather.on .day {
+  background: var(--raised);
+}
+.gather.on:first-child {
+  margin-top: -2px;
+}
+.gather.on:last-child {
+  margin-bottom: -2px;
+}
+:is(.gather.current, .gather.on) + .gather {
+  border-top-color: transparent;
+}
+.gather.current .day {
+  background: var(--raised);
+}
+.gather.current b:not(.day b) {
+  color: var(--on-ink);
+}
+.gather.current small,
+.gather.current .round {
+  color: #dfe7e1;
+}
+li.past .day {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* Lists lie on a sheet of paper, so the wall never runs behind their words. */
+.gathers {
+  overflow: hidden;
+}
+.gathers,
+.ideas,
+.finds:has(li),
+.places {
+  padding: 2px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  background: var(--raised);
+  box-shadow: 0 1px 0 #e6d9bb;
+}
+.plan-list > .btn:not(.primary) {
+  border: 1px solid var(--edge);
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: 0 1px 0 #e6d9bb;
+}
+.ideas li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 8px 0;
+}
+.ideas li + li {
+  border-top: 1px solid var(--line);
+}
+.ideas li > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+.ideas .round {
+  margin: 0 -10px 0 -6px;
+}
+.ideas .icon {
+  width: 18px;
+}

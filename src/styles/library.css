@@ -1,0 +1,276 @@
+/* ---- Library. The page decides where books and shelves are; two canvases draw them there. */
+.lib-app {
+  position: relative;
+  min-height: 100dvh;
+  padding-bottom: calc(40px + env(safe-area-inset-bottom));
+  overflow: clip;
+}
+.lib-app > canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.lib-app > .lib-over {
+  z-index: 3;
+}
+.lib-bar,
+.lib {
+  width: min(100%, 600px);
+  margin: 0 auto;
+}
+.lib {
+  position: relative;
+  z-index: 1;
+}
+.lib-bar {
+  z-index: 4;
+}
+.lib {
+  display: flex;
+  flex-direction: column;
+}
+.lib-year {
+  margin: 0 10px;
+}
+.lib-shelf {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  height: 190px;
+}
+.lib-bare .lib-shelf {
+  height: 104px;
+}
+.lib-book {
+  position: relative;
+  flex: none;
+  width: min(var(--u) * 1px, var(--u) * 0.187vw);
+  height: var(--h);
+  border-radius: 3px;
+}
+.lib-book span {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+.lib-book::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--h) - 176px) 0 -22px;
+}
+.lib-plank {
+  height: 26px;
+  color: transparent;
+  font-size: 12px;
+  user-select: none;
+}
+.lib-thing {
+  flex: none;
+  width: 34px;
+  height: 30px;
+  margin-left: 10px;
+}
+.lib-plant {
+  width: 56px;
+  height: 84px;
+  margin-left: 16px;
+}
+.lib-older {
+  display: none;
+  margin-top: 8px;
+}
+.lib-all .lib-older {
+  display: block;
+}
+.lib-all .lib-year:first-child {
+  margin-top: 14px;
+}
+.lib-all .lib-side {
+  display: none;
+}
+.lib-page {
+  position: relative;
+  z-index: 2;
+  min-height: 268px;
+  margin: 26px 16px 0 18px;
+  padding: 24px 30px 26px 32px;
+}
+.lib-page.lib-current {
+  padding-bottom: 92px;
+}
+.lib-page[data-hush] > * {
+  visibility: hidden;
+}
+.lib-page h2 {
+  padding-right: 50px;
+  font-size: 22px;
+}
+.lib-page > p {
+  margin: 1px 0 10px;
+  color: var(--soft);
+  font-size: 14px;
+}
+.lib-page ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lib-page li {
+  border-top: 1px solid var(--line);
+}
+.lib-page li button {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 9px 0;
+  line-height: 1.3;
+  text-align: left;
+}
+.lib-number {
+  flex: none;
+  min-width: 13px;
+  color: var(--wine);
+  font: 400 17px/1 var(--serif);
+}
+.lib-title {
+  flex: 1;
+  min-width: 0;
+}
+.lib-title b {
+  display: block;
+  color: var(--ink);
+  font: 500 17px/1.3 var(--serif);
+  overflow-wrap: anywhere;
+}
+.lib-title small {
+  display: block;
+  color: var(--soft);
+  font-size: 14px;
+}
+.lib-page time {
+  flex: none;
+  color: var(--soft);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.lib-page li .icon {
+  align-self: flex-start;
+  width: 17px;
+  height: 17px;
+  margin: 3px -9px 0 -8px;
+  color: var(--soft);
+}
+.lib-page li button:active {
+  background: linear-gradient(var(--sunk) 0 0) 50% / calc(100% + 20px) no-repeat;
+}
+.lib-ahead {
+  border-top-style: dashed !important;
+  border-top-color: #b9ab8c !important;
+}
+.lib-ahead b {
+  color: var(--soft);
+  font-weight: 400;
+}
+/* In pencil first; the ink lies over it as far as the quill has come. */
+.lib-title .writing {
+  position: relative;
+  color: #cbbfa3;
+}
+.lib-title .writing::after {
+  content: attr(data-title);
+  position: absolute;
+  inset: 0;
+  color: var(--ink);
+  clip-path: var(--inked);
+}
+.lib-empty {
+  padding-top: 26vh;
+}
+[data-plain] .lib-book {
+  background: var(--c);
+}
+[data-plain] .lib-book span {
+  display: grid;
+  place-items: center;
+  opacity: 1;
+  writing-mode: vertical-rl;
+  color: #fff;
+  font: 500 14px/1 var(--serif);
+}
+[data-plain] .lib-plank {
+  padding-left: 12px;
+  border-radius: 4px;
+  background: #b98a58;
+  color: #3a2715;
+}
+[data-plain] .lib-page {
+  border-radius: 8px;
+  background: var(--raised);
+}
+@media (max-width: 340px) {
+  .lib-thing {
+    display: none;
+  }
+}
+@media (max-width: 1269px) {
+  .lib-side {
+    display: contents;
+  }
+  .lib-page {
+    order: 3;
+  }
+}
+@media (min-width: 1270px) {
+  .lib-bar,
+  .lib {
+    width: min(100% - 6px, 1440px);
+  }
+  .lib {
+    --leaf: clamp(330px, 27vw, 440px);
+    display: grid;
+    grid-template-columns: 490px var(--leaf);
+    justify-content: space-between;
+    align-content: center;
+    align-items: center;
+    min-height: calc(100dvh - 130px);
+    padding: 0 24px;
+  }
+  .lib-more {
+    display: none;
+  }
+  .lib-book {
+    width: calc(var(--u) * 0.92px);
+  }
+  .lib-older {
+    display: block;
+    margin-top: 12px;
+  }
+  .lib-page {
+    min-height: calc(var(--leaf) * 1.29);
+    margin: 0;
+    padding: 32px 30px 26px 34px;
+  }
+  .lib-page h2 {
+    font-size: 26px;
+  }
+  .lib-page > p {
+    margin-bottom: 14px;
+  }
+  .lib-page > p,
+  .lib-title small,
+  .lib-page time {
+    font-size: 15.5px;
+  }
+  .lib-title b,
+  .lib-number {
+    font-size: 19.5px;
+  }
+  .lib-page li .icon {
+    margin-top: 5px;
+  }
+}

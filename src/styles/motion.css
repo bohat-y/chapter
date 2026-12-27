@@ -1,0 +1,675 @@
+/* Motion. Everything here is decoration: with reduced motion, things simply appear. */
+/* The same when someone turns animation off in their settings. */
+:root.still :is(*, ::before, ::after, ::backdrop) {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .round,
+  .chip,
+  .react {
+    transition:
+      scale calc(0.16s * var(--brisk)) var(--glide),
+      background-color calc(0.16s * var(--brisk)),
+      opacity calc(0.16s * var(--brisk));
+  }
+  :is(.btn, .round, .chip, .react):active {
+    scale: 0.95;
+  }
+  .bar::after {
+    transition: opacity calc(0.2s * var(--brisk));
+  }
+  .slim {
+    transition:
+      opacity calc(0.16s * var(--brisk)),
+      transform calc(0.22s * var(--brisk)) var(--glide);
+  }
+
+  /* Always along the compositor's easy way, and at rest while you write or walk in. */
+  .drifting svg {
+    animation: up-the-wall calc(var(--time) * var(--slow)) linear infinite;
+    will-change: transform;
+  }
+  @keyframes up-the-wall {
+    to {
+      transform: translateY(calc(var(--tile) * -1));
+    }
+  }
+  :root:is(.arriving, :has(dialog[open])) .aloft svg {
+    animation-play-state: paused;
+  }
+
+  /* Alive while still: a slow breath, each at their own pace. */
+  .fig-all {
+    animation: breathe calc(5s * var(--slow)) ease-in-out var(--phase, 0s) infinite;
+    transform-origin: 50px 94px;
+  }
+  @keyframes breathe {
+    50% {
+      transform: scaleY(1.018);
+    }
+  }
+  .fig-eyes {
+    transition: transform calc(0.09s * var(--slow)) ease-out;
+  }
+
+  /* Up from behind the edge, a little too far, then settle. */
+  .fig.enter {
+    animation: rise calc(0.85s * var(--slow)) var(--spring) calc(var(--delay, 0ms) * var(--slow)) backwards;
+  }
+  .fig.enter .fig-hands {
+    animation: hands-in calc(0.26s * var(--slow)) ease-out calc((var(--delay, 0ms) + 0.2s) * var(--slow)) backwards;
+    transform-origin: 50px 94px;
+  }
+  @keyframes hands-in {
+    from {
+      opacity: 0;
+      transform: translateY(-3px) scaleY(0.3);
+    }
+  }
+  .fig.enter .fig-edge {
+    animation: hands-in calc(0.1s * var(--slow)) calc((var(--delay, 0ms) + 0.1s) * var(--slow)) backwards;
+  }
+  .fig.enter .fig-all {
+    animation:
+      rise-in calc(0.85s * var(--slow)) var(--spring) calc(var(--delay, 0ms) * var(--slow)) backwards,
+      breathe calc(5s * var(--slow)) ease-in-out var(--phase, 0s) infinite;
+  }
+  @keyframes rise {
+    from {
+      opacity: 1;
+    }
+  }
+  @keyframes rise-in {
+    from {
+      translate: 0 100px;
+    }
+  }
+
+  :is(.fig.hop, .fig.post) .fig-all {
+    animation: hop calc(0.62s * var(--slow)) var(--glide) calc(var(--delay, 0ms) * var(--slow));
+  }
+  :is(.fig.nod, .fig.love) .fig-all {
+    animation: nod calc(0.7s * var(--slow)) ease-in-out;
+    transform-origin: 50px 94px;
+  }
+  .fig.heard .fig-all {
+    animation: heard calc(0.5s * var(--slow)) var(--glide) both;
+    transform-origin: 50px 94px;
+  }
+  .fig.think .fig-all {
+    animation: think calc(5s * var(--slow)) ease-in-out infinite;
+    transform-origin: 50px 94px;
+  }
+  .fig.write .fig-hands path:last-child {
+    animation: write calc(1.5s * var(--slow)) ease-in-out infinite;
+  }
+  @keyframes hop {
+    0%,
+    100% {
+      translate: 0 0;
+    }
+    34% {
+      translate: 0 -12px;
+      rotate: -2.5deg;
+    }
+    62% {
+      translate: 0 0;
+    }
+    78% {
+      translate: 0 -4px;
+    }
+  }
+  @keyframes hop-small {
+    0%,
+    62%,
+    100% {
+      translate: 0 0;
+    }
+    34% {
+      translate: 0 -12%;
+      rotate: -2.5deg;
+    }
+    78% {
+      translate: 0 -4%;
+    }
+  }
+  @keyframes nod {
+    0%,
+    100% {
+      rotate: 0deg;
+    }
+    25%,
+    70% {
+      rotate: 6deg;
+      translate: 0 2px;
+    }
+    48% {
+      rotate: -1deg;
+    }
+  }
+  @keyframes heard {
+    40% {
+      translate: 0 -5px;
+    }
+    100% {
+      translate: 0 -2.5px;
+    }
+  }
+  @keyframes think {
+    0%,
+    100% {
+      rotate: 0deg;
+    }
+    30%,
+    70% {
+      rotate: 3.5deg;
+    }
+  }
+  @keyframes write {
+    0%,
+    60%,
+    100% {
+      transform: none;
+    }
+    15% {
+      transform: translate(2.5px, -1px);
+    }
+    30% {
+      transform: translate(-1.5px, 0);
+    }
+    45% {
+      transform: translate(2px, -0.6px);
+    }
+  }
+
+  /* On the table: steam, a flame, and a heart that drifts up now and then. */
+  .steam {
+    animation: steam calc(3.2s * var(--slow)) ease-in-out infinite;
+  }
+  .steam.late {
+    animation-delay: calc(-1.5s * var(--slow));
+  }
+  @keyframes steam {
+    0% {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+    45% {
+      opacity: 0.9;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-5px);
+    }
+  }
+  .now-and-then {
+    animation: drift calc(9s * var(--slow)) ease-out calc(2s * var(--slow)) infinite;
+  }
+  @keyframes drift {
+    0% {
+      opacity: 0;
+      transform: translateY(8px) scale(0.8);
+    }
+    6% {
+      opacity: 1;
+      transform: none;
+    }
+    24% {
+      opacity: 1;
+    }
+    32%,
+    100% {
+      opacity: 0;
+      transform: translateY(-18px);
+    }
+  }
+  .floating-heart {
+    animation: float-up calc(1.9s * var(--slow)) ease-out both;
+  }
+  .now-and-then .floating-heart {
+    animation: none;
+  }
+  @keyframes float-up {
+    0% {
+      opacity: 0;
+      transform: translateY(14px) scale(0.6);
+    }
+    16% {
+      opacity: 1;
+      transform: scale(1.08);
+    }
+    70% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(3px, -20px);
+    }
+  }
+  .says {
+    animation: says calc(0.24s * var(--slow)) ease-out both;
+  }
+  @keyframes says {
+    from {
+      opacity: 0;
+      transform: translateY(5px) scale(0.8);
+    }
+  }
+  .says i {
+    animation: dots calc(1s * var(--slow)) ease-in-out infinite;
+  }
+  .says i:nth-child(2) {
+    animation-delay: calc(0.18s * var(--slow));
+  }
+  .says i:nth-child(3) {
+    animation-delay: calc(0.36s * var(--slow));
+  }
+  @keyframes dots {
+    0%,
+    100% {
+      opacity: 0.35;
+      transform: none;
+    }
+    50% {
+      opacity: 1;
+      transform: translateY(-2px);
+    }
+  }
+
+  /* The door while you stand outside: nothing is quite still. */
+  .arch-sign > div {
+    animation: sway calc(4.6s * var(--slow)) ease-in-out infinite;
+  }
+  .hanging {
+    animation: sway calc(5.4s * var(--slow)) ease-in-out calc(-1.2s * var(--slow)) infinite;
+  }
+  @keyframes sway {
+    0%,
+    100% {
+      transform: rotate(-1.4deg);
+    }
+    50% {
+      transform: rotate(1.4deg);
+    }
+  }
+  .flicker {
+    animation: flicker calc(3.4s * var(--slow)) ease-in-out infinite;
+  }
+  .plant ~ .plant.leaves,
+  .lantern ~ .glow {
+    animation-delay: calc(-1.7s * var(--slow));
+  }
+  @keyframes flicker {
+    0%,
+    100% {
+      opacity: 0.85;
+    }
+    22% {
+      opacity: 1;
+    }
+    31% {
+      opacity: 0.78;
+    }
+    47% {
+      opacity: 0.96;
+    }
+    70% {
+      opacity: 0.82;
+    }
+    84% {
+      opacity: 1;
+    }
+  }
+  :is(circle, .glow).flicker {
+    animation-name: glow;
+  }
+  @keyframes glow {
+    0%,
+    100% {
+      opacity: 0.2;
+    }
+    22% {
+      opacity: 0.32;
+    }
+    31% {
+      opacity: 0.16;
+    }
+    60% {
+      opacity: 0.28;
+    }
+  }
+  .flame {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: flame calc(0.95s * var(--slow)) ease-in-out infinite;
+  }
+  @keyframes flame {
+    25% {
+      transform: scale(0.9, 1.12);
+    }
+    60% {
+      transform: scale(1.06, 0.93);
+    }
+  }
+  .leaves {
+    animation: rustle calc(6s * var(--slow)) ease-in-out infinite;
+  }
+  @keyframes rustle {
+    0%,
+    100% {
+      transform: rotate(-1.5deg);
+    }
+    50% {
+      transform: rotate(2deg);
+    }
+  }
+  .leak {
+    animation: leak calc(4s * var(--slow)) ease-in-out infinite;
+  }
+  @keyframes leak {
+    50% {
+      opacity: 0.8;
+    }
+  }
+  .porch {
+    transition: opacity calc(0.16s * var(--brisk));
+  }
+  /* Once you knock, the door moves to the middle of the screen, also while the keyboard still slides away. */
+  .arch.moving {
+    transition: transform calc(0.42s * var(--slow)) cubic-bezier(0.25, 0.7, 0.2, 1);
+  }
+  .landing .room :is(.trying-bar, header, .notes) {
+    transition: opacity calc(0.26s * var(--slow)) calc(0.17s * var(--slow)) ease-out;
+  }
+  /* The question is laid out once the table stands. */
+  .landing .room .side > :not(.council) {
+    transition: opacity calc(0.2s * var(--slow)) calc(0.26s * var(--slow)) ease-out;
+  }
+  /* From the first knock on, small things that would have to be redrawn in every frame hold still. */
+  .arriving :is(.steam, .flame, circle.flicker),
+  .arriving .room .fig-all {
+    animation-play-state: paused;
+  }
+  /* On an empty page you come up from behind the line once you have sat down, not twice at a time. */
+  .arriving .ledge .fig {
+    visibility: hidden;
+  }
+  .arriving .ledge :is(.fig, .fig *) {
+    animation-name: none;
+  }
+  .landing .dock {
+    animation: dock-in calc(0.3s * var(--slow)) calc(0.12s * var(--slow)) cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  @keyframes dock-in {
+    from {
+      transform: translateY(calc(100% + 34px));
+    }
+  }
+  .party .fig.hop .fig-all {
+    animation-duration: calc(0.5s * var(--slow));
+  }
+
+  /* A note that arrives makes its own room, and its author hops. */
+  .note.fresh {
+    animation: settle calc(0.5s * var(--slow)) var(--glide);
+  }
+  .note.fresh .note-by .fig svg {
+    animation: hop-small calc(0.62s * var(--slow)) var(--glide) calc(0.16s * var(--slow));
+  }
+  @keyframes settle {
+    from {
+      opacity: 0;
+      translate: 0 10px;
+    }
+  }
+  .ask-strip {
+    transition: height calc(0.3s * var(--brisk)) var(--glide);
+  }
+
+  .react-icon.pop .icon {
+    animation: pop calc(0.55s * var(--brisk)) var(--spring);
+  }
+  @keyframes pop {
+    from {
+      scale: 0.3;
+    }
+  }
+  .react-icon.pop i {
+    position: absolute;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    color: inherit;
+    animation: burst calc(0.55s * var(--brisk)) ease-out both;
+  }
+  @keyframes burst {
+    from {
+      box-shadow:
+        0 0 currentColor,
+        0 0 currentColor,
+        0 0 currentColor,
+        0 0 currentColor,
+        0 0 currentColor,
+        0 0 currentColor;
+      opacity: 1;
+    }
+    to {
+      box-shadow:
+        0 -17px 0 -1.4px currentColor,
+        15px -8px 0 -1.4px currentColor,
+        15px 9px 0 -1.4px currentColor,
+        0 17px 0 -1.4px currentColor,
+        -15px 9px 0 -1.4px currentColor,
+        -15px -8px 0 -1.4px currentColor;
+      opacity: 0;
+    }
+  }
+
+  :is(.round-fig.hop, .round-fig.post) svg {
+    animation: hop-small calc(0.62s * var(--slow)) var(--glide);
+  }
+  :is(.round-fig.nod, .round-fig.love) svg {
+    animation: nod calc(0.7s * var(--slow)) ease-in-out;
+  }
+
+  /* The "+" opens into the page you write on. */
+  .writer {
+    transition:
+      opacity calc(0.2s * var(--brisk)),
+      translate calc(0.26s * var(--brisk)) var(--glide),
+      overlay calc(0.26s * var(--brisk)) allow-discrete,
+      display calc(0.26s * var(--brisk)) allow-discrete;
+  }
+  .writer:not([open]) {
+    opacity: 0;
+    translate: 0 24px;
+  }
+  .writer.reveal[open] {
+    animation: open calc(0.42s * var(--brisk)) var(--glide);
+  }
+  .writer:not(.reveal)[open] {
+    animation: settle calc(0.3s * var(--brisk)) var(--glide);
+  }
+  .writer.reveal[open]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--ink);
+    pointer-events: none;
+    animation: clear calc(0.3s * var(--brisk)) calc(0.06s * var(--brisk)) ease-out forwards;
+  }
+  @keyframes open {
+    from {
+      clip-path: circle(26px at var(--from-x) var(--from-y));
+    }
+    to {
+      clip-path: circle(150vmax at var(--from-x) var(--from-y));
+    }
+  }
+  @keyframes clear {
+    to {
+      opacity: 0;
+    }
+  }
+  html:has(.room) {
+    transition: background-color calc(0.24s * var(--brisk));
+  }
+  .writer::backdrop,
+  .sheet::backdrop {
+    transition:
+      opacity calc(0.24s * var(--brisk)),
+      overlay calc(0.24s * var(--brisk)) allow-discrete,
+      display calc(0.24s * var(--brisk)) allow-discrete;
+    opacity: 0;
+  }
+  .writer[open]::backdrop,
+  .sheet[open]::backdrop {
+    opacity: 1;
+  }
+  @starting-style {
+    .writer[open]::backdrop,
+    .sheet[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  .sheet {
+    transition:
+      translate calc(0.36s * var(--brisk)) var(--glide),
+      opacity calc(0.2s * var(--brisk)),
+      overlay calc(0.24s * var(--brisk)) allow-discrete,
+      display calc(0.24s * var(--brisk)) allow-discrete;
+    translate: 0 calc(100% + 80px);
+  }
+  .sheet[open] {
+    translate: 0 0;
+  }
+  @starting-style {
+    .sheet[open] {
+      translate: 0 calc(100% + 80px);
+    }
+  }
+
+  /* The contents page turns away from the page under it, and back over it. */
+  .contents {
+    transition:
+      transform calc(0.62s * var(--slow)) cubic-bezier(0.55, 0.05, 0.3, 1),
+      visibility 0s;
+  }
+  .contents.turned {
+    transition:
+      transform calc(0.62s * var(--slow)) cubic-bezier(0.55, 0.05, 0.3, 1),
+      visibility 0s calc(0.62s * var(--slow));
+  }
+  .contents.at-once {
+    transition: none;
+  }
+  .contents::after,
+  .folio-room .folio::after {
+    content: '';
+    position: fixed;
+    z-index: 4;
+    inset: 0;
+    background: linear-gradient(to right, rgb(53 40 22 / 0.5), rgb(53 40 22 / 0.12));
+    opacity: var(--dusk, 0);
+    pointer-events: none;
+  }
+  .contents::after {
+    transition: opacity calc(0.62s * var(--slow));
+  }
+  .contents.turned::after {
+    opacity: 0.55;
+  }
+  /* Only fades: it hangs from the button, and anything that hangs should not swing. */
+  .aside:popover-open {
+    animation: appear calc(0.14s * var(--brisk)) ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+  .more:popover-open {
+    animation: settle calc(0.2s * var(--brisk)) var(--glide);
+  }
+  .present-q {
+    animation: settle calc(0.5s * var(--slow)) var(--glide);
+  }
+  .lamp i {
+    transition: background-color calc(0.2s * var(--brisk));
+  }
+  .lamp-name {
+    transition: opacity calc(0.2s * var(--brisk));
+  }
+  .lamp.on i {
+    animation: pop calc(0.6s * var(--slow)) var(--spring);
+  }
+  .lamp.lit i::after {
+    animation: pulse calc(2.6s * var(--slow)) ease-out infinite;
+  }
+  @keyframes pulse {
+    from {
+      opacity: 0.55;
+      scale: 0.5;
+    }
+    to {
+      opacity: 0;
+      scale: 1.35;
+    }
+  }
+  .scanning i {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 3px;
+    background: var(--ink);
+    box-shadow: 0 0 18px 4px color-mix(in oklab, var(--ink) 60%, transparent);
+    animation: sweep calc(2.2s * var(--slow)) ease-in-out infinite alternate;
+  }
+  @keyframes sweep {
+    to {
+      top: 100%;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 760px) {
+  .sheet,
+  .writer:not([open]) {
+    translate: 0 20px;
+    opacity: 0;
+  }
+  .sheet[open] {
+    translate: 0 0;
+    opacity: 1;
+  }
+  @starting-style {
+    .sheet[open] {
+      translate: 0 20px;
+      opacity: 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 760px) {
+  .writer.reveal[open] {
+    animation: settle calc(0.3s * var(--brisk)) var(--glide);
+  }
+  .writer.reveal[open]::after {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .btn,
+  .chip {
+    border: 1px solid;
+  }
+}
+.missing {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  min-height: 100dvh;
+  padding: var(--gutter);
+  text-align: center;
+}
