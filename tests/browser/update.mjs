@@ -18,7 +18,7 @@ async function phone(files, times) {
   const page = await chrome.device('phone');
   let asked = 0;
   page.visits = 0;
-  page.on('load', () => page.visits++);
+  page.on('request', (request) => request.isNavigationRequest() && page.visits++);
   await page.route(`**/assets/${files}`, (r) => (asked++ < times ? r.fulfill(frontPage) : r.continue()));
   return page;
 }
