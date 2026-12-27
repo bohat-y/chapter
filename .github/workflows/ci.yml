@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, overhaul]
+    branches: [main, staging, 'feat/**', 'hotfix/**']
   pull_request:
 
 permissions:
@@ -12,12 +12,14 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  DO_NOT_TRACK: 1
+
 jobs:
+  # `main` only takes commits that passed the first two.
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      DO_NOT_TRACK: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,6 +30,41 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
+      - run: pnpm check
+
+  # Does a notebook from the live version open in this one?
+  notebooks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: pnpm run build
-      - run: pnpm run test:runtime
+      - run: pnpm run test:notebooks
+
+  # Cloudflare puts these two branches online by itself. This waits for it, then visits the site.
+  site:
+    if: github.event_name == 'push' && (github.ref_name == 'staging' || github.ref_name == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node tests/site.mjs "$SITE" "$GITHUB_SHA"
+        env:
+          SITE: ${{ github.ref_name == 'main' && 'live' || 'staging' }}

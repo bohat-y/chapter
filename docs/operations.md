@@ -7,11 +7,41 @@ One Cloudflare Worker serves the app and the API. Each group is one SQLite-backe
 | | Address | Worker | Branch |
 | --- | --- | --- | --- |
 | Live | https://chapter-council.bohatyrr.workers.dev | `chapter-council` | `main` |
-| Staging | https://chapter-staging.bohatyrr.workers.dev | `chapter-staging` | `overhaul` |
+| Staging | https://chapter-staging.bohatyrr.workers.dev | `chapter-staging` | `staging` |
 
 They share no data, except one database for feedback.
 
-## Deploying
+## From a change to the live site
+
+1. Work goes into `staging`: small things directly, bigger ones from a `feat/…` branch.
+2. A push to `staging` puts it on the test site. GitHub runs the checks, opens a notebook from the live version in the new one, and visits the test site: it starts a group on a computer, joins it on a phone and writes from both.
+3. A release moves `main` to exactly the commit that was on the test site, and the live site follows. GitHub visits that too, but only looks.
+
+GitHub refuses anything on `main` that has not passed the checks, and nobody can rewrite it.
+
+### Releasing
+
+Write what changed under **Next** in `CHANGELOG.md`, then:
+
+```sh
+pnpm run release --dry-run   # what would go live
+pnpm run release             # 0.1.0 becomes 0.2.0
+pnpm run release patch       # only fixes: 0.2.0 becomes 0.2.1
+```
+
+It sets the version, waits for the checks and the test site, moves `main`, waits for the live site and publishes the notes as a GitHub release. It needs the [GitHub CLI](https://cli.github.com), signed in. If it stops halfway, run it again.
+
+When a fix can't wait for what is on `staging`, start a `hotfix/…` branch from `main` and run the release from there. It skips the test site, so try it by hand first. Afterwards merge `main` back into `staging`.
+
+### Visiting a site by hand
+
+```sh
+pnpm run test:site staging   # looks and writes; `live` only looks
+```
+
+Every visit to staging leaves one small group behind, which is not on the world map.
+
+## Deploying by hand
 
 ```sh
 pnpm run deploy --mode staging   # staging
@@ -24,7 +54,7 @@ Both run every check first, build for that one site and upload exactly that. Add
 
 | | `chapter-council` | `chapter-staging` |
 | --- | --- | --- |
-| Production branch | `main` | `overhaul` |
+| Production branch | `main` | `staging` |
 | Build command | leave empty | leave empty |
 | Deploy command | `pnpm run deploy` | `pnpm run deploy --mode staging` |
 | Builds for other branches | off | off |
