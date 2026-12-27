@@ -1,0 +1,94 @@
+/* The notebook as a file to read or print. It is put into that file, and used nowhere else. */
+body {
+  max-width: 40rem;
+  margin: 2.5rem auto;
+  padding: 0 1.25rem;
+  color: #2c2a26;
+  background: #fffdf7;
+  font:
+    1.05rem/1.55 Georgia,
+    serif;
+}
+h1,
+h2,
+h3 {
+  color: #293d35;
+  line-height: 1.25;
+  font-weight: 600;
+}
+h1 {
+  font-size: 2.1rem;
+  margin: 0;
+}
+h2 {
+  font-size: 1.6rem;
+  margin: 3rem 0 0;
+}
+h3 {
+  font-size: 1.2rem;
+  margin: 1.8rem 0 0.2rem;
+  white-space: pre-line;
+}
+p {
+  margin: 0.2rem 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.when,
+.by,
+.kind {
+  color: #5c594f;
+  font:
+    0.88rem/1.5 system-ui,
+    sans-serif;
+}
+.kind {
+  color: #8a4145;
+  font-weight: 600;
+}
+article {
+  margin: 1rem 0;
+  padding-left: 1rem;
+  border-left: 3px solid #d9b079;
+  break-inside: avoid;
+}
+.reply {
+  margin: 0.6rem 0 0 1rem;
+}
+mark {
+  color: inherit;
+  background: #f6e4a0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.nhl-rose {
+  background: #f3cccf;
+}
+.nhl-sky {
+  background: #cfe0ee;
+}
+.nhl-sage {
+  background: #d6e4b8;
+}
+img,
+.sketch svg {
+  display: block;
+  max-width: 100%;
+  max-height: 26rem;
+  height: auto;
+  margin: 0.5rem 0;
+}
+@media print {
+  body {
+    margin: 0;
+    max-width: none;
+    background: none;
+  }
+  section + section {
+    break-before: page;
+  }
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+}

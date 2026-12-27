@@ -1,134 +1,76 @@
 import { findReferences, passage, refKey, parseKey, label, versionName, preferredVersion } from './bible.js';
+
 export const esc = (v) =>
   String(v ?? '').replace(
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
+
 export const trunc = (s, n) => {
   s = String(s || '')
     .replace(/\s+/g, ' ')
     .trim();
   return s.length > n ? s.slice(0, n - 1) + '…' : s;
 };
-export const $ = (s, el = document) => el.querySelector(s);
+
+const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
 // Older notes kept a passage in a separate field; read it as part of the text.
 export const textOf = (n) =>
   n.kind === 'reference' && n.reference ? `${n.reference}${n.body ? ' — ' + n.body : ''}` : n.body;
-// Note text with Bible references marked up; the passages themselves are shown separately.
-export function richText(text) {
-  const refs = findReferences(text);
-  let out = '',
-    i = 0;
-  for (const r of refs) {
-    out +=
-      esc(text.slice(i, r.index)) +
-      `<button type="button" class="verse-ref" data-action="open-verse" data-ref="${refKey(r)}">${esc(r.text)}</button>`;
-    i = r.index + r.length;
-  }
-  return out + esc(text.slice(i));
-}
-// Note text with verse references AND a reader's colour highlights marked up.
-// References stay a single clickable unit; a highlight that touches a reference
-// tints the whole reference rather than splitting the button.
-export function richTextMarked(text, highlights = []) {
-  text = String(text ?? '');
-  const hls = (highlights || []).filter((h) => Number.isFinite(h.start) && Number.isFinite(h.end) && h.end > h.start);
-  if (!hls.length) return richText(text);
-  const refs = findReferences(text);
-  const refAt = (i) => refs.find((r) => r.index === i);
-  const colorAt = (i) => {
-    for (const h of hls) if (i >= h.start && i < h.end) return h.color;
-    return null;
+
+const isRange = ({ start, end }) => Number.isFinite(start) && Number.isFinite(end) && end > start;
+
+// Text as HTML, with its Bible references and somebody's highlights marked up. A highlight that
+// touches a reference colours all of it, so that it stays one thing to tap.
+function markUp(text, highlights, { reference, highlight }) {
+  const ranges = (highlights ?? []).filter(isRange);
+  const references = new Map(findReferences(text).map((r) => [r.index, r]));
+  const colorAt = (i) => ranges.find((h) => i >= h.start && i < h.end)?.color ?? null;
+  let out = '';
+  let open = null;
+  const paint = (color) => {
+    if (color === open) return;
+    if (open) out += '</mark>';
+    if (color) out += `<mark class="${highlight(color)}">`;
+    open = color;
   };
-  const refStarts = new Set(refs.map((r) => r.index));
-  let out = '',
-    pos = 0,
-    open = null;
-  const mark = (c) => {
-    if (open !== c) {
-      if (open) out += '</mark>';
-      if (c) out += `<mark class="nhl nhl-${c}">`;
-      open = c;
-    }
-  };
-  while (pos < text.length) {
-    const r = refAt(pos);
-    if (r) {
-      let c = null;
-      for (let k = r.index; k < r.index + r.length; k++) {
-        const cc = colorAt(k);
-        if (cc) {
-          c = cc;
-          break;
-        }
-      }
-      mark(c);
-      out += `<button type="button" class="verse-ref" data-action="open-verse" data-ref="${refKey(r)}">${esc(r.text)}</button>`;
-      pos = r.index + r.length;
+  for (let at = 0, end; at < text.length; at = end) {
+    const found = references.get(at);
+    let color = colorAt(at);
+    if (found) {
+      end = at + found.length;
+      for (let i = at; i < end && !color; i++) color = colorAt(i);
     } else {
-      const c = colorAt(pos);
-      mark(c);
-      let end = pos + 1;
-      while (end < text.length && colorAt(end) === c && !refStarts.has(end)) end++;
-      out += esc(text.slice(pos, end));
-      pos = end;
+      end = at + 1;
+      while (end < text.length && !references.has(end) && colorAt(end) === color) end++;
     }
+    paint(color);
+    out += found ? reference(found) : esc(text.slice(at, end));
   }
-  mark(null);
+  paint(null);
   return out;
 }
-// A render for the live editor backdrop that sits behind a transparent textarea:
-// it must reproduce the text EXACTLY (same characters, same wrapping) so the two
-// stay pixel-aligned, so highlights are background-only and verse mentions are
-// styled with colour/underline — never anything that changes a glyph's width.
-export function richTextOverlay(text, highlights = []) {
+
+const asButton = (r) =>
+  `<button type="button" class="verse-ref" data-action="open-verse" data-ref="${refKey(r)}">${esc(r.text)}</button>`;
+
+// What people read. The passages themselves are shown separately.
+export const richText = (text, highlights) =>
+  markUp(String(text ?? ''), highlights, { reference: asButton, highlight: (color) => `nhl nhl-${color}` });
+
+// What lies under the field while somebody writes. It has to be exactly as wide as the text in the
+// field, so nothing in here may change the width of a letter.
+export function richTextOverlay(text, highlights) {
   text = String(text ?? '');
-  const hls = (highlights || []).filter((h) => Number.isFinite(h.start) && Number.isFinite(h.end) && h.end > h.start);
-  const refs = findReferences(text);
-  const refAt = (i) => refs.find((r) => r.index === i);
-  const refStarts = new Set(refs.map((r) => r.index));
-  const colorAt = (i) => {
-    for (const h of hls) if (i >= h.start && i < h.end) return h.color;
-    return null;
-  };
-  let out = '',
-    pos = 0,
-    open = null;
-  const mark = (c) => {
-    if (open !== c) {
-      if (open) out += '</mark>';
-      if (c) out += `<mark class="rt-hl rt-${c}">`;
-      open = c;
-    }
-  };
-  while (pos < text.length) {
-    const r = refAt(pos);
-    if (r) {
-      let c = null;
-      for (let k = r.index; k < r.index + r.length; k++) {
-        const cc = colorAt(k);
-        if (cc) {
-          c = cc;
-          break;
-        }
-      }
-      mark(c);
-      out += `<span class="rt-ref">${esc(r.text)}</span>`;
-      pos = r.index + r.length;
-    } else {
-      const c = colorAt(pos);
-      mark(c);
-      let end = pos + 1;
-      while (end < text.length && colorAt(end) === c && !refStarts.has(end)) end++;
-      out += esc(text.slice(pos, end));
-      pos = end;
-    }
-  }
-  mark(null);
-  if (text.endsWith('\n')) out += '​'; // mirror the blank line a textarea keeps
-  return out;
+  const html = markUp(text, highlights, {
+    reference: (r) => `<span class="rt-ref">${esc(r.text)}</span>`,
+    highlight: (color) => `rt-hl rt-${color}`,
+  });
+  return text.endsWith('\n') ? html + '\u200b' : html; // the empty last line that a field shows
 }
+
 export function versesHtml(text, { max = 3, compact = true } = {}) {
   const seen = new Set(),
     refs = findReferences(text)
@@ -146,6 +88,7 @@ export function versesHtml(text, { max = 3, compact = true } = {}) {
     )
     .join('');
 }
+
 // Passages load from the bundled translations after render; cards show the first few verses.
 export function hydrateVerses(root = document, version) {
   const jobs = [];

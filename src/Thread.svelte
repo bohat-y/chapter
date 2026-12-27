@@ -4,7 +4,7 @@
   import { circle, identity } from './circle.svelte.js';
   import { icon } from './icons.js';
   import { safeUrl } from '../shared/state.js';
-  import { textOf, richText, richTextMarked, versesHtml, trunc } from './content.js';
+  import { textOf, richText, versesHtml, trunc } from './content.js';
   import { drawingSvg } from './drawing.js';
   import { time } from './calendar.js';
   import { refKey, label } from './bible.js';
@@ -172,7 +172,7 @@
               },
             }}
           >
-            {@html richTextMarked(text, painted)}
+            {@html richText(text, painted)}
           </p>{/if}
         {#key text}<div use:verses>{@html versesHtml(text, { compact: false })}</div>{/key}
         {#if safeUrl(shown.url)}<a class="link" href={safeUrl(shown.url)} target="_blank" rel="noopener noreferrer">

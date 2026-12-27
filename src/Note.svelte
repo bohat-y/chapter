@@ -2,7 +2,7 @@
   // One contribution in the list. Tapping anywhere opens it; hold to move it; ⋯ has the rest.
   import { circle } from './circle.svelte.js';
   import { icon } from './icons.js';
-  import { textOf, richTextMarked, versesHtml, trunc } from './content.js';
+  import { textOf, richText, versesHtml, trunc } from './content.js';
   import { drawingSvg } from './drawing.js';
   import { time } from './calendar.js';
   import { verses } from './note-tools.js';
@@ -58,7 +58,7 @@
       alt={note.body || 'Photo'}
       onload={onresize}
     />{:else if note.photoGone}<p class="photo-gone">The photo was deleted</p>{/if}
-  {#if text}<p class="note-text">{@html richTextMarked(text, marks)}</p>{/if}
+  {#if text}<p class="note-text">{@html richText(text, marks)}</p>{/if}
   {#if quoted}{#key quoted}<div use:verses={{ done: onresize }}>{@html quoted}</div>{/key}{/if}
   <div class="note-foot">
     <Heart {note} />
