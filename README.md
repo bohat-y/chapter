@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/github/package-json/v/bohat-y/chapter/main?label=version" alt="Version">
 </p>
 
-Chapter is for people who meet to talk about the Bible, faith and life: a Bible study, a house group, or friends who stay at the table after dinner. You open your group's link on your phone, pick a figure like C. S. Lewis, Augustine or Monica, and sit down at the same table as everyone else. The question of the evening stays on top. What each of you writes appears for all of you while you talk, and it is still there next week. There is no account to make and nothing to install.
+Chapter is for people to take notes together, without distractions.
 
 - Notes, questions, prayers, photos and drawings, with Bible verses that open where you write them
 - A calendar for gatherings, with who is coming
