@@ -2,7 +2,7 @@
 
 Every version that went live, newest first. What is on the test site and not live yet stands under Next.
 
-## Next
+## 0.2.0 (27 December 2026)
 
 - **Use Chapter on another device.** Settings makes a code for your phone or computer, and your name, groups and highlights come over.
 - **Help & feedback** in Settings: common questions, and a place to send an idea or report a problem.
