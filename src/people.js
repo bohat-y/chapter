@@ -3,14 +3,28 @@ import { PERSONAS, PERSONA_NAMES } from '../shared/state.js';
 import { calm } from './taste.svelte.js';
 
 // A pleasing order for choosing: neighbours look as different as possible.
-export const CHOICES = ['lewis', 'perpetua', 'peter', 'dorothy', 'augustine', 'corrie', 'chesterton', 'monica', 'francis', 'mary'].filter((p) => PERSONAS.includes(p));
+export const CHOICES = [
+  'lewis',
+  'perpetua',
+  'peter',
+  'dorothy',
+  'augustine',
+  'corrie',
+  'chesterton',
+  'monica',
+  'francis',
+  'mary',
+].filter((p) => PERSONAS.includes(p));
 export const nameOfPersona = (p) => PERSONA_NAMES[p] ?? '';
 
 // The example's invented people were stored when there were only four faces to choose from.
 const SAMPLES = { 'sample-mara': 'dorothy', 'sample-leah': 'perpetua', 'sample-jonah': 'peter' };
 export function look(member) {
   if (!member) return { persona: 'lewis', image: '' };
-  return { persona: SAMPLES[member.id] ?? (PERSONAS.includes(member.persona) ? member.persona : 'lewis'), image: member.image || '' };
+  return {
+    persona: SAMPLES[member.id] ?? (PERSONAS.includes(member.persona) ? member.persona : 'lewis'),
+    image: member.image || '',
+  };
 }
 
 // Start newcomers on someone nobody has picked yet.

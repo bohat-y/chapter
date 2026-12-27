@@ -6,7 +6,8 @@ export const worldOf = (env, ctx) => (env.WORLD ?? ctx.exports.World).getByName(
 export const DAYS = 30; // this long after the last visit a group is still on the map
 const dayOf = (now) => new Date(now).toISOString().slice(0, 10);
 // Cloudflare works the country out from the connection. It says XX or T1 (Tor) when it cannot.
-export const countryOf = (request) => (/^[A-Z]{2}$/.test(request.cf?.country ?? '') && request.cf.country !== 'XX' ? request.cf.country : '');
+export const countryOf = (request) =>
+  /^[A-Z]{2}$/.test(request.cf?.country ?? '') && request.cf.country !== 'XX' ? request.cf.country : '';
 
 export class World extends DurableObject {
   constructor(ctx, env) {
@@ -15,7 +16,12 @@ export class World extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, country TEXT NOT NULL, day TEXT NOT NULL)');
   }
   mark(id, country, now = Date.now()) {
-    this.sql.exec('INSERT INTO groups (id, country, day) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET country = excluded.country, day = excluded.day', id, country, dayOf(now));
+    this.sql.exec(
+      'INSERT INTO groups (id, country, day) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET country = excluded.country, day = excluded.day',
+      id,
+      country,
+      dayOf(now),
+    );
     this.shown = null;
   }
   leave(id) {
@@ -27,7 +33,12 @@ export class World extends DurableObject {
     const today = dayOf(now);
     if (this.shown?.day !== today) {
       this.sql.exec('DELETE FROM groups WHERE day < ?', dayOf(now - DAYS * 86400000));
-      const list = this.sql.exec('SELECT country, COUNT(*) AS groups, SUM(day > ?) AS week, MAX(day) AS last FROM groups GROUP BY country ORDER BY groups DESC, country', dayOf(now - 7 * 86400000)).toArray();
+      const list = this.sql
+        .exec(
+          'SELECT country, COUNT(*) AS groups, SUM(day > ?) AS week, MAX(day) AS last FROM groups GROUP BY country ORDER BY groups DESC, country',
+          dayOf(now - 7 * 86400000),
+        )
+        .toArray();
       this.shown = { day: today, list };
     }
     return this.shown.list;

@@ -62,8 +62,7 @@ export class CouncilRoom extends DurableObject {
     if (endpoint === 'socket') return this.connect(request);
     if (endpoint?.startsWith('photos/')) return this.photo(request, endpoint.slice(7));
     if (request.method === 'GET') return json(this.shown());
-    if (request.method !== 'POST' || endpoint !== 'command')
-      return json({ error: 'Method not allowed.' }, 405);
+    if (request.method !== 'POST' || endpoint !== 'command') return json({ error: 'Method not allowed.' }, 405);
     try {
       const state = await this.command(await readCommand(request), 'http', countryOf(request));
       return json({ ok: true, state });
@@ -156,7 +155,8 @@ export class CouncilRoom extends DurableObject {
 
   // The world map counts a group on every day that somebody in it opens it or does something.
   async chart(country) {
-    const at = (this.at ??= this.kv.get('on-map') ?? { day: '' }), day = new Date().toISOString().slice(0, 10);
+    const at = (this.at ??= this.kv.get('on-map') ?? { day: '' }),
+      day = new Date().toISOString().slice(0, 10);
     const note = (next) => this.kv.put('on-map', (this.at = next));
     try {
       this.world ??= worldOf(this.env, this.ctx); // one stub, so that what is said last arrives last
@@ -177,9 +177,7 @@ export class CouncilRoom extends DurableObject {
 
   async memberRequest(endpoint, data, url) {
     const identity = await this.authenticate(data?.auth);
-    const member = this.state.members.find(
-      (m) => m.id === identity.id && m.secretHash === identity.secretHash,
-    );
+    const member = this.state.members.find((m) => m.id === identity.id && m.secretHash === identity.secretHash);
     if (!member) throw new CommandError('Please rejoin the gathering.', 403);
     if (endpoint === 'history') {
       const note = this.state.topics
@@ -228,8 +226,7 @@ export class CouncilRoom extends DurableObject {
   connect(request) {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket')
       return json({ error: 'WebSocket expected.' }, 426);
-    if (this.ctx.getWebSockets().length >= 50)
-      return json({ error: 'This room has too many open connections.' }, 429);
+    if (this.ctx.getWebSockets().length >= 50) return json({ error: 'This room has too many open connections.' }, 429);
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ last: 0, count: 0, country: countryOf(request) });
@@ -259,9 +256,7 @@ export class CouncilRoom extends DurableObject {
     rate.count++;
     this.rates.set(auth.id, rate);
     const hash = await crypto.subtle.digest('SHA-256', encoder.encode(auth.token));
-    const secretHash = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join(
-      '',
-    );
+    const secretHash = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
     return { id: auth.id, secretHash };
   }
 
@@ -274,7 +269,8 @@ export class CouncilRoom extends DurableObject {
       metrics.person = await codeFor(identity.id);
       const { command: asked, photos } = unpack(data?.command, this.state);
       // Who they are from now on has to be proven as well.
-      const command = asked?.type === 'hand-over' ? { type: 'hand-over', to: await this.authenticate(asked.to) } : asked;
+      const command =
+        asked?.type === 'hand-over' ? { type: 'hand-over', to: await this.authenticate(asked.to) } : asked;
       if (photos.size) {
         for (const { data } of photos.values()) arriving += data.length;
         this.arriving += arriving;
@@ -297,11 +293,14 @@ export class CouncilRoom extends DurableObject {
         }
         metrics.command = command.type;
         metrics.detail = detailOf(command);
-        const saveStart = Date.now(), before = this.state;
+        const saveStart = Date.now(),
+          before = this.state;
         await tracing.enterSpan('room.save', () =>
           this.keep(next, photos, [], () => {
             if (command.type === 'hand-over') {
-              const from = 'subscription:' + identity.id, to = 'subscription:' + command.to.id, feed = this.kv.get(from);
+              const from = 'subscription:' + identity.id,
+                to = 'subscription:' + command.to.id,
+                feed = this.kv.get(from);
               if (feed && !this.kv.get(to)) this.kv.put(to, feed);
               this.kv.delete(from);
             }
@@ -336,7 +335,16 @@ export class CouncilRoom extends DurableObject {
       this.arriving -= arriving;
       console.log(metrics);
       const { group, person, people, status, durationMs: ms } = metrics;
-      record(this.env, status === 200 ? metrics.command : 'refused', { detail: status === 200 ? metrics.detail : metrics.reason, group, person, people, status, ms, amount: metrics.photoBytes, log: false });
+      record(this.env, status === 200 ? metrics.command : 'refused', {
+        detail: status === 200 ? metrics.detail : metrics.reason,
+        group,
+        person,
+        people,
+        status,
+        ms,
+        amount: metrics.photoBytes,
+        log: false,
+      });
       this.ctx.waitUntil(this.tell());
     }
   }

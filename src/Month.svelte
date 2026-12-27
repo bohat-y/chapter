@@ -31,17 +31,29 @@
       return /-(US|CA|MX|BR|JP|IL)$/.test(navigator.language) ? 0 : 1;
     }
   })();
-  const names = Array.from({ length: 7 }, (_, i) => fmt(`2023-01-${String(1 + first + i).padStart(2, '0')}`, { weekday: 'short' })); // 1 January 2023 was a Sunday
+  const names = Array.from({ length: 7 }, (_, i) =>
+    fmt(`2023-01-${String(1 + first + i).padStart(2, '0')}`, { weekday: 'short' }),
+  ); // 1 January 2023 was a Sunday
   const lead = (m) => (new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).getDay() - first + 7) % 7;
   const size = (m) => new Date(+m.slice(0, 4), +m.slice(5), 0).getDate();
   const rows = $derived(Math.ceil((lead(month) + size(month)) / 7));
   const days = (m) =>
     Array.from({ length: size(m) }, (_, i) => {
       const s = `${m}-${String(i + 1).padStart(2, '0')}`;
-      const on = topics.filter((t) => dayOf(t) <= s && s <= lastOf(t)), long = on.filter(isLong);
-      return { s, n: i + 1, on, one: on.length > long.length, band: long.length > 0, begins: long.every((t) => dayOf(t) === s), ends: long.every((t) => lastOf(t) === s) };
+      const on = topics.filter((t) => dayOf(t) <= s && s <= lastOf(t)),
+        long = on.filter(isLong);
+      return {
+        s,
+        n: i + 1,
+        on,
+        one: on.length > long.length,
+        band: long.length > 0,
+        begins: long.every((t) => dayOf(t) === s),
+        ends: long.every((t) => lastOf(t) === s),
+      };
     });
-  const said = (d) => `${fmt(d.s, { weekday: 'long', day: 'numeric', month: 'long' })}${d.s === today ? ', today' : ''}. ${d.on.map((t) => t.title).join(', ') || 'Nothing planned'}`;
+  const said = (d) =>
+    `${fmt(d.s, { weekday: 'long', day: 'numeric', month: 'long' })}${d.s === today ? ', today' : ''}. ${d.on.map((t) => t.title).join(', ') || 'Nothing planned'}`;
 
   let strip = $state(null);
   let settling = -1000;
@@ -99,19 +111,66 @@
 
 <section class="cal" aria-label="Calendar">
   <header class="cal-head">
-    <h2 aria-live="polite"><span>{fmt(`${month}-01`, { month: 'long', year: 'numeric' })}</span><span class="cal-short">{fmt(`${month}-01`, { month: 'short', year: 'numeric' })}</span></h2>
+    <h2 aria-live="polite">
+      <span>{fmt(`${month}-01`, { month: 'long', year: 'numeric' })}</span><span class="cal-short">
+        {fmt(`${month}-01`, { month: 'short', year: 'numeric' })}
+      </span>
+    </h2>
     {#if month !== now}<button type="button" class="btn small" onclick={() => show(now)}>Today</button>{/if}
-    <button type="button" class="round" aria-label="Previous month" disabled={at === 0} onclick={() => show(months[at - 1])}>{@html icon('left')}</button>
-    <button type="button" class="round" aria-label="Next month" disabled={at === months.length - 1} onclick={() => show(months[at + 1])}>{@html icon('right')}</button>
+    <button
+      type="button"
+      class="round"
+      aria-label="Previous month"
+      disabled={at === 0}
+      onclick={() => show(months[at - 1])}
+    >
+      {@html icon('left')}
+    </button>
+    <button
+      type="button"
+      class="round"
+      aria-label="Next month"
+      disabled={at === months.length - 1}
+      onclick={() => show(months[at + 1])}
+    >
+      {@html icon('right')}
+    </button>
   </header>
-  <div class="cal-names" aria-hidden="true">{#each names as name}<span>{name}</span>{/each}</div>
+  <div class="cal-names" aria-hidden="true">
+    {#each names as name}<span>{name}</span>{/each}
+  </div>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="cal-strip" style="--rows: {rows}" bind:this={strip} onpointerdown={() => (yours = true)} onwheel={() => (yours = true)} onscroll={scrolled} onkeydown={key}>
+  <div
+    class="cal-strip"
+    style="--rows: {rows}"
+    bind:this={strip}
+    onpointerdown={() => (yours = true)}
+    onwheel={() => (yours = true)}
+    onscroll={scrolled}
+    onkeydown={key}
+  >
     {#each months as m, i (m)}
       <div class="cal-month" inert={i !== at}>
         {#if Math.abs(i - at) < 2}
           {#each days(m) as d (d.s)}
-            <button type="button" class="cal-day" class:cal-band={d.band} class:cal-begins={d.begins} class:cal-ends={d.ends} class:cal-one={d.one} class:cal-was={d.s < today} class:cal-now={d.s === today} style={d.n === 1 ? `grid-column-start: ${lead(m) + 1}` : null} data-day={d.s} tabindex={d.s === stop ? 0 : -1} aria-pressed={d.s === day} aria-label={said(d)} onclick={() => (day = day === d.s ? '' : d.s)}><b>{d.n}</b></button>
+            <button
+              type="button"
+              class="cal-day"
+              class:cal-band={d.band}
+              class:cal-begins={d.begins}
+              class:cal-ends={d.ends}
+              class:cal-one={d.one}
+              class:cal-was={d.s < today}
+              class:cal-now={d.s === today}
+              style={d.n === 1 ? `grid-column-start: ${lead(m) + 1}` : null}
+              data-day={d.s}
+              tabindex={d.s === stop ? 0 : -1}
+              aria-pressed={d.s === day}
+              aria-label={said(d)}
+              onclick={() => (day = day === d.s ? '' : d.s)}
+            >
+              <b>{d.n}</b>
+            </button>
           {/each}
         {/if}
       </div>

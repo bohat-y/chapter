@@ -22,7 +22,11 @@ export const replay = params.get('join') === 'arch';
 // Circles opened on this device, newest first, so the front door can take you back.
 const CIRCLES = 'chapter.circles';
 export const myCircles = () => storage.get(CIRCLES, []);
-export const forget = (id) => storage.set(CIRCLES, myCircles().filter((c) => c.room !== id));
+export const forget = (id) =>
+  storage.set(
+    CIRCLES,
+    myCircles().filter((c) => c.room !== id),
+  );
 export const keepCircles = (list) => storage.set(CIRCLES, list.slice(0, GROUPS));
 export const remember = (id, name) => keepCircles([{ room: id, name }, ...myCircles().filter((c) => c.room !== id)]);
 
@@ -59,19 +63,31 @@ class Circle {
   #noticeTimer;
   #offlineTimer;
 
-  members = $derived.by(() => [...(this.data?.members ?? [])].sort((a, b) => (b.id === identity.id) - (a.id === identity.id) || (a.joinedAt ?? 0) - (b.joinedAt ?? 0)));
+  members = $derived.by(() =>
+    [...(this.data?.members ?? [])].sort(
+      (a, b) => (b.id === identity.id) - (a.id === identity.id) || (a.joinedAt ?? 0) - (b.joinedAt ?? 0),
+    ),
+  );
   me = $derived(this.data?.members.find((m) => m.id === identity.id));
-  topics = $derived((this.data?.topics ?? []).filter((t) => !t.deleted).sort((a, b) => dayOf(a).localeCompare(dayOf(b)) || a.createdAt - b.createdAt));
+  topics = $derived(
+    (this.data?.topics ?? [])
+      .filter((t) => !t.deleted)
+      .sort((a, b) => dayOf(a).localeCompare(dayOf(b)) || a.createdAt - b.createdAt),
+  );
   // Where the notebook opens: today's gathering, else what is on for several days, else the
   // latest one that has happened.
   usual = $derived.by(() => {
     const now = this.topics.filter((t) => !daysTo(t));
-    return now.find((t) => !isLong(t)) ?? now.at(-1) ?? this.topics.filter((t) => daysTo(t) < 0).at(-1) ?? this.topics[0];
+    return (
+      now.find((t) => !isLong(t)) ?? now.at(-1) ?? this.topics.filter((t) => daysTo(t) < 0).at(-1) ?? this.topics[0]
+    );
   });
   topic = $derived(this.topics.find((t) => t.id === this.topicId) ?? this.usual);
   // The page still shows a day gone by and nothing else is planned: time for a new one.
   // (Not right after midnight, when the evening may still be going on.)
-  gone = $derived(!!this.topic && this.topic.id === this.usual.id && !this.next && daysTo(this.topic) < 0 && this.#clock > '04:00');
+  gone = $derived(
+    !!this.topic && this.topic.id === this.usual.id && !this.next && daysTo(this.topic) < 0 && this.#clock > '04:00',
+  );
   away = $derived(!!this.cameFrom && this.topic?.id !== this.usual?.id); // looking at another one
   hidden = $state.raw([]); // ids of notes you put out of your own sight
   waiting = $state.raw([]); // what you wrote without a connection, sent as soon as there is one
@@ -81,7 +97,15 @@ class Circle {
   // What can still be put back: your own deleted notes, the ones you hid, and gatherings.
   bin = $derived.by(() => [
     ...(this.data?.topics ?? []).filter((t) => t.deleted).map((topic) => ({ id: topic.id, topic })),
-    ...this.topics.flatMap((topic) => topic.notes.filter((n) => (n.deleted ? n.authorId === identity.id && (!n.photoGone || n.body) : this.hidden.includes(n.id))).map((note) => ({ id: note.id, topic, note }))).reverse(),
+    ...this.topics
+      .flatMap((topic) =>
+        topic.notes
+          .filter((n) =>
+            n.deleted ? n.authorId === identity.id && (!n.photoGone || n.body) : this.hidden.includes(n.id),
+          )
+          .map((note) => ({ id: note.id, topic, note })),
+      )
+      .reverse(),
   ]);
   // The one to look forward to, while another gathering is on the table.
   next = $derived.by(() => {
@@ -89,7 +113,11 @@ class Circle {
     return this.topics.find((t) => daysTo(t) > 0 && daysTo(t) < 22) ?? null;
   });
   // What is on for several days while today's gathering is on the table.
-  meanwhile = $derived(this.topic && !daysTo(this.topic) ? this.topics.filter((t) => isLong(t) && !daysTo(t) && t.id !== this.topic.id) : []);
+  meanwhile = $derived(
+    this.topic && !daysTo(this.topic)
+      ? this.topics.filter((t) => isLong(t) && !daysTo(t) && t.id !== this.topic.id)
+      : [],
+  );
   // Before the day, the page is about who comes. On the day it is about the questions, if
   // there are any, with a reminder of when and where (`later`) until it starts. In something
   // that takes several days you can join on any of them, so there it stays.
@@ -98,7 +126,9 @@ class Circle {
     const days = t ? daysTo(t) : -1;
     return days ? days > 0 : !this.questions.length && !isLong(t) && !!(t.time || t.place);
   });
-  later = $derived(!!this.topic && !daysTo(this.topic) && !this.planning && (this.topic.time > this.#clock || isLong(this.topic)));
+  later = $derived(
+    !!this.topic && !daysTo(this.topic) && !this.planning && (this.topic.time > this.#clock || isLong(this.topic)),
+  );
   // When each person last wrote or reacted here.
   lately = $derived.by(() => {
     const last = new Map(this.#active);
@@ -150,7 +180,9 @@ class Circle {
 
   // Someone did something: their figure shows it, and a line says it.
   #heard(actor) {
-    const news = whatsNew(this.#before, this.data, actor, identity.id, (id) => (id === identity.id ? 'you' : this.name(id)));
+    const news = whatsNew(this.#before, this.data, actor, identity.id, (id) =>
+      id === identity.id ? 'you' : this.name(id),
+    );
     if (!news) return;
     this.#active.set(actor, Date.now());
     if (news.mood) this.stir(actor, news.mood);
@@ -169,9 +201,11 @@ class Circle {
   // Say what others did, but never while you write, read or change a setting, and never over
   // what is said to you ("Undo", "Saved", what went wrong): then it waits and becomes one line.
   caughtUp() {
-    if (document.querySelector('dialog[open]') || this.view === 'settings' || (this.notice && !this.notice.news)) return;
+    if (document.querySelector('dialog[open]') || this.view === 'settings' || (this.notice && !this.notice.news))
+      return;
     const missed = this.#missed.splice(0);
-    if (missed.length) this.#tell(missed.length === 1 ? missed[0].line : `${missed.length} new things meanwhile`, missed.at(-1));
+    if (missed.length)
+      this.#tell(missed.length === 1 ? missed[0].line : `${missed.length} new things meanwhile`, missed.at(-1));
   }
 
   #receive(next) {
@@ -203,7 +237,11 @@ class Circle {
     if (!example) remember(room, this.data.name);
     if (replay) {
       params.delete('join');
-      history.replaceState(null, '', location.pathname + '?' + params.toString().replace(/=(?=&|$)/g, '') + location.hash);
+      history.replaceState(
+        null,
+        '',
+        location.pathname + '?' + params.toString().replace(/=(?=&|$)/g, '') + location.hash,
+      );
       this.#search = location.search;
     }
     this.client.connect();
@@ -234,7 +272,8 @@ class Circle {
     if (this.#made) return this.#made;
     const id = uuid().replaceAll('-', '').slice(0, 32);
     const response = await fetch('/api/rooms/' + id, { method: 'PUT' }).catch(() => null);
-    if (!response?.ok) throw new Error((await response?.json().catch(() => ({})))?.error || 'Couldn’t start a group. Try again.');
+    if (!response?.ok)
+      throw new Error((await response?.json().catch(() => ({})))?.error || 'Couldn’t start a group. Try again.');
     return (this.#made = id);
   }
   // Creates a circle and goes there without leaving the page.
@@ -278,7 +317,9 @@ class Circle {
   }
   // The groups you can switch to. In the example those are examples too, and then your own.
   others() {
-    const own = myCircles().filter((c) => example || c.room !== this.room).map((c) => ({ ...c, href: '?room=' + c.room }));
+    const own = myCircles()
+      .filter((c) => example || c.room !== this.room)
+      .map((c) => ({ ...c, href: '?room=' + c.room }));
     return { here: example ? this.client.others() : own, own: example ? own : [] };
   }
   // Another group of the example, without leaving the page.
@@ -367,7 +408,14 @@ class Circle {
   #self = null;
   #saving = null;
   be(changes) {
-    this.#self = { name: this.called, persona: this.me.persona, image: this.me.image ?? '', tag: this.me.tag ?? null, ...this.#self, ...changes };
+    this.#self = {
+      name: this.called,
+      persona: this.me.persona,
+      image: this.me.image ?? '',
+      tag: this.me.tag ?? null,
+      ...this.#self,
+      ...changes,
+    };
     return (this.#saving ??= (async () => {
       let ok = true;
       while (this.#self) {
@@ -424,7 +472,11 @@ class Circle {
         await this.command({ type: 'attend', topicId, answer: sent });
       } while (this.#wish.get(topicId) !== sent);
     } catch (error) {
-      this.say(error.message.startsWith('No connection') ? 'No connection, so your answer isn’t saved. Try again in a moment.' : error.message);
+      this.say(
+        error.message.startsWith('No connection')
+          ? 'No connection, so your answer isn’t saved. Try again in a moment.'
+          : error.message,
+      );
     }
     this.#wish.delete(topicId);
   }
@@ -436,7 +488,11 @@ class Circle {
     return look(this.person(id));
   }
   name(id) {
-    return id === identity.id ? 'You' : this.person(id)?.name === 'You' ? 'Guest' : (this.person(id)?.name ?? 'Someone who left');
+    return id === identity.id
+      ? 'You'
+      : this.person(id)?.name === 'You'
+        ? 'Guest'
+        : (this.person(id)?.name ?? 'Someone who left');
   }
   // What the others call you; in your own notes you are simply "You".
   get called() {
@@ -457,7 +513,10 @@ class Circle {
     requestAnimationFrame(() => {
       this.moods.set(id, mood);
       clearTimeout(this.#still.get(id));
-      this.#still.set(id, setTimeout(() => this.moods.delete(id), lasts(MOODS[mood] ?? 1100)));
+      this.#still.set(
+        id,
+        setTimeout(() => this.moods.delete(id), lasts(MOODS[mood] ?? 1100)),
+      );
     });
   }
 
@@ -490,7 +549,11 @@ class Circle {
     const inSettings = this.view === 'settings' && ['map', 'present'].includes(view); // a phone opens these from there
     const deeper = within ? !!page && !this.page && !beside : this.view === 'room' || inSettings;
     if (deeper) this.#depth++;
-    history[deeper ? 'pushState' : 'replaceState'](this.#step(), '', view === 'room' ? location.pathname + location.search : '#' + view + (page && '-' + page));
+    history[deeper ? 'pushState' : 'replaceState'](
+      this.#step(),
+      '',
+      view === 'room' ? location.pathname + location.search : '#' + view + (page && '-' + page),
+    );
     this.swiped = false;
     Object.assign(this, { view, page });
     if (!within) scrollTo(0, 0);

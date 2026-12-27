@@ -29,7 +29,9 @@ export const isLong = (t) => lastOf(t) !== dayOf(t);
 export const daysTo = (t) => Math.max(0, daysFrom(dayOf(t))) || Math.min(0, daysFrom(lastOf(t)));
 // "Dec 28 – Jan 3"
 export const stretch = (t) => {
-  const from = dayOf(t), to = lastOf(t), short = { day: 'numeric', month: 'short' };
+  const from = dayOf(t),
+    to = lastOf(t),
+    short = { day: 'numeric', month: 'short' };
   // Over New Year it would name both years, which nobody says.
   if (from.slice(0, 4) !== to.slice(0, 4)) return `${fmt(from, short)} – ${fmt(to, short)}`;
   return new Intl.DateTimeFormat(undefined, short).formatRange(parseDay(from), parseDay(to));
@@ -40,9 +42,6 @@ export const dayCount = (t, s = localDay()) => `day ${1 + between(dayOf(t), s)} 
 export const clockLabel = (hhmm) => {
   if (!hhmm) return '';
   const [h, m] = hhmm.split(':').map(Number);
-  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(
-    new Date(2000, 0, 1, h, m),
-  );
+  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(2000, 0, 1, h, m));
 };
-export const time = (t) =>
-  new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(t);
+export const time = (t) => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(t);

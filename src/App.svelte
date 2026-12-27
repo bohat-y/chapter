@@ -55,7 +55,12 @@
   const topicId = $derived(circle.topic?.id);
   const today = $derived(!!topic && !daysTo(topic));
   const plan = $derived(circle.planning ? topic : null);
-  const index = $derived(Math.max(0, circle.questions.findIndex((q) => q.id === questionId)));
+  const index = $derived(
+    Math.max(
+      0,
+      circle.questions.findIndex((q) => q.id === questionId),
+    ),
+  );
   const question = $derived(circle.questions[index]);
   const notes = $derived(only ? circle.notes.filter((n) => n.authorId === only) : circle.notes);
   const draft = $derived(!writer && topic && storage.get(`chapter.draft.${circle.room}.${topic.id}`, null)?.body);
@@ -66,11 +71,12 @@
   });
   $effect(() => {
     void marks; // new ones as well
-    const all = loadMarks(), next = followMarks(all, circle.data?.topics.flatMap((t) => t.notes) ?? []);
+    const all = loadMarks(),
+      next = followMarks(all, circle.data?.topics.flatMap((t) => t.notes) ?? []);
     if (next !== all) saveMarks((marks = next));
   });
   $effect(() => {
-    void topicId, circle.joined; // only once you are in is it clear whose table this is
+    (void topicId, circle.joined); // only once you are in is it clear whose table this is
     questionId = untrack(whereTheTalkIs);
     only = null;
     apart = false;
@@ -79,7 +85,9 @@
   // about, or one asked after that.
   function whereTheTalkIs() {
     const asked = circle.questions;
-    const last = today && circle.live.filter((n) => asked.some((q) => q.id === n.questionId)).sort((a, b) => b.createdAt - a.createdAt)[0];
+    const last =
+      today &&
+      circle.live.filter((n) => asked.some((q) => q.id === n.questionId)).sort((a, b) => b.createdAt - a.createdAt)[0];
     if (!last || example) return null; // the example begins at its beginning
     return asked.at(-1).createdAt > last.createdAt ? asked.at(-1).id : last.questionId;
   }
@@ -108,7 +116,7 @@
       if (topicId === circle.topic.id) circle.go('room');
       else circle.openTopic(topicId);
       if (noteId) thread = { id: noteId };
-      if (circle.questions.some((q) => q.id === noteId)) flushSync(), (questionId = noteId), (apart = false);
+      if (circle.questions.some((q) => q.id === noteId)) (flushSync(), (questionId = noteId), (apart = false));
     };
     return () => {
       query.removeEventListener('change', resized);
@@ -127,7 +135,9 @@
   // Once the question has scrolled away, the header takes over reminding you of it.
   $effect(() => {
     if (!askBox) return;
-    const observer = new IntersectionObserver(([e]) => (past = !e.isIntersecting && e.boundingClientRect.top < 64), { rootMargin: '-64px 0px 0px' });
+    const observer = new IntersectionObserver(([e]) => (past = !e.isIntersecting && e.boundingClientRect.top < 64), {
+      rootMargin: '-64px 0px 0px',
+    });
     observer.observe(askBox);
     return () => observer.disconnect();
   });
@@ -157,25 +167,40 @@
   }
   // Written here without a connection, until they are sent.
   const held = $derived(circle.waiting.filter((w) => w.topicId === topicId && !circle.live.some((n) => n.id === w.id)));
-  const startToday = () => circle.attempt(async () => {
-    const known = new Set(circle.data.topics.map((t) => t.id));
-    const state = await circle.command({ type: 'create-topic', title: `${fmt(localDay(), { weekday: 'long' })} gathering`, date: localDay() });
-    const made = state.topics.find((t) => !known.has(t.id));
-    circle.say(`${made.title} started`, 'Undo', () => circle.attempt(() => circle.command({ type: 'delete-topic', topicId: made.id })));
-  });
+  const startToday = () =>
+    circle.attempt(async () => {
+      const known = new Set(circle.data.topics.map((t) => t.id));
+      const state = await circle.command({
+        type: 'create-topic',
+        title: `${fmt(localDay(), { weekday: 'long' })} gathering`,
+        date: localDay(),
+      });
+      const made = state.topics.find((t) => !known.has(t.id));
+      circle.say(`${made.title} started`, 'Undo', () =>
+        circle.attempt(() => circle.command({ type: 'delete-topic', topicId: made.id })),
+      );
+    });
   function setMarks(id, list) {
     marks = { ...marks, [id]: list };
     saveMarks(marks);
   }
   async function addScanned(points) {
-    for (const body of points) if (!(await circle.attempt(() => circle.here({ type: 'add-note', kind: 'question', body })))) return;
+    for (const body of points)
+      if (!(await circle.attempt(() => circle.here({ type: 'add-note', kind: 'question', body })))) return;
     sheet = '';
   }
   const meet = (id) => (id === identity.id ? circle.go('settings', 'you') : (person = id));
   const openThread = (note, replying = false) => note && (thread = { id: note.id, replying });
   // `/` or `n` to write, on a real keyboard.
   function key(e) {
-    if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]') || e.target.closest?.('input, textarea, select')) return;
+    if (
+      e.metaKey ||
+      e.ctrlKey ||
+      e.altKey ||
+      document.querySelector('dialog[open]') ||
+      e.target.closest?.('input, textarea, select')
+    )
+      return;
     if (circle.view === 'room' && circle.joined && (e.key === 'n' || e.key === '/')) {
       e.preventDefault();
       write(null);
@@ -194,10 +219,21 @@
 {/snippet}
 
 {#snippet later()}{#if circle.later}<Next {topic} onclick={() => (sheet = 'coming')} />{/if}{/snippet}
-{#snippet next()}{#each circle.meanwhile as other (other.id)}<Next topic={other} onclick={() => circle.openTopic(other.id)} />{/each}{#if circle.next}<Next topic={circle.next} onclick={() => circle.openTopic(circle.next.id)} />{/if}{/snippet}
+{#snippet next()}{#each circle.meanwhile as other (other.id)}<Next
+      topic={other}
+      onclick={() => circle.openTopic(other.id)}
+    />{/each}{#if circle.next}<Next
+      topic={circle.next}
+      onclick={() => circle.openTopic(circle.next.id)}
+    />{/if}{/snippet}
 
 {#if circle.joined && !['map', 'present', 'settings'].includes(circle.view)}<Aloft {wide} />{/if}
-{#if outside}<Welcome onin={() => { outside = false; marks = loadMarks(); }} />{/if}
+{#if outside}<Welcome
+    onin={() => {
+      outside = false;
+      marks = loadMarks();
+    }}
+  />{/if}
 {#if !circle.joined}
   <!-- still at the door -->
 {:else if circle.view === 'plan'}
@@ -205,32 +241,81 @@
 {:else if circle.view === 'settings'}
   <Settings {wide} onperson={(id) => (person = id)} oninvite={() => (sheet = 'invite')} />
 {:else if circle.view === 'library'}
-  {#await part(() => import('./Library.svelte')) then { default: Library }}<Library {wide} />{:catch}{@render missing()}{/await}
+  {#await part(() => import('./Library.svelte')) then { default: Library }}<Library
+      {wide}
+    />{:catch}{@render missing()}{/await}
 {:else if circle.view === 'present'}
-  {#await part(() => import('./Present.svelte')) then { default: Present }}<Present {index} onmove={move} />{:catch}{@render missing()}{/await}
+  {#await part(() => import('./Present.svelte')) then { default: Present }}<Present
+      {index}
+      onmove={move}
+    />{:catch}{@render missing()}{/await}
 {:else if circle.view === 'map'}
-  {#await part(() => import('./World.svelte')) then { default: World }}<World {wide} />{:catch}{@render missing()}{/await}
+  {#await part(() => import('./World.svelte')) then { default: World }}<World
+      {wide}
+    />{:catch}{@render missing()}{/await}
 {:else}
   <div class="room" class:trying={example}>
-    {#if example}<p class="trying-bar"><span>An example. Nothing is saved.</span><a href="?start">Start your own</a></p>{/if}
+    {#if example}<p class="trying-bar">
+        <span>An example. Nothing is saved.</span><a href="?start">Start your own</a>
+      </p>{/if}
     {#if wide}
       <header class="bar">
-        {#if circle.away}<button type="button" class="round" aria-label="Back to {{ plan: 'Gatherings', library: 'the Library' }[circle.cameFrom] ?? 'the notes'}" onclick={() => history.back()}>{@html icon('left')}</button>{/if}
+        {#if circle.away}<button
+            type="button"
+            class="round"
+            aria-label="Back to {{ plan: 'Gatherings', library: 'the Library' }[circle.cameFrom] ?? 'the notes'}"
+            onclick={() => history.back()}
+          >
+            {@html icon('left')}
+          </button>{/if}
         <Title {topic} {plan} ongroups={() => (sheet = 'groups')} />
         <Menu oninvite={() => (sheet = 'invite')} />
       </header>
     {:else}
-      <Bar {topic} {plan} {question} {past} ongroups={() => (sheet = 'groups')} onup={() => scrollTo({ top: 0, behavior: calm() ? 'instant' : 'smooth' })} />
+      <Bar
+        {topic}
+        {plan}
+        {question}
+        {past}
+        ongroups={() => (sheet = 'groups')}
+        onup={() => scrollTo({ top: 0, behavior: calm() ? 'instant' : 'smooth' })}
+      />
     {/if}
 
     <div class="table">
       <div class="side" bind:this={askBox}>
-        <Council max={wide ? 86 : 58} {plan} onpick={meet} onmore={() => (sheet = 'people')} oninvite={() => (sheet = 'invite')} />
-        {#if !plan || question}<Ask {index} onmove={move} onopen={(q) => openThread(q)} onask={(e) => write(e, 'question')} onscan={() => (sheet = 'scan')} />{/if}
+        <Council
+          max={wide ? 86 : 58}
+          {plan}
+          onpick={meet}
+          onmore={() => (sheet = 'people')}
+          oninvite={() => (sheet = 'invite')}
+        />
+        {#if !plan || question}<Ask
+            {index}
+            onmove={move}
+            onopen={(q) => openThread(q)}
+            onask={(e) => write(e, 'question')}
+            onscan={() => (sheet = 'scan')}
+          />{/if}
         {#if plan}<Ahead onwho={() => (sheet = 'coming')} onchange={() => (sheet = 'change')} />{/if}
         {#if wide}
-          <button type="button" class="btn block write-wide" class:primary={!plan} class:ghost={plan} onclick={(e) => write(e)}>{@html icon('plus')}{draft ? 'Continue your note' : 'Write a note'}</button>
-          {#if circle.questions.length}<button type="button" class="btn ghost block" onclick={(e) => write(e, 'question')}>{@html icon('question')}Ask a question</button>{/if}
+          <button
+            type="button"
+            class="btn block write-wide"
+            class:primary={!plan}
+            class:ghost={plan}
+            onclick={(e) => write(e)}
+          >
+            {@html icon('plus')}{draft ? 'Continue your note' : 'Write a note'}
+          </button>
+          {#if circle.questions.length}<button
+              type="button"
+              class="btn ghost block"
+              onclick={(e) => write(e, 'question')}
+            >
+              {@html icon('question')}Ask a question
+            </button>{/if}
           {@render later()}
           {@render next()}
         {/if}
@@ -238,52 +323,137 @@
 
       <main class="notes" aria-label="Notes">
         {#if !wide}{@render later()}{#if !today}{@render next()}{/if}{/if}
-        {#if circle.gone}<button type="button" class="next fresh-start" onclick={startToday}><span class="next-sign">{@html icon('plus')}</span><span class="gather-body"><b>Meeting today?</b><small>Start a new gathering for today</small></span></button>{/if}
+        {#if circle.gone}<button type="button" class="next fresh-start" onclick={startToday}>
+            <span class="next-sign">{@html icon('plus')}</span><span class="gather-body">
+              <b>Meeting today?</b><small>Start a new gathering for today</small>
+            </span>
+          </button>{/if}
         {#each held as n (n.id)}
           <article class="note held">
-            <div class="note-by"><Bust look={circle.look(identity.id)} size={32} /><b>You</b>{#if !n.problem}<span class="held-why">Waiting for a connection</span>{/if}</div>
+            <div class="note-by">
+              <Bust look={circle.look(identity.id)} size={32} /><b>You</b>{#if !n.problem}<span class="held-why">
+                  Waiting for a connection
+                </span>{/if}
+            </div>
             {#if n.problem}<p class="held-why">Not sent. {n.problem}</p>{/if}
-            {#if n.body}<p class="note-text">{n.body}</p>{:else}<p class="note-text">{n.kind === 'image' ? 'A photo' : 'A sketch'}</p>{/if}
-            <div class="row end">{#if n.problem}<button type="button" class="btn small" onclick={() => circle.sendWaiting(n.id)}>Try again</button>{/if}<button type="button" class="btn small ghost" onclick={() => circle.dropWaiting(n.id)}>Remove</button></div>
+            {#if n.body}<p class="note-text">{n.body}</p>{:else}<p class="note-text">
+                {n.kind === 'image' ? 'A photo' : 'A sketch'}
+              </p>{/if}
+            <div class="row end">
+              {#if n.problem}<button type="button" class="btn small" onclick={() => circle.sendWaiting(n.id)}>
+                  Try again
+                </button>{/if}<button type="button" class="btn small ghost" onclick={() => circle.dropWaiting(n.id)}>
+                Remove
+              </button>
+            </div>
           </article>
         {/each}
         {#if only}
-          <p class="filter">Only {circle.name(only) === 'You' ? 'your' : `${circle.name(only)}’s`} notes <button type="button" class="link" onclick={() => (only = null)}>Show everyone’s</button></p>
+          <p class="filter">
+            Only {circle.name(only) === 'You' ? 'your' : `${circle.name(only)}’s`} notes
+            <button type="button" class="link" onclick={() => (only = null)}>Show everyone’s</button>
+          </p>
         {/if}
         {#key topic.id}
           {#if notes.length}
-            <Board {notes} {marks} movable={!only} onopen={openThread} onedit={(n) => (thread = { id: n.id, changing: true })} onquestion={(id) => { move(circle.questions.findIndex((q) => q.id === id)); scrollTo({ top: 0, behavior: calm() ? 'instant' : 'smooth' }); }} />
+            <Board
+              {notes}
+              {marks}
+              movable={!only}
+              onopen={openThread}
+              onedit={(n) => (thread = { id: n.id, changing: true })}
+              onquestion={(id) => {
+                move(circle.questions.findIndex((q) => q.id === id));
+                scrollTo({ top: 0, behavior: calm() ? 'instant' : 'smooth' });
+              }}
+            />
           {:else if !held.length}
             <div class="empty">
-              <div class="ledge"><Figure look={circle.look(only ?? identity.id)} size={104} scene={only ? 'think' : 'write'} /></div>
-              <p>{only ? 'Nothing from them here yet.' : plan && !question ? 'Say what you’ll bring, or anything the others should know.' : 'What you write shows up here for everyone, right away.'}</p>
+              <div class="ledge">
+                <Figure look={circle.look(only ?? identity.id)} size={104} scene={only ? 'think' : 'write'} />
+              </div>
+              <p>
+                {only
+                  ? 'Nothing from them here yet.'
+                  : plan && !question
+                    ? 'Say what you’ll bring, or anything the others should know.'
+                    : 'What you write shows up here for everyone, right away.'}
+              </p>
             </div>
           {/if}
         {/key}
         {#if !wide && today}{@render next()}{/if}
       </main>
     </div>
-
   </div>
 {/if}
 
-{#if circle.joined && docked}<Dock {draft} onwrite={(e) => { if (circle.view !== 'room') flushSync(() => circle.go('room')); write(e); }} />{/if}
-{#if thread}{#key thread.id}<Thread {...thread} {marks} onmarks={setMarks} onanswer={(q) => setTimeout(() => write(null, 'thought', q.id), 60)} onopen={(n) => openThread(n)} onclose={() => (thread = null)} />{/key}{/if}
+{#if circle.joined && docked}<Dock
+    {draft}
+    onwrite={(e) => {
+      if (circle.view !== 'room') flushSync(() => circle.go('room'));
+      write(e);
+    }}
+  />{/if}
+{#if thread}{#key thread.id}<Thread
+      {...thread}
+      {marks}
+      onmarks={setMarks}
+      onanswer={(q) => setTimeout(() => write(null, 'thought', q.id), 60)}
+      onopen={(n) => openThread(n)}
+      onclose={() => (thread = null)}
+    />{/key}{/if}
 {#if writer}<Writer {...writer} onadded={added} onclose={() => (writer = null)} />{/if}
 {#if verse}{#key verse}<Verse {verse} onclose={() => (verse = null)} />{/key}{/if}
-{#if sheet === 'people'}<People onpick={(id) => { sheet = ''; meet(id); }} oninvite={() => (sheet = 'invite')} onclose={() => sheet === 'people' && (sheet = '')} />{/if}
+{#if sheet === 'people'}<People
+    onpick={(id) => {
+      sheet = '';
+      meet(id);
+    }}
+    oninvite={() => (sheet = 'invite')}
+    onclose={() => sheet === 'people' && (sheet = '')}
+  />{/if}
 {#if sheet === 'invite'}<Invite fresh={circle.begun && circle.members.length < 2} onclose={() => (sheet = '')} />{/if}
 {#if sheet === 'scan'}<Scan onadd={addScanned} onclose={() => (sheet = '')} />{/if}
-{#if sheet === 'coming'}<Coming {topic} onpick={(id) => { sheet = ''; meet(id); }} onclose={() => sheet === 'coming' && (sheet = '')} />{/if}
-{#if sheet === 'groups'}<Sheet title="Your groups" onclose={() => sheet === 'groups' && (sheet = '')}><Groups onleave={() => (sheet = '')} /></Sheet>{/if}
+{#if sheet === 'coming'}<Coming
+    {topic}
+    onpick={(id) => {
+      sheet = '';
+      meet(id);
+    }}
+    onclose={() => sheet === 'coming' && (sheet = '')}
+  />{/if}
+{#if sheet === 'groups'}<Sheet title="Your groups" onclose={() => sheet === 'groups' && (sheet = '')}>
+    <Groups onleave={() => (sheet = '')} />
+  </Sheet>{/if}
 {#if sheet === 'change'}<Gathering {topic} onclose={() => (sheet = '')} />{/if}
-{#if person}<Person id={person} onfilter={() => { only = person; circle.go('room'); }} onclose={() => (person = null)} />{/if}
+{#if person}<Person
+    id={person}
+    onfilter={() => {
+      only = person;
+      circle.go('room');
+    }}
+    onclose={() => (person = null)}
+  />{/if}
 
 <!-- Always here, so screen readers notice when it gets something to say. -->
 <p class="sr" role="status">{circle.notice?.text}</p>
 {#if circle.notice}
-  <div class="notice" popover="manual" {@attach (node) => node.showPopover()} transition:fly={{ y: 12, duration: calm() ? 0 : briskly(180) }}>
+  <div
+    class="notice"
+    popover="manual"
+    {@attach (node) => node.showPopover()}
+    transition:fly={{ y: 12, duration: calm() ? 0 : briskly(180) }}
+  >
     <span>{circle.notice.text}</span>
-    {#if circle.notice.action}<button type="button" onclick={() => { circle.notice.run(); circle.hush(); }}>{circle.notice.action}</button>{/if}
+    {#if circle.notice.action}<button
+        type="button"
+        onclick={() => {
+          circle.notice.run();
+          circle.hush();
+        }}
+      >
+        {circle.notice.action}
+      </button>{/if}
   </div>
 {/if}

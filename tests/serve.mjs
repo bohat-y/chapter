@@ -10,11 +10,19 @@ import workerd from 'workerd';
 
 const here = (name) => fileURLToPath(new URL(name, import.meta.url));
 export const root = fileURLToPath(new URL('..', import.meta.url));
-export const freePort = () => new Promise((done) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
+export const freePort = () =>
+  new Promise((done) => {
+    const s = createServer().listen(0, '127.0.0.1', () => {
+      const { port } = s.address();
+      s.close(() => done(port));
+    });
+  });
 
 // Only what a group needs: no AI, no statistics and no feedback, which live at Cloudflare.
 const config = (port, build) => {
-  const classes = Object.entries(build.exports).filter(([, e]) => e.type === 'durable-object').map(([name]) => name);
+  const classes = Object.entries(build.exports)
+    .filter(([, e]) => e.type === 'durable-object')
+    .map(([name]) => name);
   const rooms = Object.entries(build.env).filter(([, b]) => b.type === 'durable-object');
   const limits = Object.entries(build.env).filter(([, b]) => b.type === 'rate-limit');
   return `using Workerd = import "/workerd/workerd.capnp";
@@ -43,17 +51,42 @@ export async function serve({ from = root, disk, port }) {
   cpSync(join(made, 'bundle/index.js'), join(side, 'index.js'));
   cpSync(here('door.runtime.js'), join(side, 'door.js'));
   cpSync(here('limit.runtime.js'), join(side, 'limit.js'));
-  writeFileSync(join(side, 'site.capnp'), config(port, JSON.parse(readFileSync(join(made, 'worker.config.json'), 'utf8'))));
+  writeFileSync(
+    join(side, 'site.capnp'),
+    config(port, JSON.parse(readFileSync(join(made, 'worker.config.json'), 'utf8'))),
+  );
   let said = '';
-  const child = spawn(workerd.default, ['serve', '--experimental', `--directory-path=disk=${disk}`, `--directory-path=files=${join(side, 'files')}`, join(side, 'site.capnp')], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(
+    workerd.default,
+    [
+      'serve',
+      '--experimental',
+      `--directory-path=disk=${disk}`,
+      `--directory-path=files=${join(side, 'files')}`,
+      join(side, 'site.capnp'),
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
   for (const out of [child.stdout, child.stderr]) out.on('data', (d) => (said = (said + d).slice(-4000)));
   const gone = new Promise((done) => child.on('exit', done));
   // Hard, or it would wait for every phone to hang up. What was answered is on the disk by then.
-  const stop = async () => { child.kill('SIGKILL'); await gone; };
-  process.on('exit', () => { child.kill('SIGKILL'); rmSync(side, { recursive: true, force: true }); });
+  const stop = async () => {
+    child.kill('SIGKILL');
+    await gone;
+  };
+  process.on('exit', () => {
+    child.kill('SIGKILL');
+    rmSync(side, { recursive: true, force: true });
+  });
   const url = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 100 && child.exitCode === null; i++) {
-    if (await fetch(url + 'api/health').then((r) => r.ok, () => false)) return { url, stop };
+    if (
+      await fetch(url + 'api/health').then(
+        (r) => r.ok,
+        () => false,
+      )
+    )
+      return { url, stop };
     await new Promise((r) => setTimeout(r, 100));
   }
   child.kill('SIGKILL');

@@ -17,16 +17,46 @@
     menu.hidePopover();
     circle.go(view, page);
   };
-  const places = [['plan', 'calendar', 'Gatherings'], ['library', 'shelf', 'Library'], ['map', 'globe', 'World map'], ['present', 'screen', 'Big screen']];
+  const places = [
+    ['plan', 'calendar', 'Gatherings'],
+    ['library', 'shelf', 'Library'],
+    ['map', 'globe', 'World map'],
+    ['present', 'screen', 'Big screen'],
+  ];
 </script>
 
 <!-- Safari doesn’t focus a clicked button by itself, and then could not return to it. -->
-<button type="button" class="me" bind:this={button} popovertarget="aside" onclick={() => button.focus()} aria-label="Menu, {circle.called}"><span>Menu</span><Bust look={circle.look(identity.id)} size={40} /></button>
+<button
+  type="button"
+  class="me"
+  bind:this={button}
+  popovertarget="aside"
+  onclick={() => button.focus()}
+  aria-label="Menu, {circle.called}"
+>
+  <span>Menu</span><Bust look={circle.look(identity.id)} size={40} />
+</button>
 <div id="aside" class="aside" popover="auto" bind:this={menu} onbeforetoggle={place}>
-  <button type="button" class="aside-you" onclick={() => go('settings', 'you')}><Bust look={circle.look(identity.id)} size={34} /><span><b>{circle.called}</b><small>Name and picture</small></span></button>
+  <button type="button" class="aside-you" onclick={() => go('settings', 'you')}>
+    <Bust look={circle.look(identity.id)} size={34} /><span><b>{circle.called}</b><small>Name and picture</small></span>
+  </button>
   <ul>
-    {#if !example}<li><button type="button" onclick={() => { menu.hidePopover(); oninvite(); }}>{@html icon('invite')}Invite someone</button></li>{/if}
-    {#each places as [view, sign, text]}<li><button type="button" onclick={() => go(view)}>{@html icon(sign)}{text}</button></li>{/each}
+    {#if !example}<li>
+        <button
+          type="button"
+          onclick={() => {
+            menu.hidePopover();
+            oninvite();
+          }}
+        >
+          {@html icon('invite')}Invite someone
+        </button>
+      </li>{/if}
+    {#each places as [view, sign, text]}<li>
+        <button type="button" onclick={() => go(view)}>{@html icon(sign)}{text}</button>
+      </li>{/each}
   </ul>
-  <button type="button" class="aside-settings" onclick={() => go('settings', 'you')}>{@html icon('gear')}Settings</button>
+  <button type="button" class="aside-settings" onclick={() => go('settings', 'you')}>
+    {@html icon('gear')}Settings
+  </button>
 </div>

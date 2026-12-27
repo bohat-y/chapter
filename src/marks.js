@@ -13,7 +13,9 @@ export function shiftMarks(list, before, after) {
   while (tail < min - head && before.at(-1 - tail) === after.at(-1 - tail)) tail++;
   const end = before.length - tail;
   const by = after.length - before.length;
-  return list.flatMap((h) => (h.end <= head ? h : h.start >= end ? { ...h, start: h.start + by, end: h.end + by } : []));
+  return list.flatMap((h) =>
+    h.end <= head ? h : h.start >= end ? { ...h, start: h.start + by, end: h.end + by } : [],
+  );
 }
 // A note can also change where you don't see it: on your other device, or by whoever wrote it. So a
 // highlight goes where its words went, and when they are gone it is too.
@@ -24,7 +26,9 @@ export function follow(list, text) {
     if (!words) continue;
     let start = text.slice(h.start, h.end) === words ? h.start : -1;
     // The nearest, if they are there more than once.
-    if (start < 0) for (let i = text.indexOf(words); i >= 0; i = text.indexOf(words, i + 1)) if (start < 0 || Math.abs(i - h.start) < Math.abs(start - h.start)) start = i;
+    if (start < 0)
+      for (let i = text.indexOf(words); i >= 0; i = text.indexOf(words, i + 1))
+        if (start < 0 || Math.abs(i - h.start) < Math.abs(start - h.start)) start = i;
     const end = start + words.length;
     if (start < 0 || kept.some((k) => k.start < end && k.end > start)) continue;
     kept.push(h.words && h.start === start ? h : { ...h, start, end, words });

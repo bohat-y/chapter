@@ -2,18 +2,30 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#f9f1de" />
     <meta name="description" content="Take notes together, while you talk. One shared page for your group." />
-    <style>html { background: #f4e9d0; }</style>
+    <style>
+      html {
+        background: #f4e9d0;
+      }
+    </style>
     <title>Chapter: take notes together</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%23293d35'/%3E%3Cpath d='M12 30V17a8 8 0 0 1 16 0v13M17 30V18a3 3 0 0 1 6 0v12' fill='none' stroke='%23f3d79f' stroke-width='2'/%3E%3C/svg%3E" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%23293d35'/%3E%3Cpath d='M12 30V17a8 8 0 0 1 16 0v13M17 30V18a3 3 0 0 1 6 0v12' fill='none' stroke='%23f3d79f' stroke-width='2'/%3E%3C/svg%3E"
+    />
     <script>
       // Just after an update this page can be newer than the files it asks for. Then it opens itself again
       // until they are there. What is missing later on is for src/part.js.
       (() => {
-        const KEY = 'chapter.tries', MOST = 10;
+        const KEY = 'chapter.tries',
+          MOST = 10;
         let noScript = false;
         const isEmpty = ({ sheet }) => !sheet?.cssRules.length;
 
@@ -22,16 +34,25 @@
           try {
             tries = Number(sessionStorage.getItem(KEY)) + 1;
             sessionStorage.setItem(KEY, tries < MOST ? tries : 0);
-          } catch { /* it can't count, so it doesn't try */ }
+          } catch {
+            /* it can't count, so it doesn't try */
+          }
           if (tries < MOST) location.reload();
-          else document.body.innerHTML = '<div class="opening"><h1>Chapter is being updated</h1><p>Please try again in a minute.</p><button class="btn primary" onclick="location.reload()">Try again</button></div>';
+          else
+            document.body.innerHTML =
+              '<div class="opening"><h1>Chapter is being updated</h1><p>Please try again in a minute.</p><button class="btn primary" onclick="location.reload()">Try again</button></div>';
         }
 
         addEventListener('error', ({ target }) => (noScript ||= target.tagName === 'SCRIPT'), true);
         addEventListener('load', () => {
           const noStyles = [...document.querySelectorAll('link[rel=stylesheet][href^="/assets/"]')].some(isEmpty);
           if (noScript || noStyles) setTimeout(openAgain, 1500);
-          else try { sessionStorage.removeItem(KEY); } catch { /* nothing was counted */ }
+          else
+            try {
+              sessionStorage.removeItem(KEY);
+            } catch {
+              /* nothing was counted */
+            }
         });
       })();
     </script>

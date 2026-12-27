@@ -16,19 +16,43 @@ export const inside = (topic) => {
 
 const ROOM = 500; // how thick a year of books may be together, or they would not fit on a phone
 export function booksOf(topics, today = localDay()) {
-  const month = today.slice(0, 7), books = new Map();
+  const month = today.slice(0, 7),
+    books = new Map();
   for (const topic of [...topics].sort((a, b) => dayOf(a).localeCompare(dayOf(b)) || a.createdAt - b.createdAt)) {
-    const day = dayOf(topic), key = day.slice(0, 7);
+    const day = dayOf(topic),
+      key = day.slice(0, 7);
     if (key > month) continue;
-    if (!books.has(key)) books.set(key, { key, year: +key.slice(0, 4), month: +key.slice(5) - 1, name: fmt(`${key}-01`, { month: 'long' }), now: key === month, chapters: 0, thick: 31, list: [] });
-    const book = books.get(key), ahead = day > today, last = topic.until || day, { questions, notes } = written(topic);
+    if (!books.has(key))
+      books.set(key, {
+        key,
+        year: +key.slice(0, 4),
+        month: +key.slice(5) - 1,
+        name: fmt(`${key}-01`, { month: 'long' }),
+        now: key === month,
+        chapters: 0,
+        thick: 31,
+        list: [],
+      });
+    const book = books.get(key),
+      ahead = day > today,
+      last = topic.until || day,
+      { questions, notes } = written(topic);
     if (!ahead) book.chapters++;
     book.thick = Math.min(54, book.thick + (questions + notes) * 0.4);
-    book.list.push({ id: topic.id, number: ahead ? 0 : book.chapters, title: topic.title, day, today: day <= today && today <= last, ahead, said: ahead ? ['Coming up', topic.place].filter(Boolean).join(', ') : inside(topic) });
+    book.list.push({
+      id: topic.id,
+      number: ahead ? 0 : book.chapters,
+      title: topic.title,
+      day,
+      today: day <= today && today <= last,
+      ahead,
+      said: ahead ? ['Coming up', topic.place].filter(Boolean).join(', ') : inside(topic),
+    });
   }
   const all = [...books.values()];
   for (const year of new Set(all.map((b) => b.year))) {
-    const shelf = all.filter((b) => b.year === year), total = shelf.reduce((sum, b) => sum + b.thick, 0);
+    const shelf = all.filter((b) => b.year === year),
+      total = shelf.reduce((sum, b) => sum + b.thick, 0);
     if (total > ROOM) for (const b of shelf) b.thick *= ROOM / total;
   }
   // The newest book lies open. Its latest chapter is the one the quill writes, if the month is not over.

@@ -12,7 +12,9 @@
   let made = $state.raw(null); // { code, receipt, minutes }
   let now = $state('making'); // making | ready | over | done | failed
   let problem = $state('');
-  let ends = 0, left = false, busy = false;
+  let ends = 0,
+    left = false,
+    busy = false;
   async function make() {
     now = 'making';
     try {
@@ -51,7 +53,9 @@
   <section class="card doing">
     <h3>{wide ? 'Scan this with your phone' : 'Or scan this'}</h3>
     {#if !wide}<p class="sees">Point the other device’s camera at it.</p>{/if}
-    <div class="qr" role="img" aria-label="QR code that makes another device yours">{@html renderSVG(handoverLink(made.code), { border: 1, blackColor: '#293d35', whiteColor: '#fffdf7' })}</div>
+    <div class="qr" role="img" aria-label="QR code that makes another device yours">
+      {@html renderSVG(handoverLink(made.code), { border: 1, blackColor: '#293d35', whiteColor: '#fffdf7' })}
+    </div>
   </section>
 {/snippet}
 {#snippet type()}
@@ -69,11 +73,16 @@
   {#if now === 'ready'}
     <p class="sees">Be {circle.called} there too, with your groups and highlights.</p>
     {#if wide}{@render scan()}{@render type()}{:else}{@render type()}{@render scan()}{/if}
-    <p class="sees">It works once, within {made.minutes} minutes. Whoever uses it becomes you, so keep it to yourself.</p>
+    <p class="sees">
+      It works once, within {made.minutes} minutes. Whoever uses it becomes you, so keep it to yourself.
+    </p>
     <a class="link" href="#me">Is this the new device? Type a code here</a>
   {:else if now === 'done'}
     <h3 class="big-line">You’re {circle.called} there too now</h3>
-    <p class="sees">Notes stay the same on both. New groups, highlights and hidden notes don’t. To copy them, make a new code on the device that has them.</p>
+    <p class="sees">
+      Notes stay the same on both. New groups, highlights and hidden notes don’t. To copy them, make a new code on the
+      device that has them.
+    </p>
     <button type="button" class="btn block" onclick={make}>Make a new code</button>
   {:else if now === 'over'}
     <p class="sees">This code has run out.</p>

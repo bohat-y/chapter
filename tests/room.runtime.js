@@ -16,8 +16,8 @@ export default {
       });
     expect((await env.APP.fetch(base)).status === 404, 'unknown room must stay uncreated');
     expect(
-      (await env.APP.fetch(base, { method: 'PUT', headers: { 'CF-Connecting-IP': 'limited-test-client' } }))
-        .status === 429,
+      (await env.APP.fetch(base, { method: 'PUT', headers: { 'CF-Connecting-IP': 'limited-test-client' } })).status ===
+        429,
       'creation limit',
     );
     expect((await env.APP.fetch(base, { method: 'PUT' })).ok, 'explicit creation');
@@ -74,22 +74,17 @@ export default {
       'only the committed edit is archived',
     );
     expect(
-      (await post('history', { topicId, noteId: note.id, auth: { ...auth, token: 'z'.repeat(40) } }))
-        .status === 403,
+      (await post('history', { topicId, noteId: note.id, auth: { ...auth, token: 'z'.repeat(40) } })).status === 403,
       'history credential check',
     );
     expect(
-      (await post('subscription', { action: 'issue', auth: { ...auth, token: 'z'.repeat(40) } })).status ===
-        403,
+      (await post('subscription', { action: 'issue', auth: { ...auth, token: 'z'.repeat(40) } })).status === 403,
       'subscription credential check',
     );
     const issue = async () => (await (await post('subscription', { action: 'issue' })).json()).url;
     const other = { id: 'another-browser-identity', token: 'q'.repeat(50) };
     await post('command', { auth: other, command: { type: 'join', name: 'Other reader' } });
-    expect(
-      (await post('history', { topicId, noteId: note.id, auth: other })).status === 404,
-      'private author history',
-    );
+    expect((await post('history', { topicId, noteId: note.id, auth: other })).status === 404, 'private author history');
     const otherFeed = (await (await post('subscription', { auth: other, action: 'issue' })).json()).url;
     const first = await issue();
     expect(
@@ -107,10 +102,7 @@ export default {
     const second = await issue();
     expect((await env.APP.fetch(first)).status === 404 && (await env.APP.fetch(second)).ok, 'link rotation');
     expect((await send({ type: 'delete-note', topicId, noteId: note.id })).ok, 'delete failed');
-    expect(
-      !(await (await env.APP.fetch(second)).text()).includes('Still connected'),
-      'omit deleted discussion',
-    );
+    expect(!(await (await env.APP.fetch(second)).text()).includes('Still connected'), 'omit deleted discussion');
     await post('subscription', { action: 'revoke' });
     expect((await env.APP.fetch(second)).status === 404, 'link revocation');
     expect((await env.APP.fetch(otherFeed)).ok, 'member subscriptions revoke independently');

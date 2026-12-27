@@ -12,7 +12,10 @@ const RAD = Math.PI / 180;
 const TALL = 1.4; // to the knob on top
 const EYE = [1.05, 6.4]; // how far above the globe's middle you look from, and from how far away
 
-export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () => 1, room, start = { lat: 20, lon: 10 } } = {}) {
+export function createGlobe(
+  canvas,
+  { onFrame, onIdle, spin = true, pace = () => 1, room, start = { lat: 20, lon: 10 } } = {},
+) {
   const brush = painter(canvas);
   if (!brush) return null;
   const parts = { clouds: buildClouds(), meridian: meridian(), cradle: cradle(), foot: foot() };
@@ -30,7 +33,8 @@ export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () =>
 
   const camera = { lat: start.lat, lon: start.lon, zoom: 1 };
   let velocity = [0, 0];
-  let swing = 0, swung = 0; // the outer ring lags behind your hand, then settles
+  let swing = 0,
+    swung = 0; // the outer ring lags behind your hand, then settles
   let flight = null;
   let turning = spin;
   let drag = null;
@@ -41,15 +45,26 @@ export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () =>
   let size = { width: 1, height: 1, radius: 1, x: 0, y: 0 };
 
   function resize() {
-    const r = canvas.parentElement.getBoundingClientRect(), width = r.width, height = r.height;
+    const r = canvas.parentElement.getBoundingClientRect(),
+      width = r.width,
+      height = r.height;
     if (!width || !height) return;
     // It fills the part of the picture that is free, from the knob on top to the front of its
     // foot; the table goes on to the edge of the picture.
-    const free = { left: 0, right: width, top: 0, bottom: height, ...room?.() }, wide = free.right - free.left, high = free.bottom - free.top;
+    const free = { left: 0, right: width, top: 0, bottom: height, ...room?.() },
+      wide = free.right - free.left,
+      high = free.bottom - free.top;
     const radius = Math.min(wide / 2 / 1.35, high / (TALL + REACH), 330);
-    size = { width, height, radius, x: (free.left + free.right) / 2, y: free.bottom - REACH * radius - Math.max(0, high - (TALL + REACH) * radius) * 0.42 };
+    size = {
+      width,
+      height,
+      radius,
+      x: (free.left + free.right) / 2,
+      y: free.bottom - REACH * radius - Math.max(0, high - (TALL + REACH) * radius) * 0.42,
+    };
     brush.fit(width, height, Math.min(devicePixelRatio || 1, width > 700 ? 1.6 : 2));
-    const edge = (height - size.y) / radius + EYE[0], front = EYE[1] - ((EYE[0] - FLOOR) * EYE[1]) / edge;
+    const edge = (height - size.y) / radius + EYE[0],
+      front = EYE[1] - ((EYE[0] - FLOOR) * EYE[1]) / edge;
     parts.table = table((Math.max(size.x, width - size.x) * 2.4) / radius, front + 0.3);
     raf ? cancelAnimationFrame(raf) : 0;
     raf = 0;
@@ -58,15 +73,27 @@ export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () =>
 
   const scale = () => size.radius * camera.zoom * (0.94 + 0.06 * intro);
   const place = () => {
-    const s = scale(), whole = M.all(M.move(size.x, -size.y, 0), M.size(s));
-    const ring = M.mul(whole, M.ry(swing)), poles = M.mul(ring, M.rx(camera.lat * RAD));
-    return { whole, ring, poles, globe: M.mul(poles, M.ry(-camera.lon * RAD)), eye: [size.x, -size.y + EYE[0] * size.radius, EYE[1] * size.radius] };
+    const s = scale(),
+      whole = M.all(M.move(size.x, -size.y, 0), M.size(s));
+    const ring = M.mul(whole, M.ry(swing)),
+      poles = M.mul(ring, M.rx(camera.lat * RAD));
+    return {
+      whole,
+      ring,
+      poles,
+      globe: M.mul(poles, M.ry(-camera.lon * RAD)),
+      eye: [size.x, -size.y + EYE[0] * size.radius, EYE[1] * size.radius],
+    };
   };
 
   // Screen position of a place, and whether it faces us.
   function project(lat, lon, height = 1.02) {
-    const { globe, eye } = place(), v = toVector(lat, lon);
-    const p = M.at(globe, ...v.map((n) => n * height)), o = M.at(globe, 0, 0, 0), n = p.map((a, i) => a - o[i]), to = eye.map((a, i) => a - p[i]);
+    const { globe, eye } = place(),
+      v = toVector(lat, lon);
+    const p = M.at(globe, ...v.map((n) => n * height)),
+      o = M.at(globe, 0, 0, 0),
+      n = p.map((a, i) => a - o[i]),
+      to = eye.map((a, i) => a - p[i]);
     const facing = (n[0] * to[0] + n[1] * to[1] + n[2] * to[2]) / (Math.hypot(...n) * Math.hypot(...to));
     const w = (eye[2] - p[2]) / eye[2];
     return { x: eye[0] + (p[0] - eye[0]) / w, y: -(eye[1] + (p[1] - eye[1]) / w), facing, visible: facing > 0.3 };
@@ -74,12 +101,24 @@ export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () =>
 
   function draw(now) {
     if (brush.lost()) return;
-    const { whole, ring, poles, globe, eye } = place(), s = scale(), r = size.radius;
-    const list = [[parts.planet, globe, 'planet'], [parts.hoop, globe, 'hoop'], [parts.meridian, poles], [parts.cradle, ring], [parts.foot, whole]];
+    const { whole, ring, poles, globe, eye } = place(),
+      s = scale(),
+      r = size.radius;
+    const list = [
+      [parts.planet, globe, 'planet'],
+      [parts.hoop, globe, 'hoop'],
+      [parts.meridian, poles],
+      [parts.cradle, ring],
+      [parts.foot, whole],
+    ];
     for (const w of wheels) list.push([w.shape, M.all(whole, M.move(w.x, w.y, w.z), M.ry(w.turned(camera.lon * RAD)))]);
     const light = { dark: 0.72, blur: 1.6, push: 0.02 * s };
     brush.clear();
-    brush.lamp([...list, [parts.clouds, M.mul(poles, M.ry((drift - camera.lon) * RAD))]], lampAt([size.x, -size.y - 0.35 * r, 0], 2.1 * r, 2.3 * r, 3.6 * r), 1024);
+    brush.lamp(
+      [...list, [parts.clouds, M.mul(poles, M.ry((drift - camera.lon) * RAD))]],
+      lampAt([size.x, -size.y - 0.35 * r, 0], 2.1 * r, 2.3 * r, 3.6 * r),
+      1024,
+    );
     brush.blob(M.all(whole, M.move(0.62, -0.3, -1.04), M.size(3.7)), eye, 0.2); // its shadow on the wall
     brush.mesh(parts.table, whole, eye, light);
     for (const [shape, at, live] of list) brush.mesh(shape, at, eye, { ...light, live });
@@ -90,7 +129,8 @@ export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () =>
   const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
   function frame(now) {
     raf = 0;
-    const real = clamp(now - (last || now - 16), 1, 48), dt = real * pace();
+    const real = clamp(now - (last || now - 16), 1, 48),
+      dt = real * pace();
     const before = camera.lon;
     last = now;
     let moving = false;
@@ -118,7 +158,7 @@ export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () =>
     }
     if (turning) drift += dt * 0.0011;
     if (spin) {
-      const pull = clamp(-((drag ? drag.lon ?? before : camera.lon) - before) / real, -0.4, 0.4) * 0.55;
+      const pull = clamp(-((drag ? (drag.lon ?? before) : camera.lon) - before) / real, -0.4, 0.4) * 0.55;
       if (drag) drag.lon = camera.lon;
       for (let i = 0; i < 4; i++) {
         swung += ((pull - swing) * 34 - swung * 4.2) * (dt / 4000);
@@ -150,9 +190,11 @@ export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () =>
   };
   const move = (e) => {
     if (!drag || !e.isPrimary) return;
-    const now = performance.now(), dt = Math.max(1, now - drag.at);
+    const now = performance.now(),
+      dt = Math.max(1, now - drag.at);
     const k = 57.3 / (size.radius * camera.zoom);
-    const dx = -(e.clientX - drag.x) * k / Math.max(0.35, Math.cos(camera.lat * RAD)), dy = (e.clientY - drag.y) * k;
+    const dx = (-(e.clientX - drag.x) * k) / Math.max(0.35, Math.cos(camera.lat * RAD)),
+      dy = (e.clientY - drag.y) * k;
     camera.lon += dx;
     camera.lat = clamp(camera.lat + dy, -60, 60);
     velocity = [velocity[0] * 0.6 + (dx / dt) * 0.4, velocity[1] * 0.6 + (dy / dt) * 0.4];
@@ -200,7 +242,13 @@ export function createGlobe(canvas, { onFrame, onIdle, spin = true, pace = () =>
       const far = Math.hypot(to - camera.lon, lat - camera.lat);
       velocity = [0, 0];
       if (!spin) Object.assign(camera, { lat, lon: to, zoom });
-      else flight = { from: { ...camera }, to: { lat, lon: to, zoom }, at: performance.now(), time: time ?? clamp(500 + far * 7, 650, 1500) };
+      else
+        flight = {
+          from: { ...camera },
+          to: { lat, lon: to, zoom },
+          at: performance.now(),
+          time: time ?? clamp(500 + far * 7, 650, 1500),
+        };
       wake();
     },
     destroy() {

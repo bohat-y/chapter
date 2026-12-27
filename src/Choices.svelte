@@ -25,7 +25,15 @@
 
 <div class="choices" role="radiogroup" aria-label="Choose how you look" tabindex="-1" use:reveal onkeydown={arrows}>
   {#each CHOICES as p (p)}
-    <button type="button" role="radio" data-persona={p} aria-checked={p === persona} aria-label="{nameOfPersona(p)}{taken.includes(p) ? ', someone here has this one' : ''}" tabindex={p === persona ? 0 : -1} onclick={() => pick(p)}>
+    <button
+      type="button"
+      role="radio"
+      data-persona={p}
+      aria-checked={p === persona}
+      aria-label="{nameOfPersona(p)}{taken.includes(p) ? ', someone here has this one' : ''}"
+      tabindex={p === persona ? 0 : -1}
+      onclick={() => pick(p)}
+    >
       <Figure look={{ persona: p }} size={48} enter={false} scene={p === persona ? 'hop' : ''} />
       <span>{nameOfPersona(p).split(' ').at(-1)}</span>
     </button>

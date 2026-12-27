@@ -3,16 +3,26 @@ import assert from 'node:assert/strict';
 import { createState, applyCommand, LIMITS } from '../shared/state.js';
 import { unpack, allow, moveOut, due, purge, photosIn, withAddresses, measure } from '../worker/photos.js';
 
-const me = { id: 'photo-author-0001', secretHash: 'hash' }, DAY = 86400000;
-const png = 'data:image/png;base64,' + Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 2, 0, 0, 0, 1, 0]).toString('base64');
+const me = { id: 'photo-author-0001', secretHash: 'hash' },
+  DAY = 86400000;
+const png =
+  'data:image/png;base64,' +
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 2, 0, 0, 0, 1, 0]).toString(
+    'base64',
+  );
 const start = () => applyCommand(createState(), { type: 'join', name: 'Martin' }, me);
 const add = (state, extra = {}, now = Date.now()) => {
-  const { command, photos } = unpack({ type: 'add-note', topicId: state.topics[0].id, kind: 'image', body: '', image: png, ...extra }, state);
+  const { command, photos } = unpack(
+    { type: 'add-note', topicId: state.topics[0].id, kind: 'image', body: '', image: png, ...extra },
+    state,
+  );
   return { state: applyCommand(state, command, me, now), photos };
 };
 
 test('a photo is taken out of the note, which only names it', () => {
-  const { state, photos } = add(start()), [id] = photos.keys(), note = state.topics[0].notes[0];
+  const { state, photos } = add(start()),
+    [id] = photos.keys(),
+    note = state.topics[0].notes[0];
   assert.equal(note.image, `photo:${id}:512x256`);
   assert.deepEqual([...photosIn(state)], [id]);
   assert.equal(photos.get(id).data.length, 24);
@@ -31,7 +41,10 @@ test('a group and a person can add only so many photos', () => {
   assert.throws(() => allow(state, more, me.id, 1, now), /last hour/);
   assert.doesNotThrow(() => allow(state, more, 'someone-else-01', 1, now));
   assert.doesNotThrow(() => allow(state, more, me.id, 1, now + 3600001));
-  assert.throws(() => allow(state, more, 'someone-else-01', LIMITS.photos - LIMITS.photosAnHour + 1, now), /as many as it can keep/);
+  assert.throws(
+    () => allow(state, more, 'someone-else-01', LIMITS.photos - LIMITS.photosAnHour + 1, now),
+    /as many as it can keep/,
+  );
 });
 
 test('a notebook from before gives up its photos and keeps everything else', () => {
@@ -64,5 +77,8 @@ test('a deleted photo stays thirty days, also in a cancelled gathering', () => {
   assert.equal(after.topics[0].notes[0].photoGone, true);
   assert.equal(after.revision, deleted.revision + 1);
   state = applyCommand(state, { type: 'create-topic', title: 'Next' }, me, now);
-  assert.equal(due(applyCommand(state, { type: 'delete-topic', topicId: at.topicId }, me, now + 5), 30), now + 5 + 30 * DAY);
+  assert.equal(
+    due(applyCommand(state, { type: 'delete-topic', topicId: at.topicId }, me, now + 5), 30),
+    now + 5 + 30 * DAY,
+  );
 });

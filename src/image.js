@@ -24,8 +24,11 @@ export async function resizeImage(file) {
 // the reducer's 24 KB inline cap so it rides along in the group state.
 const SIDE = 128;
 function squareDataUrl(source) {
-  const w = source.width || source.naturalWidth, h = source.height || source.naturalHeight;
-  const side = Math.min(w, h), sx = (w - side) / 2, sy = (h - side) / 2;
+  const w = source.width || source.naturalWidth,
+    h = source.height || source.naturalHeight;
+  const side = Math.min(w, h),
+    sx = (w - side) / 2,
+    sy = (h - side) / 2;
   const canvas = document.createElement('canvas');
   canvas.width = SIDE;
   canvas.height = SIDE;

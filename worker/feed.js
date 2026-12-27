@@ -3,10 +3,7 @@
 const xml = (value) =>
   String(value ?? '')
     .replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '')
-    .replace(
-      /[&<>"']/g,
-      (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch],
-    );
+    .replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch]);
 
 export function atomFeed(state, url) {
   const feedId = url.origin + url.pathname;
@@ -34,13 +31,7 @@ export function atomFeed(state, url) {
     for (const n of t.notes) {
       if (n.deleted) continue;
       const title =
-        n.kind === 'question'
-          ? 'Question'
-          : n.kind === 'image'
-            ? 'Photo'
-            : n.kind === 'sketch'
-              ? 'Sketch'
-              : 'Note';
+        n.kind === 'question' ? 'Question' : n.kind === 'image' ? 'Photo' : n.kind === 'sketch' ? 'Sketch' : 'Note';
       add(
         'note-' + n.id,
         n.createdAt,

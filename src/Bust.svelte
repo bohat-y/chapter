@@ -13,5 +13,12 @@
 {#if stand}
   <Figure {look} {size} {shade} scene={mood} enter={false} />
 {:else}
-  <span class="fig round-fig {mood}" class:low={!!Carved} style="--size: {size}px; --wash: {PERSONA_COLORS[persona]}22" aria-hidden="true">{#if Carved}<Carved {persona} {size} round scene={mood} />{:else}{@html drawing}{/if}</span>
+  <span
+    class="fig round-fig {mood}"
+    class:low={!!Carved}
+    style="--size: {size}px; --wash: {PERSONA_COLORS[persona]}22"
+    aria-hidden="true"
+  >
+    {#if Carved}<Carved {persona} {size} round scene={mood} />{:else}{@html drawing}{/if}
+  </span>
 {/if}

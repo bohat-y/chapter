@@ -5,14 +5,24 @@ import { json, readCommand, failure } from './protocol.js';
 import { record } from './stats.js';
 
 const BODY = 2000;
-const plain = (value) => (typeof value === 'string' ? value.replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n\t]/gu, '').trim() : '');
-const no = (message, status) => { throw new CommandError(message, status); };
+const plain = (value) =>
+  typeof value === 'string'
+    ? value
+        .replace(/\r\n?/g, '\n')
+        .replace(/[^\P{Cc}\n\t]/gu, '')
+        .trim()
+    : '';
+const no = (message, status) => {
+  throw new CommandError(message, status);
+};
 
 export function ideaFrom(data) {
-  const body = plain(data?.body), email = plain(data?.email);
+  const body = plain(data?.body),
+    email = plain(data?.email);
   if (!body) no('Write something first.');
   if (body.length > BODY) no(`That is a little long. Please keep it under ${BODY.toLocaleString('en')} characters.`);
-  if (email && !(email.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) no('That email address doesn’t look right.');
+  if (email && !(email.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))
+    no('That email address doesn’t look right.');
   return {
     kind: data.kind === 'problem' ? 'problem' : 'idea',
     device: data.device === 'phone' ? 'phone' : 'computer',
@@ -27,15 +37,21 @@ export function ideaFrom(data) {
 export async function keepIdea(db, site, { kind, device, version, revision, body, email }) {
   const writes = [
     db.prepare('INSERT INTO builds (version, revision) VALUES (?1, ?2) ON CONFLICT DO NOTHING').bind(version, revision),
-    db.prepare(`INSERT INTO ideas (site_id, build_id, kind, device, body)
-      VALUES ((SELECT id FROM sites WHERE name = ?1), (SELECT id FROM builds WHERE version = ?2 AND revision = ?3), ?4, ?5, ?6)`).bind(site, version, revision, kind, device, body),
+    db
+      .prepare(
+        `INSERT INTO ideas (site_id, build_id, kind, device, body)
+      VALUES ((SELECT id FROM sites WHERE name = ?1), (SELECT id FROM builds WHERE version = ?2 AND revision = ?3), ?4, ?5, ?6)`,
+      )
+      .bind(site, version, revision, kind, device, body),
   ];
-  if (email) writes.push(db.prepare('INSERT INTO addresses (idea_id, email) VALUES (last_insert_rowid(), ?1)').bind(email));
+  if (email)
+    writes.push(db.prepare('INSERT INTO addresses (idea_id, email) VALUES (last_insert_rowid(), ?1)').bind(email));
   try {
     await db.batch(writes);
   } catch (error) {
     const why = String(error?.message ?? error);
-    if (/enough ideas for today|no room for more ideas/.test(why)) no('So many ideas came in that there is no room right now. Please try again tomorrow.', 507);
+    if (/enough ideas for today|no room for more ideas/.test(why))
+      no('So many ideas came in that there is no room right now. Please try again tomorrow.', 507);
     throw error;
   }
 }
@@ -56,7 +72,10 @@ export async function handleIdea(request, env) {
     return json({ ok: true });
   } catch (error) {
     if (!(error instanceof CommandError)) console.error('idea not kept', String(error?.message ?? error)); // never what was written
-    const failed = error instanceof CommandError ? failure(error) : { error: 'It couldn’t be sent just now. Please try again in a moment.', status: 503 };
+    const failed =
+      error instanceof CommandError
+        ? failure(error)
+        : { error: 'It couldn’t be sent just now. Please try again in a moment.', status: 503 };
     record(env, 'refused', { detail: failed.error, status: failed.status });
     return json({ error: failed.error }, failed.status);
   }

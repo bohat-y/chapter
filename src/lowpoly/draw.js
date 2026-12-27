@@ -3,7 +3,9 @@
 const M = {
   mul(a, b) {
     const o = new Float32Array(16);
-    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    for (let c = 0; c < 4; c++)
+      for (let r = 0; r < 4; r++)
+        o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
     return o;
   },
   move: (x, y, z = 0) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]),
@@ -25,8 +27,30 @@ const M = {
   },
   all: (...m) => m.reduce(M.mul),
   // Light comes from the upper left; this lays a shape flat where its shadow falls on depth z.
-  shadow: (z, far = 1) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0.625 * far, -0.861 * far, 0, 0, -0.625 * z * far, 0.861 * z * far, z, 1]),
-  at: (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]],
+  shadow: (z, far = 1) =>
+    new Float32Array([
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0.625 * far,
+      -0.861 * far,
+      0,
+      0,
+      -0.625 * z * far,
+      0.861 * z * far,
+      z,
+      1,
+    ]),
+  at: (m, x, y, z) => [
+    m[0] * x + m[4] * y + m[8] * z + m[12],
+    m[1] * x + m[5] * y + m[9] * z + m[13],
+    m[2] * x + m[6] * y + m[10] * z + m[14],
+  ],
 };
 const VERTEX = `
 attribute vec3 position, normal, color, made;
@@ -162,14 +186,34 @@ function painter(canvas, { words, cells } = {}) {
         const s = gl.createShader(type);
         gl.shaderSource(s, sources[i].trim());
         gl.compileShader(s);
-        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s));
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost())
+          throw new Error(gl.getShaderInfoLog(s));
         gl.attachShader(program, s);
       });
       ['position', 'normal', 'color', 'made'].forEach((n, i) => gl.bindAttribLocation(program, i, n));
       gl.linkProgram(program);
       return { program, ...Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(program, n)])) };
     };
-    main = build([VERTEX, FRAGMENT], ['model', 'turn', 'eye', 'size', 'kind', 'soft', 'dark', 'texel', 'push', 'tint', 'cell', 'words', 'depths', 'lamp', 'flame']);
+    main = build(
+      [VERTEX, FRAGMENT],
+      [
+        'model',
+        'turn',
+        'eye',
+        'size',
+        'kind',
+        'soft',
+        'dark',
+        'texel',
+        'push',
+        'tint',
+        'cell',
+        'words',
+        'depths',
+        'lamp',
+        'flame',
+      ],
+    );
     caster = build([FAR_V, FAR_F], ['model', 'lamp']);
     far = null;
     u = main;
@@ -310,7 +354,8 @@ function painter(canvas, { words, cells } = {}) {
       gl.stencilFunc(gl.EQUAL, 0, 255);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
       gl.depthMask(false);
-      for (const [data, model, live] of list) put(data, M.mul(M.shadow(z, far), model), eye, 3, [0.2, 0.13, 0.06, alpha], live);
+      for (const [data, model, live] of list)
+        put(data, M.mul(M.shadow(z, far), model), eye, 3, [0.2, 0.13, 0.06, alpha], live);
       gl.depthMask(true);
       gl.disable(gl.STENCIL_TEST);
     },
@@ -331,7 +376,8 @@ function painter(canvas, { words, cells } = {}) {
       gl.disable(gl.DEPTH_TEST);
       gl.stencilFunc(gl.EQUAL, 1, 255);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
-      for (const [data, model, live] of list) put(data, M.mul(M.shadow(z, far), model), eye, 3, [0.2, 0.13, 0.06, alpha], live);
+      for (const [data, model, live] of list)
+        put(data, M.mul(M.shadow(z, far), model), eye, 3, [0.2, 0.13, 0.06, alpha], live);
       gl.enable(gl.DEPTH_TEST);
       gl.depthMask(true);
       gl.disable(gl.STENCIL_TEST);
@@ -343,7 +389,10 @@ function painter(canvas, { words, cells } = {}) {
         if (ready) does(...all);
       };
   self.lost = () => !ready || gl.isContextLost();
-  self.end = () => { ready = false; gl.getExtension('WEBGL_lose_context')?.loseContext(); };
+  self.end = () => {
+    ready = false;
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  };
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     ready = false;

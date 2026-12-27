@@ -7,7 +7,13 @@
   import { going } from './going.js';
   let { topic, onpick, onclose } = $props();
   const all = $derived(circle.attendance(topic));
-  const groups = $derived([[going(topic).are.replace(/^./, (c) => c.toUpperCase()), all.yes], ['Can’t make it', all.no], ['Haven’t said yet', all.open]].filter(([, people]) => people.length));
+  const groups = $derived(
+    [
+      [going(topic).are.replace(/^./, (c) => c.toUpperCase()), all.yes],
+      ['Can’t make it', all.no],
+      ['Haven’t said yet', all.open],
+    ].filter(([, people]) => people.length),
+  );
 </script>
 
 <Sheet title={topic.title} {onclose}>
@@ -17,7 +23,21 @@
       <h3>{title} <small>{people.length}</small></h3>
       <ul>
         {#each people as m (m.id)}
-          <li><button type="button" onclick={() => onpick(m.id)}><Bust look={circle.look(m.id)} size={36} /><span>{m.id === identity.id ? `${circle.called}${circle.called === 'You' ? '' : ' (you)'}` : circle.name(m.id)}</span></button>{#if m.id === identity.id && people !== all.open}<button type="button" class="link" onclick={() => circle.attend(topic.id, null)}>Not sure yet</button>{/if}</li>
+          <li>
+            <button type="button" onclick={() => onpick(m.id)}>
+              <Bust look={circle.look(m.id)} size={36} /><span>
+                {m.id === identity.id
+                  ? `${circle.called}${circle.called === 'You' ? '' : ' (you)'}`
+                  : circle.name(m.id)}
+              </span>
+            </button>{#if m.id === identity.id && people !== all.open}<button
+                type="button"
+                class="link"
+                onclick={() => circle.attend(topic.id, null)}
+              >
+                Not sure yet
+              </button>{/if}
+          </li>
         {/each}
       </ul>
     </section>

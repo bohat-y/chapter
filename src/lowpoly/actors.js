@@ -3,9 +3,18 @@
 import { taste, calm } from '../taste.svelte.js';
 import { frame, portrait, known, onagain } from './portrait.js';
 
-const STIFF = { yaw: [70, 13], nod: [110, 13], tilt: [80, 12], lean: [90, 13], rise: [95, 14], blink: [900, 60], glance: [500, 40] };
+const STIFF = {
+  yaw: [70, 13],
+  nod: [110, 13],
+  tilt: [80, 12],
+  lean: [90, 13],
+  rise: [95, 14],
+  blink: [900, 60],
+  glance: [500, 40],
+};
 const actors = new Set();
-let raf = 0, last = 0;
+let raf = 0,
+  last = 0;
 const wake = () => (raf ||= requestAnimationFrame(tick));
 onagain(() => {
   for (const a of actors) a.stale = true;
@@ -31,7 +40,10 @@ export function actor(canvas, { key, size, round, shade }, from = {}) {
     play(...steps) {
       if (calm()) return;
       const parts = new Set(steps.flatMap(([, to]) => Object.keys(to)));
-      const kept = a.later.map(({ ms, to }) => ({ ms, to: Object.fromEntries(Object.entries(to).filter(([k]) => !parts.has(k))) }));
+      const kept = a.later.map(({ ms, to }) => ({
+        ms,
+        to: Object.fromEntries(Object.entries(to).filter(([k]) => !parts.has(k))),
+      }));
       a.later = [...kept.filter(({ to }) => Object.keys(to).length), ...steps.map(([ms, to]) => ({ ms, to }))];
       wake();
     },

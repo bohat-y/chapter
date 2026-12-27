@@ -5,4 +5,8 @@
   const number = (s) => fmt(s, { day: 'numeric' });
 </script>
 
-<span class="day" class:long={isLong(topic)}><span>{fmt(dayOf(topic), { month: 'short' })}</span><b>{number(dayOf(topic))}{#if isLong(topic)}–{number(lastOf(topic))}{/if}</b></span>
+<span class="day" class:long={isLong(topic)}>
+  <span>{fmt(dayOf(topic), { month: 'short' })}</span><b>
+    {number(dayOf(topic))}{#if isLong(topic)}–{number(lastOf(topic))}{/if}
+  </b>
+</span>

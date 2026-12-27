@@ -17,7 +17,10 @@
     // Safari has no closedby yet: treat a press that starts and ends outside as a close.
     const outside = (e) => {
       const box = node.querySelector('.sheet-body').getBoundingClientRect();
-      return e.target === node && (e.clientY < box.top || e.clientY > box.bottom || e.clientX < box.left || e.clientX > box.right);
+      return (
+        e.target === node &&
+        (e.clientY < box.top || e.clientY > box.bottom || e.clientX < box.left || e.clientX > box.right)
+      );
     };
     let began = false;
     const down = (e) => (began = outside(e));

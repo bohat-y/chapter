@@ -1,4 +1,25 @@
-import { hex, mix, tones, SKIN, KNIT, CLOTH, HAIR, METAL, LEATHER, TWEED, CURLS, made, clamp, lerp, shape, keyOf, rounded, openness, settle, outward } from './shapes.js';
+import {
+  hex,
+  mix,
+  tones,
+  SKIN,
+  KNIT,
+  CLOTH,
+  HAIR,
+  METAL,
+  LEATHER,
+  TWEED,
+  CURLS,
+  made,
+  clamp,
+  lerp,
+  shape,
+  keyOf,
+  rounded,
+  openness,
+  settle,
+  outward,
+} from './shapes.js';
 
 // The ten companions, carved from the same facets as the globe and the books.
 // Units follow the ink drawings: the table's edge is y 0, the head sits around y 50.
@@ -70,7 +91,11 @@ const PROFILE = {
     [30, 7],
   ],
 };
-const onBody = (a, y, k = 1, wide = 1) => [Math.sin(a) * keyed(y, PROFILE.x) * k * wide, y, Math.cos(a) * keyed(y, PROFILE.z) * k];
+const onBody = (a, y, k = 1, wide = 1) => [
+  Math.sin(a) * keyed(y, PROFILE.x) * k * wide,
+  y,
+  Math.cos(a) * keyed(y, PROFILE.z) * k,
+];
 
 function carver(seed) {
   const s = shape(seed);
@@ -177,7 +202,11 @@ function carver(seed) {
       const a = (k / n) * Math.PI * 2 + 0.39,
         b = (j / 4) * Math.PI * 2,
         q = r + Math.cos(b) * thick;
-      return [c[0] + Math.cos(a) * q, c[1] + Math.min(flat + Math.cos(b) * thick, Math.sin(a) * q), c[2] + Math.sin(b) * thick];
+      return [
+        c[0] + Math.cos(a) * q,
+        c[1] + Math.min(flat + Math.cos(b) * thick, Math.sin(a) * q),
+        c[2] + Math.sin(b) * thick,
+      ];
     };
     s.net(
       Array.from({ length: 5 }, (_, j) => Array.from({ length: n + 1 }, (_, k) => at(k % n, j % 4))),
@@ -212,7 +241,11 @@ function carver(seed) {
       if (i) run += Math.hypot(...p.map((v, k) => v - line[i - 1][k]));
       return Array.from({ length: n + 1 }, (_, k) => {
         const t = ((k % n) / n) * Math.PI * 2 + 0.2;
-        return [...p.map((v, c) => v + (side[c] * Math.cos(t) + up[c] * Math.sin(t) * tall) * radii[i]), (k / n) * 6.28 * radii[0], run];
+        return [
+          ...p.map((v, c) => v + (side[c] * Math.cos(t) + up[c] * Math.sin(t) * tall) * radii[i]),
+          (k / n) * 6.28 * radii[0],
+          run,
+        ];
       });
     });
     s.net(rows, tone, 0.03);
@@ -387,7 +420,12 @@ const LOOKS = {
         [10.5, 66.5, 7.5, 6.5],
       ])
         c.lump(x, y, z, r, h);
-      c.drape((u, v) => hug(lerp(-1.75, 1.75, u), lerp(62.5, 58.6, v) - 1.6 * Math.abs(u - 0.5) * 2, 1.12), 10, 1, GILT);
+      c.drape(
+        (u, v) => hug(lerp(-1.75, 1.75, u), lerp(62.5, 58.6, v) - 1.6 * Math.abs(u - 0.5) * 2, 1.12),
+        10,
+        1,
+        GILT,
+      );
       for (const d of [-1, 1]) c.lump(d * 20.5, 40.5, 1, 2.5, GOLDEN);
     },
     body(c) {
@@ -454,7 +492,13 @@ const LOOKS = {
       );
     },
     body(c) {
-      c.drape((u, v) => onBody(lerp(-1.62, lerp(0.05, -0.5, v), u), lerp(27, 0, v), 1.1), 5, 4, cut('#c09c6c', '#9a7a50'), { rough: 0.25 });
+      c.drape(
+        (u, v) => onBody(lerp(-1.62, lerp(0.05, -0.5, v), u), lerp(27, 0, v), 1.1),
+        5,
+        4,
+        cut('#c09c6c', '#9a7a50'),
+        { rough: 0.25 },
+      );
       c.loop3([9.5, 6, 18.4], 2.9, 0.95, 7, GOLDEN);
       c.box(12, 22.5, 5.2, 7, 16.6, 18.2, GOLDEN);
       c.box(18.6, 20, 2.6, 5.4, 16.6, 18, GOLDEN);
@@ -1042,7 +1086,11 @@ function blush(d, skin, much) {
   return d;
 }
 const PARTS = ['body', 'head', 'hands'],
-  MIDDLE = { body: (c) => [0, clamp(c[1], 4, 24), 0], head: (c) => [0, clamp(c[1], 40, 58), 0], hands: (c) => [c[0], 0, 17] };
+  MIDDLE = {
+    body: (c) => [0, clamp(c[1], 4, 24), 0],
+    head: (c) => [0, clamp(c[1], 40, 58), 0],
+    hands: (c) => [c[0], 0, 17],
+  };
 function carve(key, seed, shade) {
   const L = LOOKS[key],
     skin = made(near(calmer(L.skin, 0.08), 0.02), SKIN),
@@ -1050,10 +1098,16 @@ function carve(key, seed, shade) {
     sides = made(near(L.hair, 0.13), HAIR, around(19)),
     cloth = made(near(L.cloth, 0.09), L.wear || CLOTH, around(24)),
     parts = {},
-    sunk = (x, y, z) => (z > 0 ? 1 - 0.05 * Math.exp(-(((Math.abs(x) * RX - 7.4) / 4.4) ** 2 + ((y * RY + 1.6) / 4) ** 2)) : 1);
+    sunk = (x, y, z) =>
+      z > 0 ? 1 - 0.05 * Math.exp(-(((Math.abs(x) * RX - 7.4) / 4.4) ** 2 + ((y * RY + 1.6) / 4) ** 2)) : 1;
   {
     const c = carver(seed);
-    c.orb([0, CY, 0], [RX, RY, RZ], skin, { detail: 2, mould: ([x, y, z]) => [x * jaw(y), y, z * (z > 0 ? FACE : 1) * sunk(x, y, z)], bump: 0.006, vary: 0.02 });
+    c.orb([0, CY, 0], [RX, RY, RZ], skin, {
+      detail: 2,
+      mould: ([x, y, z]) => [x * jaw(y), y, z * (z > 0 ? FACE : 1) * sunk(x, y, z)],
+      bump: 0.006,
+      vary: 0.02,
+    });
     for (const d of [-1, 1])
       if (!['monica', 'dorothy', 'mary'].includes(key)) {
         c.orb([d * 19.4, 48, -0.5], [3.2, 5.2, 3.2], skin, { bump: 0.01 });
@@ -1244,7 +1298,12 @@ function carve(key, seed, shade) {
       const f = L.folded,
         over = f && d > 0 ? 1.7 : 0,
         wrist = book ? [d * 15.4, 0.8, 21.5] : f ? [d * 9.6, -0.6 + over, 22] : [d * 12.4, 0.1, 21.6];
-      c.limb([[d * 29 * wide, 3.4, 8], [d * 24.5 * wide, 0.7, 14.5], [d * 18.4, -0.1 + over * 0.5, 19.4], wrist], [5.6, 5.3, 4.5, 3.7], cloth, { n: 9, tall: 0.9 });
+      c.limb(
+        [[d * 29 * wide, 3.4, 8], [d * 24.5 * wide, 0.7, 14.5], [d * 18.4, -0.1 + over * 0.5, 19.4], wrist],
+        [5.6, 5.3, 4.5, 3.7],
+        cloth,
+        { n: 9, tall: 0.9 },
+      );
       const w = (t) => wrist.map((v, k) => v + ([d * 17, -0.2 + over * 0.7, 20.4][k] - v) * t);
       c.limb([w(-0.1), w(0.32)], [4.15, 4.3], cuff, { n: 9, tall: 0.9 });
       const palm = [wrist[0] - d * 4.4, wrist[1] - 0.3, 22.9];

@@ -37,15 +37,32 @@ export function richTextMarked(text, highlights = []) {
   if (!hls.length) return richText(text);
   const refs = findReferences(text);
   const refAt = (i) => refs.find((r) => r.index === i);
-  const colorAt = (i) => { for (const h of hls) if (i >= h.start && i < h.end) return h.color; return null; };
+  const colorAt = (i) => {
+    for (const h of hls) if (i >= h.start && i < h.end) return h.color;
+    return null;
+  };
   const refStarts = new Set(refs.map((r) => r.index));
-  let out = '', pos = 0, open = null;
-  const mark = (c) => { if (open !== c) { if (open) out += '</mark>'; if (c) out += `<mark class="nhl nhl-${c}">`; open = c; } };
+  let out = '',
+    pos = 0,
+    open = null;
+  const mark = (c) => {
+    if (open !== c) {
+      if (open) out += '</mark>';
+      if (c) out += `<mark class="nhl nhl-${c}">`;
+      open = c;
+    }
+  };
   while (pos < text.length) {
     const r = refAt(pos);
     if (r) {
       let c = null;
-      for (let k = r.index; k < r.index + r.length; k++) { const cc = colorAt(k); if (cc) { c = cc; break; } }
+      for (let k = r.index; k < r.index + r.length; k++) {
+        const cc = colorAt(k);
+        if (cc) {
+          c = cc;
+          break;
+        }
+      }
       mark(c);
       out += `<button type="button" class="verse-ref" data-action="open-verse" data-ref="${refKey(r)}">${esc(r.text)}</button>`;
       pos = r.index + r.length;
@@ -71,14 +88,31 @@ export function richTextOverlay(text, highlights = []) {
   const refs = findReferences(text);
   const refAt = (i) => refs.find((r) => r.index === i);
   const refStarts = new Set(refs.map((r) => r.index));
-  const colorAt = (i) => { for (const h of hls) if (i >= h.start && i < h.end) return h.color; return null; };
-  let out = '', pos = 0, open = null;
-  const mark = (c) => { if (open !== c) { if (open) out += '</mark>'; if (c) out += `<mark class="rt-hl rt-${c}">`; open = c; } };
+  const colorAt = (i) => {
+    for (const h of hls) if (i >= h.start && i < h.end) return h.color;
+    return null;
+  };
+  let out = '',
+    pos = 0,
+    open = null;
+  const mark = (c) => {
+    if (open !== c) {
+      if (open) out += '</mark>';
+      if (c) out += `<mark class="rt-hl rt-${c}">`;
+      open = c;
+    }
+  };
   while (pos < text.length) {
     const r = refAt(pos);
     if (r) {
       let c = null;
-      for (let k = r.index; k < r.index + r.length; k++) { const cc = colorAt(k); if (cc) { c = cc; break; } }
+      for (let k = r.index; k < r.index + r.length; k++) {
+        const cc = colorAt(k);
+        if (cc) {
+          c = cc;
+          break;
+        }
+      }
       mark(c);
       out += `<span class="rt-ref">${esc(r.text)}</span>`;
       pos = r.index + r.length;

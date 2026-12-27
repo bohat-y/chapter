@@ -28,7 +28,8 @@ const PROMPT =
 export async function handleScan(request, env, ctx) {
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
   const origin = request.headers.get('Origin'); // defence-in-depth only; real guard is the rate limit below
-  if (origin && origin !== new URL(request.url).origin) return json({ error: 'Open the room from its own address.' }, 403);
+  if (origin && origin !== new URL(request.url).origin)
+    return json({ error: 'Open the room from its own address.' }, 403);
   if (!env.AI) return json({ error: 'Scanning isn’t available in this environment.' }, 503);
 
   // Reject oversized bodies before buffering (a scan is one small photo).
@@ -40,10 +41,16 @@ export async function handleScan(request, env, ctx) {
     const key = request.headers.get('CF-Connecting-IP') || 'local';
     const rl = await env.SCAN_LIMIT?.limit({ key });
     if (rl && !rl.success) return json({ error: 'Too many scans just now — wait a minute and try again.' }, 429);
-  } catch { /* limiter unavailable (e.g. local dev) — continue */ }
+  } catch {
+    /* limiter unavailable (e.g. local dev) — continue */
+  }
 
   let body;
-  try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: 'Invalid request.' }, 400);
+  }
   const sent = typeof body?.image === 'string' ? body.image : '';
   const b64 = sent.replace(/^data:image\/[a-z+]+;base64,/i, '');
   if (!b64) return json({ error: 'No photo received.' }, 400);
@@ -55,7 +62,9 @@ export async function handleScan(request, env, ctx) {
     const bin = atob(b64);
     bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  } catch { return json({ error: 'Could not read that image.' }, 400); }
+  } catch {
+    return json({ error: 'Could not read that image.' }, 400);
+  }
   // Debug: a specific model (from the allow-list) runs alone, so you can compare them. Otherwise the fallback chain.
   const picked = typeof body?.model === 'string' && MODELS.find((m) => m.id === body.model);
   const chain = picked ? [picked] : MODELS;
@@ -63,15 +72,31 @@ export async function handleScan(request, env, ctx) {
   let imageArr = null; // only the 'image'-shape model needs the byte array; build it lazily
   let anySucceeded = false;
   for (const model of chain) {
-    const started = Date.now(), told = { detail: `${model.id.split('/').at(-1)}`, amount: model.most };
+    const started = Date.now(),
+      told = { detail: `${model.id.split('/').at(-1)}`, amount: model.most };
     if (!(await spend(env, ctx, model.most))) {
       record(env, 'ai-limit', { detail: 'scan' });
-      return json({ error: 'That’s all the photo reading for today. You can type the questions in, or try again tomorrow.' }, 429);
+      return json(
+        { error: 'That’s all the photo reading for today. You can type the questions in, or try again tomorrow.' },
+        429,
+      );
     }
     const input =
       model.shape === 'image'
         ? { prompt: PROMPT, image: (imageArr ??= [...bytes]), max_tokens: 1024, temperature: 0.2 }
-        : { messages: [{ role: 'user', content: [{ type: 'text', text: PROMPT }, { type: 'image_url', image_url: { url: dataUrl } }] }], max_tokens: 1024, temperature: 0.2 };
+        : {
+            messages: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: PROMPT },
+                  { type: 'image_url', image_url: { url: dataUrl } },
+                ],
+              },
+            ],
+            max_tokens: 1024,
+            temperature: 0.2,
+          };
     let out;
     try {
       out = await env.AI.run(model.id, input, { gateway: { id: GATEWAY } });
@@ -97,7 +122,8 @@ function extractText(out) {
   return out.response ?? out.result ?? out.choices?.[0]?.message?.content ?? out.output_text ?? '';
 }
 
-const QUESTIONY = /^(what|why|how|when|where|who|whom|whose|which|do|does|did|is|are|was|were|can|could|should|would|will|have|has|had|if|in what|describe|share|name|list)\b/i;
+const QUESTIONY =
+  /^(what|why|how|when|where|who|whom|whose|which|do|does|did|is|are|was|were|can|could|should|would|will|have|has|had|if|in what|describe|share|name|list)\b/i;
 
 function parseQuestions(text) {
   if (!text || typeof text !== 'string') return [];
@@ -106,7 +132,9 @@ function parseQuestions(text) {
     try {
       const arr = JSON.parse(m[0]);
       if (Array.isArray(arr)) return clean(arr, false);
-    } catch { /* fall through to line parsing */ }
+    } catch {
+      /* fall through to line parsing */
+    }
   }
   // No clean JSON array: the model returned prose, so keep only question-like lines.
   return clean(text.split(/\r?\n/), true);
@@ -117,7 +145,10 @@ function clean(arr, strict) {
   const out = [];
   for (let raw of arr) {
     if (typeof raw !== 'string') continue;
-    let s = raw.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/^["'“”]+|["'“”]+$/g, '').trim();
+    let s = raw
+      .replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '')
+      .replace(/^["'“”]+|["'“”]+$/g, '')
+      .trim();
     if (!s || s.length < 4 || s.length > 300) continue;
     if (!/[a-z]/i.test(s)) continue; // skip stray punctuation/line noise
     // In the no-JSON fallback, keep questions AND statements/points — drop only short chatter.

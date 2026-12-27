@@ -43,7 +43,20 @@ function shape(seed, unit = 1) {
       lies = z >= x && z >= y ? [0, 1] : x > y ? [2, 1] : [0, 2];
     for (const p of [a, b, c]) {
       const q = p.length > 3 ? [p[3], p[4]] : tone.uv ? tone.uv(p) : [p[lies[0]] * unit, p[lies[1]] * unit];
-      out.push(p[0], p[1], p[2], n[0] / l, n[1] / l, n[2] / l, color[0], color[1], color[2], q[0], q[1], tone.stuff || 0);
+      out.push(
+        p[0],
+        p[1],
+        p[2],
+        n[0] / l,
+        n[1] / l,
+        n[2] / l,
+        color[0],
+        color[1],
+        color[2],
+        q[0],
+        q[1],
+        tone.stuff || 0,
+      );
     }
   };
   // A surface at(u, v) cut into uneven triangles. `lift` pushes the inner corners in and out along `way`.
@@ -164,7 +177,11 @@ function shape(seed, unit = 1) {
   const gem = (points, high, tone, z = 0, bend = 0.5) => {
     const c = points.reduce((s, p) => [s[0] + p[0] / points.length, s[1] + p[1] / points.length], [0, 0]);
     const base = points.map(([x, y]) => [x, y, z]),
-      inner = points.map(([x, y]) => [c[0] + (x - c[0]) * bend, c[1] + (y - c[1]) * bend, z + high * (0.75 + rnd() * 0.2)]);
+      inner = points.map(([x, y]) => [
+        c[0] + (x - c[0]) * bend,
+        c[1] + (y - c[1]) * bend,
+        z + high * (0.75 + rnd() * 0.2),
+      ]);
     loop(base, inner, tone);
     cap(inner, [c[0], c[1], z + high], tone);
   };
@@ -190,11 +207,27 @@ function shape(seed, unit = 1) {
     let i = 0,
       j = 0;
     while (i < a.length - 1 || j < b.length - 1) {
-      if (j === b.length - 1 || (i < a.length - 1 && a[i + 1][1] <= b[j + 1][1])) (tri(a[i], a[i + 1], b[j], tone, vary), i++);
+      if (j === b.length - 1 || (i < a.length - 1 && a[i + 1][1] <= b[j + 1][1]))
+        (tri(a[i], a[i + 1], b[j], tone, vary), i++);
       else (tri(a[i], b[j + 1], b[j], tone, vary), j++);
     }
   };
-  return { rnd, tri, net, zip, patch, box, ring, loop, cap, cone, tube, lump, gem, done: (round) => (round ? rounded(new Float32Array(out)) : new Float32Array(out)) };
+  return {
+    rnd,
+    tri,
+    net,
+    zip,
+    patch,
+    box,
+    ring,
+    loop,
+    cap,
+    cone,
+    tube,
+    lump,
+    gem,
+    done: (round) => (round ? rounded(new Float32Array(out)) : new Float32Array(out)),
+  };
 }
 // Facets that meet at a gentle angle share some of their light, each material as much as suits it.
 const keyOf = (d, i) => `${Math.round(d[i] * 200)},${Math.round(d[i + 1] * 200)},${Math.round(d[i + 2] * 200)}`;
@@ -234,7 +267,13 @@ function openness(d, reach, rays = 40) {
     const a = [d[i], d[i + 1], d[i + 2]],
       e = [d[i + 12] - a[0], d[i + 13] - a[1], d[i + 14] - a[2]],
       f = [d[i + 24] - a[0], d[i + 25] - a[1], d[i + 26] - a[2]];
-    tris.push([...a, ...e, ...f, ...[0, 1, 2].map((k) => (a[k] + a[k] + e[k] + a[k] + f[k]) / 3), Math.max(Math.hypot(...e), Math.hypot(...f))]);
+    tris.push([
+      ...a,
+      ...e,
+      ...f,
+      ...[0, 1, 2].map((k) => (a[k] + a[k] + e[k] + a[k] + f[k]) / 3),
+      Math.max(Math.hypot(...e), Math.hypot(...f)),
+    ]);
   }
   const at = new Map(),
     order = [];

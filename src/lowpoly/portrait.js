@@ -24,9 +24,26 @@ export const onagain = (fn) => brush && (brush.again = fn);
 // drawings, with their edge at 0.94 of it; the table's own line shows just below.
 // `above` is room for tall hair and for hopping; a little is kept below for the hands too.
 export function frame(size, round) {
-  if (round) return { w: size, h: size, unit: 0.0177 * size, edge: 1.372 * size, hands: 0, line: size < 34 ? 0.8 : 0.95, above: 0 };
+  if (round)
+    return {
+      w: size,
+      h: size,
+      unit: 0.0177 * size,
+      edge: 1.372 * size,
+      hands: 0,
+      line: size < 34 ? 0.8 : 0.95,
+      above: 0,
+    };
   const above = Math.round(0.16 * size + 3);
-  return { w: 1.13 * size, h: 1.26 * size + 2 + above, unit: 0.01105 * size, edge: 1.053 * size - 0.8 + above, hands: 1, line: size < 62 ? 0.95 : 1.2, above };
+  return {
+    w: 1.13 * size,
+    h: 1.26 * size + 2 + above,
+    unit: 0.01105 * size,
+    edge: 1.053 * size - 0.8 + above,
+    hands: 1,
+    line: size < 62 ? 0.95 : 1.2,
+    above,
+  };
 }
 
 // Pictures of people at rest, kept to be copied.
@@ -35,7 +52,9 @@ const atRest = (pose) => !Object.values(pose).some((v) => Math.abs(v) > 0.001);
 
 export function portrait(canvas, key, { w, h, unit, edge, hands, line, above }, pose, shade = '') {
   if (brush.lost()) return false; // keep the picture that is there
-  const D = dpr(), W = Math.round(w * D), H = Math.round(h * D);
+  const D = dpr(),
+    W = Math.round(w * D),
+    H = Math.round(h * D);
   if (canvas.width !== W || canvas.height !== H) {
     canvas.width = W;
     canvas.height = H;
@@ -55,18 +74,38 @@ export function portrait(canvas, key, { w, h, unit, edge, hands, line, above }, 
   brush.clear();
 
   const { yaw = 0, nod = 0, tilt = 0, blink = 0, rise = 0, lean = 0, glance = 0 } = pose;
-  const p = partsOf(key), x = w / 2, small = unit < 0.75 ? M.size(1.12, 1.25, 1) : M.size(1);
+  const p = partsOf(key),
+    x = w / 2,
+    small = unit < 0.75 ? M.size(1.12, 1.25, 1) : M.size(1);
   const eye = [x, -edge + 62 * unit, 520 * unit];
   // Sitting up stretches the body a little; it never leaves the edge.
-  const body = M.all(M.move(x, -edge + Math.min(0, rise) * unit, 0), M.size(unit, unit * (1 + Math.max(0, rise) / 27), unit), M.rz(lean * 0.5), M.ry(yaw * 0.22));
-  const head = M.all(M.move(x, -edge + rise * unit, 0), M.size(unit), M.rz(lean * 0.5), M.move(0, 27, 0), M.ry(yaw), M.rz(tilt), M.rx(nod), M.move(0, -27, 0));
+  const body = M.all(
+    M.move(x, -edge + Math.min(0, rise) * unit, 0),
+    M.size(unit, unit * (1 + Math.max(0, rise) / 27), unit),
+    M.rz(lean * 0.5),
+    M.ry(yaw * 0.22),
+  );
+  const head = M.all(
+    M.move(x, -edge + rise * unit, 0),
+    M.size(unit),
+    M.rz(lean * 0.5),
+    M.move(0, 27, 0),
+    M.ry(yaw),
+    M.rz(tilt),
+    M.rx(nod),
+    M.move(0, -27, 0),
+  );
   const eyes = M.all(head, M.move(glance, 48, 0), M.size(1, 1 - 0.88 * clamp(blink), 1), small);
   const grip = smooth((rise + 34) / 24);
   const arms = M.all(M.move(x, -edge, 0), M.size(unit * Math.max(0.01, grip)));
   const holds = hands && grip > 0.02;
   const light = { dark: unit < 0.75 ? 0.6 : 0.86, blur: 1.5, push: 1.1 * unit };
 
-  brush.lamp([[p.body, body], [p.head, head], ...(holds ? [[p.hands, arms]] : [])], lampAt([x, -edge + 38 * unit, 0], 62 * unit, 62 * unit, 80 * unit), 512);
+  brush.lamp(
+    [[p.body, body], [p.head, head], ...(holds ? [[p.hands, arms]] : [])],
+    lampAt([x, -edge + 38 * unit, 0], 62 * unit, 62 * unit, 80 * unit),
+    512,
+  );
   brush.mesh(p.body, body, eye, light);
   brush.mesh(p.head, head, eye, light);
   if (p.glass) brush.mesh(p.glass, head, eye);
@@ -90,7 +129,8 @@ export function portrait(canvas, key, { w, h, unit, edge, hands, line, above }, 
   // An ink line round each of them, as round everything on the table.
   const put = (tall) => {
     cut(tall, INK);
-    for (let i = 0; i < 12; i++) c.drawImage(mask.canvas, Math.cos((i * Math.PI) / 6) * line * D, Math.sin((i * Math.PI) / 6) * line * D);
+    for (let i = 0; i < 12; i++)
+      c.drawImage(mask.canvas, Math.cos((i * Math.PI) / 6) * line * D, Math.sin((i * Math.PI) / 6) * line * D);
     c.drawImage(studio, 0, 0, W, tall, 0, 0, W, tall);
   };
   c.save();
@@ -113,7 +153,12 @@ export function portrait(canvas, key, { w, h, unit, edge, hands, line, above }, 
     c.rect(0, E, W, H - E);
     c.clip();
     c.globalAlpha = 0.17;
-    for (const [a, b] of [[1, 1.3], [1.9, 2.3], [2.8, 3.3]]) c.drawImage(mask.canvas, a * D, b * D);
+    for (const [a, b] of [
+      [1, 1.3],
+      [1.9, 2.3],
+      [2.8, 3.3],
+    ])
+      c.drawImage(mask.canvas, a * D, b * D);
     c.restore();
     put(H);
   }

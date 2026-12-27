@@ -1,6 +1,7 @@
 import { CommandError } from '../shared/state.js';
 
-export const roomPattern = /^\/api\/rooms\/([a-z0-9-]{4,48})(?:\/(socket|command|subscription|history|photos\/[0-9a-f-]{36}))?$/;
+export const roomPattern =
+  /^\/api\/rooms\/([a-z0-9-]{4,48})(?:\/(socket|command|subscription|history|photos\/[0-9a-f-]{36}))?$/;
 export const json = (body, status = 200) =>
   Response.json(body, {
     status,
@@ -49,10 +50,9 @@ export function failure(error) {
   // Keep the stack for Issues, without recording request bodies or platform error messages.
   const diagnostic = new Error('Notebook command failed');
   if (error instanceof Error && error.stack) {
-    diagnostic.stack = [
-      diagnostic.toString(),
-      ...error.stack.split('\n').filter((line) => /^\s+at /.test(line)),
-    ].join('\n');
+    diagnostic.stack = [diagnostic.toString(), ...error.stack.split('\n').filter((line) => /^\s+at /.test(line))].join(
+      '\n',
+    );
   }
   console.error(diagnostic);
   return { error: 'Could not save this contribution. Please try again.', status: 500 };

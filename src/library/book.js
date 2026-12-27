@@ -1,4 +1,17 @@
-import { mix, tones, EDGES, METAL, TIMBER, PAGE, LEATHER, made, clamp, lerp, smooth, shape } from '../lowpoly/shapes.js';
+import {
+  mix,
+  tones,
+  EDGES,
+  METAL,
+  TIMBER,
+  PAGE,
+  LEATHER,
+  made,
+  clamp,
+  lerp,
+  smooth,
+  shape,
+} from '../lowpoly/shapes.js';
 
 // The book. A closed shell (back board, hinge, round spine, hinge, front board) around two
 // solid blocks of pages that part in the middle. Every corner is worked out from one number, how far
@@ -49,7 +62,18 @@ function skeleton(T, o, sx, sz) {
   const b0 = off(sides[0](0, -tb * 0.92), px(0.5)),
     f0 = off(sides[1](0, -tb * 0.92), px(0.5));
   const outer = (t, more = 0) => off(between(b0, f0, t), bow * Math.sin(Math.PI * t) + px(more));
-  return { turn, h, tb, F, sides, inner, outer, flat, S: inner(0.5), fold: [inner(0.5)[0] - B[0], inner(0.5)[1] - B[1]] };
+  return {
+    turn,
+    h,
+    tb,
+    F,
+    sides,
+    inner,
+    outer,
+    flat,
+    S: inner(0.5),
+    fold: [inner(0.5)[0] - B[0], inner(0.5)[1] - B[1]],
+  };
 }
 const ARC = [0, 1, 2, 3, 4, 5, 6].map((i) => i / 6);
 
@@ -71,7 +95,11 @@ function coverOf({ seed, u: T, h: H, tone: dye }, k, sx, sy, sz) {
           dy = jit(7),
           dc = jit(0.8),
           edge = !i || !j || j === end;
-        return at(side((a + (free ? da : 0)) * sx, edge ? rim : -k.tb - (free ? dc * sz : 0)), y + (free ? dy : 0), a + (free ? da : 0));
+        return at(
+          side((a + (free ? da : 0)) * sx, edge ? rim : -k.tb - (free ? dc * sz : 0)),
+          y + (free ? dy : 0),
+          a + (free ? da : 0),
+        );
       }),
     ),
   );
@@ -96,7 +124,11 @@ function coverOf({ seed, u: T, h: H, tone: dye }, k, sx, sy, sz) {
             dy = jit(5),
             p = k.outer(t, raised(y) ? 0.7 : free && t && t < 1 ? d : 0),
             q = k.inner(t);
-          return at(edge ? [lerp(p[0], q[0], 0.3), lerp(p[1], q[1], 0.3)] : p, y + (free && t && t < 1 ? dy : 0), t * T * 1.3);
+          return at(
+            edge ? [lerp(p[0], q[0], 0.3), lerp(p[1], q[1], 0.3)] : p,
+            y + (free && t && t < 1 ? dy : 0),
+            t * T * 1.3,
+          );
         }),
         at(groove(k.sides[1]), y),
       ];
@@ -228,9 +260,15 @@ function leafOf(b, k, a, i, sx, sy) {
     path = [line[0]];
   for (let j = 1; j < line.length; j++) {
     const cut = j > CURVE ? 2 : 1;
-    for (let c = 1; c <= cut; c++) path.push([lerp(line[j - 1][0], line[j][0], c / cut), lerp(line[j - 1][1], line[j][1], c / cut)]);
+    for (let c = 1; c <= cut; c++)
+      path.push([lerp(line[j - 1][0], line[j][0], c / cut), lerp(line[j - 1][1], line[j][1], c / cut)]);
   }
-  const steps = path.slice(1).map((p, j) => [Math.hypot(p[0] - path[j][0], p[1] - path[j][1]), Math.atan2(p[1] - path[j][1], p[0] - path[j][0])]),
+  const steps = path
+      .slice(1)
+      .map((p, j) => [
+        Math.hypot(p[0] - path[j][0], p[1] - path[j][1]),
+        Math.atan2(p[1] - path[j][1], p[0] - path[j][0]),
+      ]),
     length = steps.reduce((n, p) => n + p[0], 0),
     start = k.sides[0](...line[0]),
     rows = 6,

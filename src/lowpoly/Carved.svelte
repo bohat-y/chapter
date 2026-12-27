@@ -4,7 +4,8 @@
   import { taste } from '../taste.svelte.js';
   import { actor } from './actors.js';
   let { persona, size, round = false, shade = false, scene = '', delay = 0, enter = false } = $props();
-  let canvas = $state(), who;
+  let canvas = $state(),
+    who;
 
   onMount(() => {
     who = actor(canvas, { key: persona, size, round, shade: shade ? SHADE : '' }, enter ? { rise: -62 } : {});
@@ -14,7 +15,13 @@
       who.play([delay, { rise: 0 }]);
       if (taste.quiet || !taste.speed) who.settle();
     }
-    const glance = ({ detail }) => (detail === 'blink' ? who.play([0, { blink: 1 }], [110, { blink: 0 }]) : who.play([0, { yaw: detail === 'left' ? -0.42 : 0.42, glance: detail === 'left' ? -0.8 : 0.8 }], [1100, { yaw: 0, glance: 0 }]));
+    const glance = ({ detail }) =>
+      detail === 'blink'
+        ? who.play([0, { blink: 1 }], [110, { blink: 0 }])
+        : who.play(
+            [0, { yaw: detail === 'left' ? -0.42 : 0.42, glance: detail === 'left' ? -0.8 : 0.8 }],
+            [1100, { yaw: 0, glance: 0 }],
+          );
     fig.addEventListener('glance', glance);
     return () => who.leave();
   });
@@ -33,8 +40,16 @@
     was = now;
     untrack(() => {
       if (now === 'hop') who.play([delay, { rise: 11, nod: -0.06 }], [delay + 210, { rise: 0, nod: 0 }]);
-      else if (now === 'post') who.play([0, { rise: 9, nod: -0.06 }], [210, { rise: 3, nod: 0.05 }], [520, { nod: -0.04 }], [900, { nod: 0.05 }], [1300, { rise: 0, nod: 0 }]);
-      else if (now === 'love' || now === 'nod') who.play([0, { nod: 0.24 }], [230, { nod: 0.02 }], [430, { nod: 0.17 }], [640, { nod: 0 }]);
+      else if (now === 'post')
+        who.play(
+          [0, { rise: 9, nod: -0.06 }],
+          [210, { rise: 3, nod: 0.05 }],
+          [520, { nod: -0.04 }],
+          [900, { nod: 0.05 }],
+          [1300, { rise: 0, nod: 0 }],
+        );
+      else if (now === 'love' || now === 'nod')
+        who.play([0, { nod: 0.24 }], [230, { nod: 0.02 }], [430, { nod: 0.17 }], [640, { nod: 0 }]);
       else if (now === 'heard') {
         const side = speaker();
         who.play([delay * 0.2 + 80, { yaw: side * 0.46, tilt: side ? side * -0.04 : 0.07 }]);

@@ -43,6 +43,14 @@
 <div class="board" use:board>
   {#each [0, 1, 2] as slot}<div class="drop-slot" data-slot={slot} hidden aria-hidden="true">Drop here</div>{/each}
   {#each notes as note (note.id)}
-    <Note {note} marks={marks[note.id]} about={note.questionId ? circle.questions.find((q) => q.id === note.questionId) : null} {onopen} {onquestion} {onedit} onresize={relayout} />
+    <Note
+      {note}
+      marks={marks[note.id]}
+      about={note.questionId ? circle.questions.find((q) => q.id === note.questionId) : null}
+      {onopen}
+      {onquestion}
+      {onedit}
+      onresize={relayout}
+    />
   {/each}
 </div>

@@ -10,10 +10,27 @@
   import { findReferences, refKey, label } from './bible.js';
   import { createDrawing } from './drawing.js';
   import { resizeImage } from './image.js';
-  import { COLORS, mark, pen, press, shiftMarks, loadMarks, saveMarks, suggestVerses, verseLine } from './note-tools.js';
+  import {
+    COLORS,
+    mark,
+    pen,
+    press,
+    shiftMarks,
+    loadMarks,
+    saveMarks,
+    suggestVerses,
+    verseLine,
+  } from './note-tools.js';
 
   // `about` is the question on the table; `questionId` is set while the note belongs to it.
-  let { kind: startKind = 'thought', about = null, questionId: startQuestion = null, from = null, onclose, onadded } = $props();
+  let {
+    kind: startKind = 'thought',
+    about = null,
+    questionId: startQuestion = null,
+    from = null,
+    onclose,
+    onadded,
+  } = $props();
 
   const id = uuid(); // the note's own, so sending it again can't make two of it
   const topicId = untrack(() => circle.topic.id);
@@ -50,7 +67,12 @@
     ['sketch', 'Sketch', 'sketch', 'Add a caption (optional)'],
     ['image', 'Photo', 'photo', 'Add a caption (optional)'],
   ];
-  const INKS = [['#293d35', 'Ink'], ['#8e4145', 'Red'], ['#8b9365', 'Olive'], ['#a58255', 'Brown']];
+  const INKS = [
+    ['#293d35', 'Ink'],
+    ['#8e4145', 'Red'],
+    ['#8b9365', 'Olive'],
+    ['#a58255', 'Brown'],
+  ];
   const current = $derived(KINDS.find(([k]) => k === kind));
   const wordy = $derived(!['sketch', 'image'].includes(kind));
   const linkable = $derived(!['question', 'prayer'].includes(kind));
@@ -93,7 +115,10 @@
     const look = () => {
       clearTimeout(timer);
       // The colours stay a moment after use, or the tap would land on what replaces them.
-      timer = setTimeout(() => document.activeElement === area && caret(), area?.selectionEnd > area?.selectionStart ? 60 : 400);
+      timer = setTimeout(
+        () => document.activeElement === area && caret(),
+        area?.selectionEnd > area?.selectionStart ? 60 : 400,
+      );
     };
     document.addEventListener('selectionchange', look);
     return () => {
@@ -237,10 +262,25 @@
 <dialog class="writer" class:reveal={!!from} style={origin} use:open aria-labelledby="writer-title" onclose={closed}>
   <form class="writer-page" onsubmit={add}>
     <header class="writer-head">
-      <button type="button" class="round" aria-label={body.trim() ? 'Close and keep this draft' : 'Close'} onclick={() => dialog.close()}>{@html icon('close')}</button>
+      <button
+        type="button"
+        class="round"
+        aria-label={body.trim() ? 'Close and keep this draft' : 'Close'}
+        onclick={() => dialog.close()}
+      >
+        {@html icon('close')}
+      </button>
       <h2 id="writer-title" class="sr">Write a {current[1].toLowerCase()}</h2>
       <!-- Pressing it must not take the keyboard away. -->
-      {#if taste.suggest && wordy && body.trim().length > 4}<button type="button" class="writer-verses" aria-busy={looking} onmousedown={(e) => e.preventDefault()} onclick={() => looking || suggest()}>{@html icon('book')}{looking ? 'Looking…' : 'Suggest verses'}</button>{/if}
+      {#if taste.suggest && wordy && body.trim().length > 4}<button
+          type="button"
+          class="writer-verses"
+          aria-busy={looking}
+          onmousedown={(e) => e.preventDefault()}
+          onclick={() => looking || suggest()}
+        >
+          {@html icon('book')}{looking ? 'Looking…' : 'Suggest verses'}
+        </button>{/if}
       <button type="submit" class="btn primary" disabled={!can}>{busy ? 'Adding…' : 'Add'}</button>
     </header>
 
@@ -248,9 +288,23 @@
       <p class="writer-about">
         {#if linked}
           <span>On “{trunc(question.body, 84)}”</span>
-          <button type="button" aria-label="Don’t link this to the question" onmousedown={(e) => e.preventDefault()} onclick={() => (questionId = null)}>{@html icon('close')}</button>
+          <button
+            type="button"
+            aria-label="Don’t link this to the question"
+            onmousedown={(e) => e.preventDefault()}
+            onclick={() => (questionId = null)}
+          >
+            {@html icon('close')}
+          </button>
         {:else}
-          <button type="button" class="writer-link" onmousedown={(e) => e.preventDefault()} onclick={() => (questionId = about)}>{@html icon('plus')}Link to “{trunc(question.body, 60)}”</button>
+          <button
+            type="button"
+            class="writer-link"
+            onmousedown={(e) => e.preventDefault()}
+            onclick={() => (questionId = about)}
+          >
+            {@html icon('plus')}Link to “{trunc(question.body, 60)}”
+          </button>
         {/if}
       </p>
     {/if}
@@ -262,20 +316,68 @@
       </div>
       <div class="inks">
         {#each INKS as [hex, name]}
-          <button type="button" class="ink" style="--ink-color: {hex}" aria-label={name} aria-pressed={color === hex} onclick={() => { color = hex; pad.setColor(hex); }}></button>
+          <button
+            type="button"
+            class="ink"
+            style="--ink-color: {hex}"
+            aria-label={name}
+            aria-pressed={color === hex}
+            onclick={() => {
+              color = hex;
+              pad.setColor(hex);
+            }}
+          ></button>
         {/each}
-        <button type="button" class="chip" aria-pressed={thick} onclick={() => { thick = !thick; pad.setWidth(thick ? 5 : 2.5); }}>Thick</button>
-        <button type="button" class="round" aria-label="Undo the last line" disabled={!strokes} onclick={() => { pad.undo(); strokes = pad.strokes.length; }}>{@html icon('undo')}</button>
+        <button
+          type="button"
+          class="chip"
+          aria-pressed={thick}
+          onclick={() => {
+            thick = !thick;
+            pad.setWidth(thick ? 5 : 2.5);
+          }}
+        >
+          Thick
+        </button>
+        <button
+          type="button"
+          class="round"
+          aria-label="Undo the last line"
+          disabled={!strokes}
+          onclick={() => {
+            pad.undo();
+            strokes = pad.strokes.length;
+          }}
+        >
+          {@html icon('undo')}
+        </button>
       </div>
     {:else if kind === 'image'}
       <label class="photo-pick" class:has={!!image}>
-        {#if image}<img src={image} alt="The one you chose" /><span>Choose another</span>{:else}{@html icon('photo')}<span>Take or choose a photo</span>{/if}
+        {#if image}<img src={image} alt="The one you chose" /><span>Choose another</span>{:else}{@html icon(
+            'photo',
+          )}<span>Take or choose a photo</span>{/if}
         <input type="file" accept="image/png,image/jpeg,image/webp" onchange={pick} />
       </label>
     {/if}
 
     <div class="field" class:small={!!image || kind === 'sketch' || kind === 'image'} class:marking={!!marker}>
-      <div class="field-back" class:penning={!!marker} bind:this={backdrop} aria-hidden="true" use:pen={{ on: !!marker, over: (s) => (stroke = s), done: (s) => { paint(s, marker); stroke = null; } }}>{@html richTextOverlay(body, painted)}</div>
+      <div
+        class="field-back"
+        class:penning={!!marker}
+        bind:this={backdrop}
+        aria-hidden="true"
+        use:pen={{
+          on: !!marker,
+          over: (s) => (stroke = s),
+          done: (s) => {
+            paint(s, marker);
+            stroke = null;
+          },
+        }}
+      >
+        {@html richTextOverlay(body, painted)}
+      </div>
       <!-- svelte-ignore a11y_autofocus -->
       <textarea
         use:focusArea
@@ -290,30 +392,61 @@
         onselect={caret}
         onkeyup={caret}
         onpointerup={caret}
-        onkeydown={(e) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && add(e)}
-      ></textarea>
+        onkeydown={(e) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && add(e)}></textarea>
     </div>
 
     <footer class="writer-foot">
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
       {#if wordy && found.length}
         <div class="found" role="group" aria-label="Suggested verses, tap to add one">
-          {#each found as r (refKey(r))}<button type="button" class="chip" onmousedown={(e) => e.preventDefault()} onclick={() => insert(r)}>{@html icon('plus')}{label(r)}</button>{/each}
+          {#each found as r (refKey(r))}<button
+              type="button"
+              class="chip"
+              onmousedown={(e) => e.preventDefault()}
+              onclick={() => insert(r)}
+            >
+              {@html icon('plus')}{label(r)}
+            </button>{/each}
         </div>
       {/if}
       {#if verse && !selection && !marker}<p class="verse-line"><span><b>{verse.label}</b> {verse.text}</span></p>{/if}
       {#if body.trim()}
         <!-- What comes and goes is above or right of the colours, so they never move under a thumb. -->
-        {#if selection || (marker && !marks.length)}<p class="marks-how">{selection ? 'Pick a colour. Only you see it.' : 'Slide over the words. Only you see it.'}</p>{/if}
+        {#if selection || (marker && !marks.length)}<p class="marks-how">
+            {selection ? 'Pick a colour. Only you see it.' : 'Slide over the words. Only you see it.'}
+          </p>{/if}
         <div class="marks" class:on={!!(selection || marker)} role="group" aria-label="Highlighter">
           <b>Highlight</b>
-          {#each marks.length || marker === 'none' ? [...COLORS, 'none'] : COLORS as c}<button type="button" class="dot dot-{c}" aria-label={c === 'none' ? 'Erase' : c} aria-pressed={!selection && marker === c} use:press={() => highlight(c)}>{#if c === 'none'}{@html icon('eraser')}{/if}</button>{/each}
-          {#if marker && !selection}<button type="button" class="link" onmousedown={(e) => e.preventDefault()} onclick={write}>Done</button>{/if}
+          {#each marks.length || marker === 'none' ? [...COLORS, 'none'] : COLORS as c}<button
+              type="button"
+              class="dot dot-{c}"
+              aria-label={c === 'none' ? 'Erase' : c}
+              aria-pressed={!selection && marker === c}
+              use:press={() => highlight(c)}
+            >
+              {#if c === 'none'}{@html icon('eraser')}{/if}
+            </button>{/each}
+          {#if marker && !selection}<button
+              type="button"
+              class="link"
+              onmousedown={(e) => e.preventDefault()}
+              onclick={write}
+            >
+              Done
+            </button>{/if}
         </div>
       {/if}
       <div class="kinds" role="radiogroup" aria-label="What are you adding?">
         {#each KINDS as [k, name, glyph]}
-          <button type="button" role="radio" aria-checked={kind === k} onpointerdown={(e) => e.preventDefault()} onclick={() => choose(k)}>{@html icon(glyph)}<span>{name}</span></button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={kind === k}
+            onpointerdown={(e) => e.preventDefault()}
+            onclick={() => choose(k)}
+          >
+            {@html icon(glyph)}<span>{name}</span>
+          </button>
         {/each}
       </div>
     </footer>

@@ -13,7 +13,16 @@
   const at = $derived(clockLabel(topic.time));
   const yes = $derived(circle.attendance(topic).yes.length);
   const coming = $derived(yes && `${yes}\u00a0${going(topic).are.replace(' ', '\u00a0')}`);
-  const said = $derived(today ? [topic.place, coming] : [long ? (daysTo(topic) ? stretch(topic) : dayCount(topic).replace('d', 'D')) : comingDay(day), at, topic.place, coming]);
+  const said = $derived(
+    today
+      ? [topic.place, coming]
+      : [
+          long ? (daysTo(topic) ? stretch(topic) : dayCount(topic).replace('d', 'D')) : comingDay(day),
+          at,
+          topic.place,
+          coming,
+        ],
+  );
 </script>
 
 <button type="button" class="next" class:today {onclick}>
@@ -22,5 +31,8 @@
     <b>{!today ? topic.title : at ? `${long ? 'Each day' : 'Today'}, ${at}` : 'Who takes part'}</b>
     <small>{said.filter(Boolean).join(', ')}</small>
   </span>
-  <span class="next-mine" class:open={!mine}>{#if mine === 'yes'}{@html icon('check')}{going(topic).short}{:else if mine === 'no'}Can’t{:else}{going(topic).ask}{/if}</span>
+  <span class="next-mine" class:open={!mine}>
+    {#if mine === 'yes'}{@html icon('check')}{going(topic).short}{:else if mine === 'no'}Can’t{:else}{going(topic)
+        .ask}{/if}
+  </span>
 </button>

@@ -9,9 +9,19 @@
 </script>
 
 <div class="where">
-  <h1 class="where-title" class:long={topic.title.length > 17} class:longest={topic.title.length > 34}><span>{topic.title}</span></h1>
+  <h1 class="where-title" class:long={topic.title.length > 17} class:longest={topic.title.length > 34}>
+    <span>{topic.title}</span>
+  </h1>
   <p class="where-sub">
-    <button type="button" class="group" onclick={ongroups} aria-haspopup="dialog" aria-label="{circle.data.name}. Switch, rename or start a group"><span>{circle.data.name}</span>{@html icon('down')}</button>
+    <button
+      type="button"
+      class="group"
+      onclick={ongroups}
+      aria-haspopup="dialog"
+      aria-label="{circle.data.name}. Switch, rename or start a group"
+    >
+      <span>{circle.data.name}</span>{@html icon('down')}
+    </button>
     {#if !circle.online}<span class="off">Offline. Reconnecting…</span>{:else if !plan}<span>{when}</span>{/if}
   </p>
 </div>

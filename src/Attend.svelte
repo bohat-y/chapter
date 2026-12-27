@@ -28,7 +28,15 @@
 
 <div class="attend" bind:this={box} role="group" aria-label={invitation(topic)}>
   {#if mine && !changing}
-    <p class="answered {mine}">{@html icon(mine === 'yes' ? 'check' : 'close')}<span>{said}</span><button type="button" aria-label="{said}. Change" onclick={change}>Change</button></p>
+    <p class="answered {mine}">
+      {@html icon(mine === 'yes' ? 'check' : 'close')}<span>{said}</span><button
+        type="button"
+        aria-label="{said}. Change"
+        onclick={change}
+      >
+        Change
+      </button>
+    </p>
   {:else}
     <button type="button" class="btn yes" onclick={() => say('yes')}>{@html icon('check')}{going(topic).yes}</button>
     <button type="button" class="btn no" onclick={() => say('no')}>{@html icon('close')}I can’t</button>

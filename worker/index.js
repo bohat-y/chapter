@@ -13,8 +13,7 @@ import { handleHandover } from './handover.js';
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname === '/api/health')
-      return json({ ok: true, transport: 'websocket', storage: 'durable-object' });
+    if (url.pathname === '/api/health') return json({ ok: true, transport: 'websocket', storage: 'durable-object' });
     if (url.pathname === '/api/scan') return handleScan(request, env, ctx);
     if (url.pathname === '/api/suggest') return handleSuggest(request, env, ctx);
     if (url.pathname === '/api/ideas') return handleIdea(request, env);
@@ -56,7 +55,8 @@ export default {
         return json({ error: failed.error }, failed.status);
       }
     }
-    if (url.pathname.startsWith('/api/')) return json({ error: 'This group does not exist. Check your invitation link.' }, 404);
+    if (url.pathname.startsWith('/api/'))
+      return json({ error: 'This group does not exist. Check your invitation link.' }, 404);
     return env.ASSETS.fetch(request);
   },
 };

@@ -1,0 +1,13 @@
+# Made by a script, or not ours
+src/land.js
+src/lowpoly/hollows.js
+public/
+docs/
+*.md
+pnpm-lock.yaml
+skills-lock.json
+.claude/
+.agents/
+.cloudflare/
+target/
+crates/

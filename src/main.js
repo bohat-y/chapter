@@ -27,14 +27,14 @@ if (vv) {
   measure();
 }
 
-
 const target = document.getElementById('app');
 
 async function boot() {
   const drawn = wantsLow() ? Promise.race([lowpoly.load(), new Promise((r) => setTimeout(r, 1500))]) : null;
   try {
     if (storage.get('chapter.was') && !bringing) await oneSeat();
-    if (home) forget('demo'); // the open group of the first version is gone
+    if (home)
+      forget('demo'); // the open group of the first version is gone
     else if (example) await circle.tryExample();
     else await circle.open();
   } catch (error) {
@@ -44,8 +44,16 @@ async function boot() {
     box.append(
       Object.assign(document.createElement('h1'), { textContent: 'This notebook didn’t open' }),
       Object.assign(document.createElement('p'), { textContent: error.message }),
-      Object.assign(document.createElement('button'), { className: 'btn primary', textContent: 'Try again', onclick: () => location.reload() }),
-      Object.assign(document.createElement('a'), { className: 'btn ghost', textContent: 'Go to the start', href: location.pathname }),
+      Object.assign(document.createElement('button'), {
+        className: 'btn primary',
+        textContent: 'Try again',
+        onclick: () => location.reload(),
+      }),
+      Object.assign(document.createElement('a'), {
+        className: 'btn ghost',
+        textContent: 'Go to the start',
+        href: location.pathname,
+      }),
     );
     target.append(box);
     return;
@@ -60,7 +68,8 @@ const atCode = () => /^#me(-|$)/.test(location.hash);
 addEventListener('hashchange', () => atCode() && location.reload());
 // And Back out of there: to the browser the page before it is the same page, so it would leave the screen as it is.
 addEventListener('popstate', () => {
-  if (bringing && !atCode() && (home || (new URLSearchParams(location.search).get('room') ?? '') !== circle.room)) location.reload();
+  if (bringing && !atCode() && (home || (new URLSearchParams(location.search).get('room') ?? '') !== circle.room))
+    location.reload();
 });
 // You became somebody else in another tab.
 addEventListener('storage', (e) => {

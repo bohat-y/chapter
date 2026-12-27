@@ -4,7 +4,12 @@
 import { storage } from './session.js';
 
 export const SPEEDS = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3];
-export const SIZES = [['small', 'Small', 0.9], ['normal', 'Normal', 1], ['large', 'Large', 1.18], ['huge', 'Largest', 1.4]];
+export const SIZES = [
+  ['small', 'Small', 0.9],
+  ['normal', 'Normal', 1],
+  ['large', 'Large', 1.18],
+  ['huge', 'Largest', 1.4],
+];
 // On unless you turn them off; `awake` is off unless you turn it on.
 const SWITCHES = { verses: true, suggest: true, tell: true, drift: true, awake: false };
 const quiet = matchMedia('(prefers-reduced-motion: reduce)');
@@ -67,7 +72,8 @@ export const canStayAwake = 'wakeLock' in navigator;
 export function stayAwake(on) {
   $effect(() => {
     if (!canStayAwake || !on()) return;
-    let lock, over = false;
+    let lock,
+      over = false;
     const hold = async () => {
       if (document.visibilityState !== 'visible') return;
       try {

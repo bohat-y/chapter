@@ -31,12 +31,23 @@ export async function verseLine(key, max = 150) {
 // Passages that speak to what someone wrote. The service only names them; those that don't
 // open to a real passage, come twice or are already in the text are left out.
 export async function suggestVerses(text) {
-  const response = await fetch('/api/suggest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question: text }) });
+  const response = await fetch('/api/suggest', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ question: text }),
+  });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || 'Couldn’t look for verses just now.');
   const seen = new Set(findReferences(text).map(refKey));
   const fresh = findReferences(data.text ?? '').filter((r) => !seen.has(refKey(r)) && seen.add(refKey(r)));
-  const refs = await Promise.all(fresh.slice(0, 6).map((r) => passage(r).then((v) => v.length && r, () => null)));
+  const refs = await Promise.all(
+    fresh.slice(0, 6).map((r) =>
+      passage(r).then(
+        (v) => v.length && r,
+        () => null,
+      ),
+    ),
+  );
   return refs.filter(Boolean).slice(0, 4);
 }
 
@@ -48,7 +59,10 @@ export const saveMarks = (all) => storage.set(KEY(), all);
 export { mark, shiftMarks } from './marks.js';
 // All of yours, wherever their notes have changed. The same object when nothing moved.
 export function followMarks(all, notes) {
-  const moved = notes.filter((n) => all[n.id]?.length).map((n) => [n.id, follow(all[n.id], textOf(n))]).filter(([id, list]) => list !== all[id]);
+  const moved = notes
+    .filter((n) => all[n.id]?.length)
+    .map((n) => [n.id, follow(all[n.id], textOf(n))])
+    .filter(([id, list]) => list !== all[id]);
   return moved.length ? { ...all, ...Object.fromEntries(moved) } : all;
 }
 // Where a selection sits in an element's plain text.
@@ -107,7 +121,8 @@ export function pen(root, options) {
   let last = null;
   const words = (a, b) => {
     const text = root.textContent;
-    let start = Math.min(a, b), end = Math.max(a, b);
+    let start = Math.min(a, b),
+      end = Math.max(a, b);
     while (start > 0 && /\S/.test(text[start - 1])) start--;
     while (end < text.length && /\S/.test(text[end])) end++;
     return end > start ? { start, end } : null;

@@ -4,7 +4,10 @@ import { WOOD, WOOD_DARK } from './book.js';
 // One small landscape thing for each month, on its cover and on its page. About one unit tall.
 const heart = Array.from({ length: 14 }, (_, k) => {
   const t = -(k / 14) * Math.PI * 2;
-  return [Math.sin(t) ** 3 * 0.46, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 34 + 0.04];
+  return [
+    Math.sin(t) ** 3 * 0.46,
+    (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 34 + 0.04,
+  ];
 });
 const leafAt = (x, y, len, wide, a) =>
   [
@@ -18,7 +21,10 @@ const leafAt = (x, y, len, wide, a) =>
     [0.3, -0.62],
   ]
     .reverse()
-    .map(([l, w]) => [x + Math.cos(a) * l * len - Math.sin(a) * w * wide, y + Math.sin(a) * l * len + Math.cos(a) * w * wide]);
+    .map(([l, w]) => [
+      x + Math.cos(a) * l * len - Math.sin(a) * w * wide,
+      y + Math.sin(a) * l * len + Math.cos(a) * w * wide,
+    ]);
 const GREEN = tones('#aab27f', '#6f8f6a'),
   PINE = tones('#5f8269', '#3f5f4c'),
   SNOW = tones('#fbfaf4', '#d6dcda', 1.03),
@@ -35,7 +41,9 @@ const MOTIFS = [
       [0.27, 0.14, 0.26, 0.5],
     ]) {
       const low = s.ring(x, -0.42, z, r, 8),
-        mid = s.ring(x + 0.02, -0.42 + h * 0.56, z, r * 0.46, 8).map((p) => [p[0], p[1] + (s.rnd() - 0.5) * 0.12, p[2]]);
+        mid = s
+          .ring(x + 0.02, -0.42 + h * 0.56, z, r * 0.46, 8)
+          .map((p) => [p[0], p[1] + (s.rnd() - 0.5) * 0.12, p[2]]);
       s.loop(low, mid, ROCK);
       s.cap(mid, [x + 0.02, -0.42 + h, z], SNOW);
     }
@@ -153,7 +161,9 @@ const MOTIFS = [
   (s) => {
     s.box(-0.3, 0.3, -0.42, 0.06, -0.2, 0.2, tones('#f6e8c8', '#e4cea0'), [3, 3, 2], 0.02);
     s.box(0.12, 0.21, 0.14, 0.42, -0.05, 0.05, CLAY);
-    s.patch((u, v) => [-0.36 + 0.72 * u, 0.02 + 0.36 * v, 0.27 * (1 - v)], 4, 2, tones('#7f97a3', '#5f7887'), { rough: 0.02 });
+    s.patch((u, v) => [-0.36 + 0.72 * u, 0.02 + 0.36 * v, 0.27 * (1 - v)], 4, 2, tones('#7f97a3', '#5f7887'), {
+      rough: 0.02,
+    });
     s.patch((u, v) => [0.36 - 0.72 * u, 0.02 + 0.36 * v, -0.27 * (1 - v)], 4, 2, CORAL);
     s.gem(
       [
@@ -236,7 +246,11 @@ const QUILL = (() => {
         nick = s.rnd() < 0.3 ? 0.72 : 1;
       const a = [bow(y0), y0, 0.4],
         b = [bow(y1), y1, 0.4],
-        w = (t, y, n = 1) => [bow(y) + side * wide(t) * n * (side < 0 ? 0.8 : 1), y + (9 * wide(t)) / 17, (-5 * wide(t)) / 17];
+        w = (t, y, n = 1) => [
+          bow(y) + side * wide(t) * n * (side < 0 ? 0.8 : 1),
+          y + (9 * wide(t)) / 17,
+          (-5 * wide(t)) / 17,
+        ];
       const c = w(t0, y0),
         d = w(t1, y1, nick),
         m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, -1.4],

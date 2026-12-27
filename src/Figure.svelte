@@ -14,5 +14,20 @@
 </script>
 
 {#key now}
-  <span class="fig {scene}" class:enter={enter && up !== now} onanimationend={(e) => e.target === e.currentTarget && (up = now)} style="--size: {size}px; --delay: {delay}ms; --phase: -{(persona.length * 7 + persona.charCodeAt(1)) % 50 / 10}s" aria-hidden="true">{#if Carved}<Carved {persona} {size} {shade} {scene} {delay} enter={enter && up !== now} />{:else}{@html drawing}{/if}</span>
+  <span
+    class="fig {scene}"
+    class:enter={enter && up !== now}
+    onanimationend={(e) => e.target === e.currentTarget && (up = now)}
+    style="--size: {size}px; --delay: {delay}ms; --phase: -{((persona.length * 7 + persona.charCodeAt(1)) % 50) / 10}s"
+    aria-hidden="true"
+  >
+    {#if Carved}<Carved
+        {persona}
+        {size}
+        {shade}
+        {scene}
+        {delay}
+        enter={enter && up !== now}
+      />{:else}{@html drawing}{/if}
+  </span>
 {/key}
