@@ -12,6 +12,8 @@
     "check": "pnpm test && pnpm run build && pnpm run test:runtime",
     "test:runtime": "node scripts/test-runtime.mjs",
     "metrics": "node scripts/write-health.mjs",
+    "test:notebooks": "node tests/notebooks.mjs",
+    "test:site": "node tests/site.mjs",
     "stats": "node scripts/stats.mjs",
     "dashboard": "node scripts/dashboard.mjs"
   },
@@ -20,6 +22,7 @@
     "@sveltejs/vite-plugin-svelte": "6.2.4",
     "cf": "1.0.0-beta.30",
     "vite": "7.3.8",
+    "playwright-core": "1.66.1",
     "workerd": "1.20261110.1"
   },
   "engines": {

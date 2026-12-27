@@ -22,13 +22,17 @@ function build(command, mode) {
   return { version, commit, from: [commit, mode === 'staging' && 'test site'].filter(Boolean).join(', '), on };
 }
 
+// Every page says which version it is, so that tests/site.mjs knows when a new one has arrived.
+const stamp = ({ version, commit }) => ({ name: 'chapter-version', transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'version', content: `${version} ${commit}`.trim() }, injectTo: 'head' }] });
+
 export default defineConfig(({ command, mode }) => {
+  const made = build(command, mode);
   const phone = command === 'serve' && process.env.CHAPTER_PHONE === '1';
   const addresses = phone ? Object.values(networkInterfaces()).flat().filter(a => a?.family === 'IPv4' && !a.internal).map(a => a.address) : [];
   return {
-    plugins: [svelte(), cloudflare()],
+    plugins: [svelte(), cloudflare(), stamp(made)],
     environments: { client: { build: { rollupOptions: { input: ['index.html', 'privacy.html', 'terms.html'] } } } },
     server: { host: phone ? '0.0.0.0' : '127.0.0.1', port: 4174, strictPort: true, allowedHosts: ['.trycloudflare.com'] },
-    define: { __NETWORK_ADDRESSES__: JSON.stringify(addresses), __BUILD__: JSON.stringify(build(command, mode)) },
+    define: { __NETWORK_ADDRESSES__: JSON.stringify(addresses), __BUILD__: JSON.stringify(made) },
   };
 });
