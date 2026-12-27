@@ -14,7 +14,7 @@ They share no data, except one database for feedback.
 ## From a change to the live site
 
 1. Work goes into `staging`: small things directly, bigger ones from a `feat/…` branch.
-2. A push to `staging` puts it on the test site. GitHub runs the checks, opens a notebook from the live version in the new one, and visits the test site: it starts a group on a computer, joins it on a phone and writes from both.
+2. A push to `staging` puts it on the test site. GitHub runs the checks, opens a notebook from the live version in the new one, opens the app in the middle of an update, and visits the test site: it starts a group on a computer, joins it on a phone and writes from both.
 3. A release moves `main` to exactly the commit that was on the test site, and the live site follows. GitHub visits that too, but only looks.
 
 `main` is locked: GitHub refuses anything that has not passed the checks, and nobody can rewrite or delete it. The lock is in [main-lock.json](main-lock.json). A copy of this repository needs it once: **Settings** → **Rules** → **Rulesets** → **New ruleset** → **Import a ruleset**.
