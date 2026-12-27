@@ -54,18 +54,3 @@ export async function resizeAvatar(file) {
   bmp.close();
   return out;
 }
-
-export async function resizeAvatarFromUrl(url) {
-  let u;
-  try { u = new URL(url); } catch { throw new Error('That doesn’t look like a web link.'); }
-  if (!['http:', 'https:'].includes(u.protocol)) throw new Error('Use an http(s) image link.');
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.decoding = 'async';
-  await new Promise((res, rej) => {
-    img.onload = res;
-    img.onerror = () => rej(new Error("Couldn’t load that link — download the image and upload the file instead."));
-    img.src = u.href;
-  });
-  return squareDataUrl(img);
-}

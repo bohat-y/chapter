@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mark, shiftMarks, follow } from '../src/v3/marks.js';
+import { mark, shiftMarks, follow } from '../src/marks.js';
 
 const gold = (text, words) => mark([], text.indexOf(words), text.indexOf(words) + words.length, 'gold');
 const seen = (list, text) => list.map((h) => text.slice(h.start, h.end));

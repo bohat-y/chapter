@@ -83,7 +83,7 @@ export function purge(state, days, now = Date.now()) {
   return { state: next, gone };
 }
 
-export const photoId = (image) => PHOTO_REF.exec(image ?? '')?.[1];
+const photoId = (image) => PHOTO_REF.exec(image ?? '')?.[1];
 export const photosIn = (state) => new Set(notesOf(state).map(({ note }) => photoId(note.image)).filter(Boolean));
 // What people get: an address instead of the name.
 export const withAddresses = (state, room) => ({

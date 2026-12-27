@@ -4,7 +4,7 @@ import { CommandError } from '../shared/state.js';
 import { json, readCommand, failure } from './protocol.js';
 import { record } from './stats.js';
 
-export const BODY = 2000;
+const BODY = 2000;
 const plain = (value) => (typeof value === 'string' ? value.replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n\t]/gu, '').trim() : '');
 const no = (message, status) => { throw new CommandError(message, status); };
 

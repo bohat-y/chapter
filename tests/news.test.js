@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { whatsNew } from '../src/v3/news.js';
+import { whatsNew } from '../src/news.js';
 
 const note = (id, authorId, more = {}) => ({ id, authorId, kind: 'thought', body: 'x', reactions: { heart: [], light: [], question: [] }, replies: [], ...more });
 const book = (...notes) => ({ topics: [{ id: 't', notes }] });

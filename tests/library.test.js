@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { booksOf, chaptersOf } from '../src/v3/library/shelf.js';
+import { booksOf, chaptersOf } from '../src/library/shelf.js';
 
 const note = (kind = 'thought', more = {}) => ({ kind, ...more });
 let n = 0;

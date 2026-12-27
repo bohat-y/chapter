@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COUNTRIES, together, between, middle, nameOf } from '../src/v3/countries.js';
+import { COUNTRIES, together, between, middle, nameOf } from '../src/countries.js';
 
 const at = (groups) => Object.entries(groups).map(([country, n]) => ({ country, groups: n, ...COUNTRIES[country] }));
 test('every country is somewhere on earth and has a name', () => {

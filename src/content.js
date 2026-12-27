@@ -11,7 +11,7 @@ export const trunc = (s, n) => {
   return s.length > n ? s.slice(0, n - 1) + '…' : s;
 };
 export const $ = (s, el = document) => el.querySelector(s);
-export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 // Older notes kept a passage in a separate field; read it as part of the text.
 export const textOf = (n) =>
   n.kind === 'reference' && n.reference ? `${n.reference}${n.body ? ' — ' + n.body : ''}` : n.body;

@@ -45,7 +45,7 @@ export class Handover extends DurableObject {
   }
 }
 
-export function newCode() {
+function newCode() {
   let code = '';
   // Bytes past the last whole round of letters would make some of them more likely.
   while (code.length < CODE) for (const b of crypto.getRandomValues(new Uint8Array(32))) if (b < 232 && code.length < CODE) code += LETTERS[b % LETTERS.length];

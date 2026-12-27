@@ -17,7 +17,6 @@ const MODELS = [
   { id: '@cf/meta/llama-4-scout-17b-16e-instruct', shape: 'messages', most: 150 },
   { id: '@cf/meta/llama-3.2-11b-vision-instruct', shape: 'image', most: 80 },
 ];
-export const SCAN_MODEL_IDS = MODELS.map((m) => m.id);
 
 const PROMPT =
   "This image is a page from a small group's study or workbook (it may be handwritten, and may be a children's or adult's sheet). " +

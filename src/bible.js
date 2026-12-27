@@ -96,12 +96,3 @@ export async function passage(r, version = versionOf(r)) {
  }
  return out;
 }
-
-// Book names that start like the word being typed, for suggestions in the composer.
-export function suggestBooks(fragment) {
- const f = fragment.toLowerCase().replace(/\s+/g, ' ').trim();
- if (f.length < 2 || /\d$/.test(f)) return [];
- const seen = new Set();
- for (const [alias, id] of aliases) if (alias.startsWith(f) && alias.length > f.length - 1) seen.add(id);
- return [...seen].slice(0, 4).map(id => byId.get(id).name);
-}

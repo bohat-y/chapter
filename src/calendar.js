@@ -37,13 +37,6 @@ export const stretch = (t) => {
 // "day 3 of 7", today or on another of its days
 const between = (a, b) => Math.round((parseDay(b) - parseDay(a)) / 86400000);
 export const dayCount = (t, s = localDay()) => `day ${1 + between(dayOf(t), s)} of ${1 + between(dayOf(t), lastOf(t))}`;
-// "Thu 19 Nov · in 6 days", "Today", "Tue 3 Nov".
-export const whenLabel = (s) => {
-  const diff = daysFrom(s);
-  return diff > 1 && diff < 21
-    ? `${fmt(s, { weekday: 'short', day: 'numeric', month: 'short' })} · in ${diff} days`
-    : relativeDay(s);
-};
 export const clockLabel = (hhmm) => {
   if (!hhmm) return '';
   const [h, m] = hhmm.split(':').map(Number);
