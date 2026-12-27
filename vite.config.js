@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { cloudflare } from '@cloudflare/vite-plugin';
+import { SITES } from './shared/sites.js';
 
 // The Cloudflare plugin runs the Worker and its Durable Object inside Vite (config in
 // cloudflare.config.ts); static assets are Vite's client build.
@@ -31,8 +32,35 @@ const stamp = ({ version, commit }) => ({
   ],
 });
 
+// What search engines and messengers read: where a page is, and which pages to look at.
+const signpost = (site) => ({
+  name: 'chapter-signpost',
+  transformIndexHtml: (html) => html.replaceAll('%SITE%', site),
+  applyToEnvironment: ({ name }) => name === 'client',
+  generateBundle() {
+    const file = (fileName, ...lines) => this.emitFile({ type: 'asset', fileName, source: lines.join('\n') + '\n' });
+    const isLive = site === SITES.live;
+    file(
+      'robots.txt',
+      '# Everything may be read, also what must not be listed: a page says so itself (X-Robots-Tag).',
+      'User-agent: *',
+      'Disallow:',
+      ...(isLive ? ['', `Sitemap: ${site}/sitemap.xml`] : []),
+    );
+    if (isLive)
+      file(
+        'sitemap.xml',
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        `  <url><loc>${site}/</loc></url>`,
+        '</urlset>',
+      );
+  },
+});
+
 export default defineConfig(({ command, mode }) => {
   const made = build(command, mode);
+  const site = command === 'serve' ? '' : mode === 'staging' ? SITES.staging : SITES.live;
   const phone = command === 'serve' && process.env.CHAPTER_PHONE === '1';
   const addresses = phone
     ? Object.values(networkInterfaces())
@@ -41,7 +69,7 @@ export default defineConfig(({ command, mode }) => {
         .map((a) => a.address)
     : [];
   return {
-    plugins: [svelte(), cloudflare(), stamp(made)],
+    plugins: [svelte(), cloudflare(), stamp(made), signpost(site)],
     environments: { client: { build: { rollupOptions: { input: ['index.html', 'privacy.html', 'terms.html'] } } } },
     server: {
       host: phone ? '0.0.0.0' : '127.0.0.1',

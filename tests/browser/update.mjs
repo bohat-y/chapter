@@ -14,8 +14,8 @@ const [site, chrome] = await Promise.all([serve({ disk }), browser()]);
 const frontPage = { status: 200, contentType: 'text/html', body: '<!doctype html><title>Chapter</title>' };
 
 // A phone for which these files are missing so many times. `visits` counts how often the page was opened.
-async function phone(files, times) {
-  const page = await chrome.device('phone');
+async function phone(files, times, kept) {
+  const page = await chrome.device('phone', kept);
   let asked = 0;
   page.visits = 0;
   page.on('request', (request) => request.isNavigationRequest() && page.visits++);
@@ -34,7 +34,20 @@ const cases = {
   async 'the page tries again until its script is there'() {
     const page = await phone('index-*.js', 2);
     await page.goto(site.url);
-    return (await appears(page.locator('.welcome h1'))) && page.visits === 3;
+    return (await appears(page.locator('.welcome .arch'))) && page.visits === 3;
+  },
+  async 'until then only who is new reads the front page'() {
+    const waiting = async (address, kept) => {
+      const page = await phone('index-*.js', Infinity, kept);
+      await page.goto(site.url + address);
+      return page.locator('#app').innerText();
+    };
+    const [stranger, invited, member] = await Promise.all([
+      waiting(''),
+      waiting('?room=ours'),
+      waiting('', { 'chapter.circles': [{ room: 'ours', name: 'Ours' }] }),
+    ]);
+    return /Take notes together/.test(stranger) && !invited && !member;
   },
   async 'and until it has its styles'() {
     const page = await phone('index-*.css', 1);

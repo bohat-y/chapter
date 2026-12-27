@@ -8,18 +8,33 @@
     />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#f9f1de" />
-    <meta name="description" content="Take notes together, while you talk. One shared page for your group." />
+    <meta
+      name="description"
+      content="Take notes together, while you talk. For Bible studies and small groups: everyone writes on their own phone, and it all lands on one shared page. No account needed."
+    />
+    <!-- What a messenger shows under a link. The same for every group, so a preview gives nothing away. No og:url:
+         some would send people there instead of to the group they were invited to. -->
+    <meta property="og:site_name" content="Chapter" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Take notes together, while you talk" />
+    <meta
+      property="og:description"
+      content="For Bible studies and small groups. Everyone writes on their own phone, and it all lands on one shared page."
+    />
+    <meta property="og:image" content="%SITE%/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Three people at a table with an open notebook, seen through an open door" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="apple-mobile-web-app-title" content="Chapter" />
     <style>
       html {
         background: #f4e9d0;
       }
     </style>
-    <title>Chapter: take notes together</title>
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%23293d35'/%3E%3Cpath d='M12 30V17a8 8 0 0 1 16 0v13M17 30V18a3 3 0 0 1 6 0v12' fill='none' stroke='%23f3d79f' stroke-width='2'/%3E%3C/svg%3E"
-    />
+    <title>Chapter: shared notes for Bible study and small groups</title>
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="stylesheet" href="/src/styles/index.css" />
     <script>
       // Just after an update this page can be newer than the files it asks for. Then it opens itself again
       // until they are there. What is missing later on is for src/part.js.
@@ -58,7 +73,54 @@
     </script>
   </head>
   <body>
-    <div id="app"></div>
+    <!-- The front door in words, the same as in src/Welcome.svelte: for search engines that don't run the app,
+         and for a slow phone. The app takes its place. -->
+    <div id="app">
+      <div class="welcome">
+        <div class="stage" style="--high: 508"></div>
+        <main class="porch">
+          <h1>Take notes together, while you talk</h1>
+          <p class="lead">
+            For Bible studies and small groups. Everyone writes on their own phone, and it all lands on one shared page.
+          </p>
+          <div class="stack">
+            <a class="btn big block primary" href="?start">Start a group</a>
+            <a class="btn big block ghost" href="?example">Look at an example</a>
+          </div>
+          <p class="quiet">Been invited? Open the link you were sent, or point your camera at the code.</p>
+          <a class="link back other" href="#me"
+            ><svg
+              class="icon"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M4 15.5V6.5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1V9M2.5 18.5H11M15 12h5a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V13a1 1 0 0 1 1-1"
+              /></svg
+            >I use Chapter on another device</a
+          >
+        </main>
+      </div>
+    </div>
+    <script>
+      // Only for who is new here, at the front door itself. Everybody else would see it flash by.
+      (() => {
+        let isNew = !location.search && !location.hash;
+        try {
+          isNew &&= !localStorage.getItem('chapter.circles');
+        } catch {
+          /* nothing is remembered here, so everybody is new */
+        }
+        if (!isNew) document.getElementById('app').replaceChildren();
+      })();
+    </script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

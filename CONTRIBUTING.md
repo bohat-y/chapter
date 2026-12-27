@@ -53,4 +53,4 @@ The last three are in `tests/browser` and need Google Chrome.
 
 A test says in its name what people can count on: "what you delete can come back". It makes everything it needs, so that it also works alone. For the rules, start with `notebook()` in `tests/unit/notebook.js`; for the server, with `begin()` in `tests/server/harness.js`.
 
-With the app running, `node scripts/shoot.mjs` takes pictures of groups with one to six people, for phone and computer.
+With the app running, `node scripts/shoot.mjs` takes pictures of groups with one to six people, for phone and computer, and `node scripts/share-picture.mjs` draws the picture that messengers show under a link.
