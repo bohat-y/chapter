@@ -2,7 +2,7 @@
 
 Every version that went live, newest first. What is on the test site and not live yet stands under Next.
 
-## Next
+## 0.2.1 (28 December 2026)
 
 - Search engines are told not to list any group, nor the test site. Only the front page may be found.
 - The front page can be read before the app has started, so it is there sooner on a slow phone.
